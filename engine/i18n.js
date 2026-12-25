@@ -1,0 +1,116 @@
+// Two languages. The Russian string itself is the translation key, substitutions are written as {}.
+// T`…${x}…` is for strings with substitutions, tr('…') for ready strings.
+let lang = 'ru';
+export const setLang = (value) => { lang = value === 'en' ? 'en' : 'ru'; };
+export const getLang = () => lang;
+
+// Strings of the workbench; a subject adds its own.
+const EN = {
+  'Формула': 'Formula',
+  'Удалить строку': 'Delete the line',
+  'Значение': 'Value',
+  'Минимум': 'Minimum',
+  'Максимум': 'Maximum',
+  'Показать': 'Show',
+  'Скрыть': 'Hide',
+  'Формулы': 'Formulas',
+  'Пауза': 'Pause',
+  'Назад': 'Back',
+  'Дальше': 'Next',
+  'Показать всё подряд': 'Play everything',
+  'Место в рассказе': 'Place in the story',
+  'Скопировано': 'Copied',
+  'В адресе': 'In the address',
+  'Ссылка': 'Link',
+  'Примеры': 'Examples',
+  'Пустая сцена': 'Empty scene',
+  'Скопировать ссылку на эту сцену': 'Copy a link to this scene',
+  'Тёмная или светлая тема': 'Dark or light theme',
+  '+ строка': '+ line',
+  'Что можно писать': 'What you can write',
+  'Вид': 'View',
+  'Положение движения': 'Position of the motion',
+  'Отменить (Ctrl+Z)': 'Undo (Ctrl+Z)',
+  'Вернуть (Ctrl+Shift+Z)': 'Redo (Ctrl+Shift+Z)',
+  'Сохранить картинку PNG': 'Save the picture as PNG',
+  'Сохранить эту картинку PNG': 'Save this picture as PNG',
+  'Вернуть вид': 'Reset the view',
+  'Что показывать': 'What to show',
+  'Введи ответ': 'Enter an answer',
+  'Нужно значение, а не фигура': 'A value is needed, not a figure',
+  'Ответ другого вида: ожидается {}': 'The answer is of another kind: {} is expected',
+  'число': 'a number',
+  'вектор вида (1, 2)': 'a vector like (1, 2)',
+  'матрица вида [1, 2; 3, 4]': 'a matrix like [1, 2; 3, 4]',
+  'Не закрыта скобка': 'A bracket is not closed',
+  'Не закрыт модуль': 'The modulus is not closed',
+  'Формула оборвана': 'The formula breaks off',
+  'Строки матрицы разной длины': 'The rows of the matrix have different lengths',
+  'Непонятно: {}': 'Not clear: {}',
+  'Пустая формула': 'Empty formula',
+  'Лишняя скобка': 'An extra bracket',
+  'Аргументы функции: имена через запятую': 'Arguments of a function: names separated by commas',
+  'Здесь нужно число': 'A number is needed here',
+  'Имя {} уже занято': 'The name {} is taken',
+  'Имя {} занято самим калькулятором': 'The name {} belongs to the calculator',
+  'Строки ссылаются друг на друга по кругу': 'The rows refer to each other in a circle',
+  'У {} другое число аргументов': '{} takes another number of arguments',
+  'Значение не определено': 'The value is undefined',
+  'Внутри вектора и матрицы нужны числа': 'Numbers are needed inside a vector or a matrix',
+  'У функции {} нет аргумента': 'The function {} has no argument',
+  '{} нельзя подставить в формулу': '{} cannot be used in a formula',
+  'После {} нужна скобка': '{} needs a bracket after it',
+  '{} пишется отдельной строкой': '{} is written in a row of its own',
+  'Неизвестное имя {}. Произведение букв пиши через пробел': 'Unknown name {}. Write a product of letters with a space',
+  '{} есть в режиме «{}»': '{} belongs to the mode “{}”',
+  'У {} аргументов должно быть {}': '{} takes {} arguments',
+  'Производная берётся у функции одной переменной': 'A derivative is taken of a function of one variable',
+  'Складывать можно только одинаковые по размеру величины': 'Only quantities of the same size can be added',
+  'Нужны два вектора одной размерности': 'Two vectors of the same dimension are needed',
+  'Два вектора перемножает dot(u, v)': 'Two vectors are multiplied by dot(u, v)',
+  'Вектор умножается на матрицу слева: A v': 'A vector is multiplied by a matrix on the left: A v',
+  'Размеры не подходят: столбцов слева {}, строк справа {}': 'The sizes do not match: {} columns on the left, {} rows on the right',
+  'Делить можно только на число': 'One can divide only by a number',
+  'Нужна квадратная матрица': 'A square matrix is needed',
+  'Обратной матрицы нет: определитель равен нулю': 'There is no inverse matrix: the determinant is zero',
+  'Здесь нужно число': 'A number is needed here',
+  'Нужна точка плоскости: (1, 2)': 'A point of the plane is needed: (1, 2)',
+  'Нужна точка пространства: (1, 2, 3)': 'A point of space is needed: (1, 2, 3)',
+  'Нужна матрица': 'A matrix is needed',
+  'Показатель степени должен быть числом': 'The exponent must be a number',
+  'В такую степень это не возводится': 'This cannot be raised to such a power',
+};
+/** Adds translations of a subject and returns the whole dictionary. Subjects share it, so one Russian string has one translation. */
+export function addTranslations(more) {
+  for (const [key, text] of Object.entries(more)) if (key in EN && EN[key] !== text) throw new Error(`Two translations of "${key}": "${EN[key]}" and "${text}"`);
+  return Object.assign(EN, more);
+}
+
+export const tr = (text) => (lang === 'en' ? EN[text] ?? text : text);
+
+export function T(strings, ...values) {
+  const parts = tr(strings.join('{}')).split('{}');
+  return parts.map((p, k) => p + (k < parts.length - 1 ? values[k] : '')).join('');
+}
+
+const originals = new WeakMap(); // node or element -> Russian text
+
+/** Translates ready markup: texts and tooltips. Nodes with data-raw are left alone. */
+export function translatePage(root) {
+  const swap = (node, slot, get, set) => {
+    if (!originals.has(node)) originals.set(node, {});
+    const saved = originals.get(node);
+    saved[slot] ??= get();
+    const core = saved[slot].trim().replace(/\s+/g, ' ');
+    if (core in EN) set(saved[slot].replace(saved[slot].trim(), () => tr(core)));
+  };
+  const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
+  while (walker.nextNode()) {
+    const n = walker.currentNode;
+    if (!n.parentElement.closest('[data-raw], script, style')) swap(n, 'text', () => n.data, (v) => { n.data = v; });
+  }
+  for (const e of root.querySelectorAll('[title], [aria-label]')) {
+    if (e.closest('[data-raw]')) continue;
+    for (const a of ['title', 'aria-label']) if (e.hasAttribute(a)) swap(e, a, () => e.getAttribute(a), (v) => e.setAttribute(a, v));
+  }
+}

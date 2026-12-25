@@ -1,0 +1,9 @@
+# build output: npm run build
+calculator.html
+_site/
+
+node_modules/
+.claude/
+*.log
+.DS_Store
+Thumbs.db

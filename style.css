@@ -1,0 +1,158 @@
+/* The calculator. Colors for canvases are in engine/theme.js. */
+:root {
+  --ink: #1b2330; --soft: #5b6675; --line: #dde2e8; --bg: #fff; --wash: #f3f5f8; --accent: #c2410c; --bad: #b42318;
+  --script: 100px; /* the bar of a scene told in steps: two lines of the caption and the buttons */
+  /* Places of the planes: --page in the calculator, --lesson beside a lesson. A mode chooses them with data-layout. */
+  --page: "rows plane second" minmax(0, 1fr) / 350px minmax(0, 1fr) minmax(280px, 26vw);
+  --lesson: "plane plane" minmax(0, 1fr) "rows second" minmax(210px, 42%) / minmax(0, 1fr) minmax(0, 1fr);
+  --page-edge: 0 0 0 1px; --lesson-edge: 1px 0 0; /* border of the second plane */
+  --math: "CMU Serif", "Latin Modern Roman", "Cambria Math", Cambria, Georgia, serif;
+}
+:root[data-theme=dark] {
+  color-scheme: dark;
+  --ink: #e6eaf0; --soft: #9aa6b5; --line: #2c3644; --bg: #141a22; --wash: #1d2531; --accent: #f0804a; --bad: #ff9a8d;
+}
+/* Two floors with a common x: the second plane is always under the first one and as wide. */
+[data-layout=under] {
+  --page: "rows plane" minmax(0, 1.1fr) "rows second" minmax(0, 1fr) / 350px minmax(0, 1fr); --page-edge: 1px 0 0;
+  --lesson: "plane" minmax(0, 1fr) "second" minmax(0, 42%) "rows" minmax(110px, 22%) / minmax(0, 1fr);
+}
+/* Two equal pictures side by side. */
+[data-layout=equal] {
+  --page: "rows plane second" minmax(0, 1fr) / 350px minmax(0, 1fr) minmax(0, 1fr);
+  --lesson: "plane second" minmax(0, 1fr) "rows rows" minmax(150px, 34%) / minmax(0, 1fr) minmax(0, 1fr); --lesson-edge: 0 0 0 1px;
+}
+@media (max-width: 1240px) {
+  [data-layout=beside], [data-layout=equal] { --page: "rows plane" minmax(0, 1.5fr) "rows second" minmax(0, 1fr) / 330px minmax(0, 1fr); --page-edge: 1px 0 0; }
+}
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+html, body { height: 100%; margin: 0; }
+body {
+  display: grid; grid-template: var(--page);
+  font: 16px/1.4 var(--math); color: var(--ink); background: var(--bg);
+}
+html.one-plane body { grid-template: "rows plane" minmax(0, 1fr) / 350px minmax(0, 1fr); }
+html.one-plane .second { display: none; }
+button, select, input { font: inherit; color: inherit; }
+button, select { background: var(--bg); border: 1px solid var(--line); border-radius: 6px; padding: 5px 10px; cursor: pointer; }
+button:hover, select:hover { background: var(--wash); }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+
+.side { grid-area: rows; display: flex; flex-direction: column; overflow-y: auto; border-right: 1px solid var(--line); min-width: 0; background: var(--bg); }
+.side header { display: flex; align-items: center; gap: 6px; padding: 10px 12px; border-bottom: 1px solid var(--line); }
+.side header .small { padding: 5px 8px; }
+[data-embedded] #lang, [data-embedded] #theme { display: none; }
+#modes { display: flex; padding: 10px 12px; border-bottom: 1px solid var(--line); }
+#modes button { flex: 1; border-radius: 0; margin-left: -1px; padding: 5px 4px; } #modes button:first-child { border-radius: 6px 0 0 6px; } #modes button:last-child { border-radius: 0 6px 6px 0; }
+h1 { font: italic 22px/1 var(--math); margin: 0; flex: 1; }
+#examples { width: 118px; }
+#hint { margin: 0; padding: 10px 14px; background: var(--wash); border-bottom: 1px solid var(--line); color: var(--soft); }
+
+.row { display: grid; grid-template-columns: 40px minmax(0, 1fr) 30px; border-bottom: 1px solid var(--line); }
+.row:focus-within { box-shadow: inset 3px 0 var(--accent); }
+.row .mark { border: 0; border-radius: 0; background: none; padding: 0; display: grid; place-items: center; height: 44px; cursor: default; }
+.mark i { width: 16px; height: 16px; border-radius: 50%; display: block; border: 2.5px solid var(--row); background: var(--row); }
+.drawable .mark { cursor: pointer; } .off .mark i { background: none; }
+.row input.text { border: 0; outline: 0; height: 44px; width: 100%; background: none; font: 19px var(--math); }
+.row .del { border: 0; background: none; color: #9aa5b3; padding: 0; height: 44px; opacity: 0; }
+.row:hover .del, .row:focus-within .del, .del:focus-visible { opacity: 1; }
+.row .info { grid-column: 2 / 4; padding: 0 12px 10px 0; } .info:empty { display: none; }
+.info .value { font: 18px var(--math); } .info .bad { color: var(--bad); }
+.slider { grid-column: 2 / 4; display: flex; align-items: center; gap: 6px; padding: 0 12px 10px 0; }
+.slider input[type=range] { flex: 1; min-width: 0; }
+.slider input[type=number] { width: 52px; border: 0; border-bottom: 1px solid var(--line); text-align: center; background: none; appearance: textfield; }
+input[type=range] { accent-color: var(--accent); }
+.under { display: flex; flex-wrap: wrap; gap: 8px; padding: 10px 12px; }
+.keys { display: flex; flex-wrap: wrap; gap: 4px; } .keys button { padding: 5px 9px; }
+details { padding: 6px 14px 16px; color: var(--soft); margin-top: auto; } summary { cursor: pointer; }
+details table { border-spacing: 0 5px; } details td { vertical-align: top; padding-right: 8px; }
+code { font: 15px var(--math); color: var(--ink); }
+
+.plane { grid-area: plane; position: relative; overflow: hidden; min-width: 0; }
+canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
+#over { touch-action: none; }
+#side.turns { cursor: grab; touch-action: none; }
+#options { position: absolute; top: 10px; left: 10px; display: flex; flex-wrap: wrap; gap: 8px; max-width: calc(100% - 20px); }
+.tools { display: flex; }
+.tools button { border-radius: 0; margin-left: -1px; padding: 6px 10px; }
+.tools button:first-child { border-radius: 6px 0 0 6px; } .tools button:last-child { border-radius: 0 6px 6px 0; } .tools button:only-child { border-radius: 6px; }
+[aria-checked=true] { background: var(--ink); border-color: var(--ink); color: var(--bg); } [aria-checked=true]:hover { background: var(--ink); }
+.controls { position: absolute; left: 10px; bottom: 10px; display: flex; align-items: center; gap: 10px; width: min(340px, calc(100% - 180px)); }
+.controls input { flex: 1; min-width: 40px; }
+.corner { position: absolute; right: 10px; bottom: 10px; display: flex; gap: 6px; }
+.corner button, #save-side { width: 34px; height: 34px; padding: 0; font-size: 18px; display: grid; place-items: center; }
+.corner button:disabled { display: none; }
+@media (min-width: 601px) and (min-height: 441px) { /* the plane is narrow: the slider of the motion takes its whole width, the buttons go up, and a caption takes three or four lines */
+  [data-layout=equal] { --script: 128px; }
+  [data-layout=equal] .controls { width: min(460px, calc(100% - 20px)); }
+  [data-layout=equal] .plane:has(.controls:not([hidden])) .corner { bottom: 54px; }
+}
+.corner svg, #save-side svg { width: 19px; height: 19px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.script { position: absolute; inset: auto 0 0; height: var(--script); padding: 8px 10px; display: flex; flex-direction: column; gap: 6px; background: var(--bg); border-top: 1px solid var(--line); }
+.script p { margin: 0; flex: 1; display: flex; align-items: center; font-size: 17px; line-height: 1.25; }
+.script div { display: flex; align-items: center; gap: 6px; }
+.script button { height: 36px; } .script button:disabled { opacity: .4; cursor: default; }
+.script .icon { width: 40px; padding: 0; display: grid; place-items: center; } .script svg { width: 20px; height: 20px; fill: currentColor; stroke: currentColor; stroke-width: 2; stroke-linejoin: round; }
+.script input { flex: 1; min-width: 40px; } .script span { color: var(--soft); white-space: nowrap; }
+.scripted #over { height: calc(100% - var(--script)); } .scripted .corner { bottom: calc(var(--script) + 8px); }
+.row.marked { background: var(--wash); box-shadow: inset 3px 0 var(--row); }
+#readout { position: absolute; right: 10px; top: 10px; padding: 5px 10px; border-radius: 6px; background: var(--bg); pointer-events: none; white-space: pre; } #readout:empty { display: none; }
+
+.second { grid-area: second; display: flex; flex-direction: column; border: solid var(--line); border-width: var(--page-edge); min-width: 0; min-height: 0; }
+h2 { font: 17px/1.3 var(--math); margin: 0; padding: 9px 14px; border-bottom: 1px solid var(--line); min-height: 41px; }
+.panels { display: flex; padding: 8px 12px 0; }
+.panels button { flex: 1; border-radius: 0; margin-left: -1px; padding: 5px 8px; } .panels button:nth-child(2) { border-radius: 6px 0 0 6px; } .panels button:last-child { border-radius: 0 6px 6px 0; }
+.side-canvas { position: relative; flex: 1; min-height: 0; }
+#side-empty { position: absolute; inset: 0; display: grid; place-content: center; text-align: center; margin: 0; padding: 30px; color: var(--soft); } #side-empty:empty { display: none; }
+#save-side { position: absolute; top: 8px; right: 8px; opacity: .55; } #save-side:is(:hover, :focus-visible) { opacity: 1; }
+#more, #rows-tab { display: none; }
+
+/* Beside a lesson. */
+html.compact body { grid-template: var(--lesson); font-size: 15px; }
+html.compact .side { border-top: 1px solid var(--line); }
+html.compact .second { border-width: var(--lesson-edge); }
+html.compact.no-panel body { grid-template: "plane" minmax(0, 1fr) "rows" minmax(150px, 34%) / minmax(0, 1fr); }
+html.compact.no-panel .second, html.compact :is(.side header, #modes, #hint, #examples, .keys, details) { display: none; }
+html.compact .row :is(.mark, input.text, .del) { height: 36px; } html.compact .row input.text { font-size: 17px; }
+html.compact :is(.row .info, .slider) { padding-bottom: 6px; }
+html.compact .tools button { padding: 4px 8px; }
+html.compact h2 { padding: 6px 12px; font-size: 15px; min-height: 0; }
+html.compact .panels { padding: 8px 8px 0; } html.compact .panels button { padding: 5px 3px; font-size: 14px; }
+@media (pointer: coarse) { .row .del { opacity: 1; } input[type=range] { height: 34px; } }
+
+/* Phone: the plane on top, tabs under it, and one place shared by formulas and the second plane. */
+@media (max-width: 600px), (max-height: 440px) {
+  html { overflow: hidden; overscroll-behavior: none; }
+  body, html.compact body, html.compact.no-panel body, html.one-plane body { grid-template: "plane" minmax(0, 1fr) "tabs" auto "title" auto "body" minmax(130px, 40%) / minmax(0, 1fr); font-size: 16px; }
+  .second { display: contents; }
+  .panels, html.compact .panels { grid-area: tabs; padding: 0; border-block: 1px solid var(--line); overflow: auto hidden; scrollbar-width: none; }
+  .panels button, html.compact .panels button { flex: 1 0 auto; margin: 0; border: 0; border-radius: 0 !important; padding: 0 8px; height: 40px; font-size: 15px; background: none; color: var(--soft); }
+  #rows-tab { display: block; }
+  .panels button[aria-checked=true] { color: var(--ink); box-shadow: inset 0 -3px var(--accent); }
+  html.formulas .panels [data-panel] { color: var(--soft); box-shadow: none; }
+  h2, html.compact h2 { grid-area: title; font-size: 15px; padding: 5px 12px; border: 0; min-height: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; } h2:empty { display: none; }
+  .side-canvas { grid-area: body; }
+  .side { grid-area: title-start / 1 / body-end / 2; border: 0 !important; overscroll-behavior: contain; contain: size; }
+  html:not(.formulas):not(.no-panel) .side, html.formulas :is(h2, .side-canvas), html.no-panel :is(.panels, h2, .side-canvas) { display: none; }
+  html.no-panel .side { border-top: 1px solid var(--line) !important; }
+  .row :is(.mark, input.text, .del), html.compact .row :is(.mark, input.text, .del) { height: 42px; } .row input.text, html.compact .row input.text { font-size: 18px; }
+  .slider input[type=number] { font-size: 16px; }
+  #more { display: block; position: absolute; z-index: 2; top: 8px; left: 8px; height: 36px; padding: 0 12px; }
+  #options { display: none; top: 52px; left: 8px; flex-direction: column; align-items: start; } html.tools-open #options { display: flex; }
+  .tools button, html.compact .tools button { padding: 0 11px; height: 38px; white-space: nowrap; }
+  .corner { right: 8px; bottom: 8px; } .corner button { width: 40px; height: 40px; }
+  .controls { left: 8px; bottom: 8px; width: calc(100% - 112px); } .controls button { height: 40px; }
+  html:not(.no-panel) .controls, .controls { max-width: 260px; }
+  .corner:has(#undo:not(:disabled)) { flex-direction: column; }
+}
+/* A story needs the plane more than the rows. The height is not asked: inside a lesson the frame itself is low. */
+@media (max-width: 559px) {
+  html.scripted body, html.compact.scripted body { grid-template-rows: minmax(0, 1fr) auto auto minmax(110px, 31%); } /* two pictures share the place */
+  html.scripted[data-layout=equal] body, html.compact.scripted[data-layout=equal] body, html.compact.no-panel.scripted body { grid-template-rows: minmax(0, 1fr) auto auto minmax(92px, 22%); }
+}
+/* Phone on its side: the plane on the left at full height. */
+@media (max-height: 440px) and (min-width: 560px) {
+  body, html.compact body, html.compact.no-panel body, html.one-plane body { grid-template: "plane tabs" auto "plane title" auto "plane body" minmax(0, 1fr) / minmax(0, 1.1fr) minmax(0, 1fr); }
+  .side { grid-area: title-start / 2 / body-end / 3; border-left: 1px solid var(--line) !important; }
+}

@@ -1,0 +1,4 @@
+/* CMU Serif: Computer Modern с кириллицей, лицензия OFL.txt. Файлы урезаны до нужных знаков. */
+@font-face { font-family: "CMU Serif"; font-weight: 400; font-style: normal; font-display: block; src: url(cmu-serif-roman.woff) format("woff"); }
+@font-face { font-family: "CMU Serif"; font-weight: 600 700; font-style: normal; font-display: block; src: url(cmu-serif-bold.woff) format("woff"); }
+@font-face { font-family: "CMU Serif"; font-weight: 400; font-style: italic; font-display: block; src: url(cmu-serif-italic.woff) format("woff"); }

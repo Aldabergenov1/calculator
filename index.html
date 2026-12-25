@@ -1,0 +1,56 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, interactive-widget=resizes-content">
+<title>Чертёж</title>
+<link rel="stylesheet" href="vendor/cmu/cmu.css">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<aside class="side">
+  <header>
+    <h1 id="brand">Чертёж</h1>
+    <button id="share" title="Скопировать ссылку на эту сцену">Ссылка</button>
+    <button id="lang" class="small" data-raw>EN</button>
+    <button id="theme" class="small" title="Тёмная или светлая тема">◐</button>
+  </header>
+  <div id="modes" role="radiogroup" aria-label="Режим" data-raw></div>
+  <p id="hint" data-raw hidden></p>
+  <div id="rows" data-raw></div>
+  <div class="under">
+    <button id="add">+ строка</button>
+    <select id="examples" aria-label="Примеры" data-raw></select>
+    <span class="keys" id="keys" data-raw></span>
+  </div>
+  <details>
+    <summary>Что можно писать</summary>
+    <div id="guide" data-raw></div>
+  </details>
+</aside>
+
+<main class="plane" id="plane">
+  <canvas id="over"></canvas>
+  <button id="more" aria-expanded="false">Вид</button>
+  <div id="options" data-raw></div>
+  <div class="controls" id="controls" hidden>
+    <button id="play" data-raw></button>
+    <input id="s" type="range" min="0" max="1" step="0.001" value="1" aria-label="Положение движения">
+  </div>
+  <div class="corner">
+    <button id="undo" title="Отменить (Ctrl+Z)" disabled><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8.5 5 4 9.5 8.5 14M4.5 9.5H14a5.5 5.5 0 0 1 0 11H9"/></svg></button>
+    <button id="redo" title="Вернуть (Ctrl+Shift+Z)" disabled><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15.5 5 20 9.5 15.5 14M19.5 9.5H10a5.5 5.5 0 0 0 0 11h5"/></svg></button>
+    <button id="save-plane" title="Сохранить картинку PNG"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v11m-4.5-4.5L12 15l4.5-4.5M5 19.5h14"/></svg></button>
+    <button id="home" title="Вернуть вид">⌂</button>
+  </div>
+  <div id="readout" data-raw></div>
+</main>
+
+<section class="second">
+  <div class="panels" id="panels" role="radiogroup" aria-label="Что показывать" data-raw></div>
+  <h2 id="side-title" data-raw></h2>
+  <div class="side-canvas"><canvas id="side"></canvas><p id="side-empty" data-raw></p><button id="save-side" title="Сохранить эту картинку PNG"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v11m-4.5-4.5L12 15l4.5-4.5M5 19.5h14"/></svg></button></div>
+</section>
+<script type="module" src="src/app.js"></script>
+</body>
+</html>

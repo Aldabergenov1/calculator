@@ -1,0 +1,187 @@
+// Rows of the calculator -> items with values. A row may use names defined in any other row.
+import { parseRow } from './parser.js';
+import * as V from './values.js';
+import { T } from './i18n.js';
+
+const one = (f) => ({ args: 1, f: (x) => { if (!V.isNumber(x)) throw new Error(T`Здесь нужно число`); return f(x); } });
+const CONSTANTS = { pi: Math.PI, π: Math.PI, e: Math.E };
+/** name -> { args: count, f, bind? }. A subject adds its own in src/subject.js. With bind: 'x' the first argument comes to f as a function of x. */
+const FUNCTIONS = {
+  sin: one(Math.sin), cos: one(Math.cos), tan: one(Math.tan), asin: one(Math.asin), acos: one(Math.acos), atan: one(Math.atan),
+  exp: one(Math.exp), ln: one(Math.log), sqrt: one(Math.sqrt), sign: one(Math.sign), floor: one(Math.floor),
+  abs: { args: 1, f: V.length }, dot: { args: 2, f: V.dot }, det: { args: 1, f: V.det }, inverse: { args: 1, f: V.inverse }, transpose: { args: 1, f: V.transpose },
+};
+const OPS = { '+': V.add, '-': V.sub, '*': V.mul, '/': V.div, '^': V.pow };
+/** The same for two numbers, without looking at their shapes. */
+const NUMERIC = { '+': (a, b) => a + b, '-': (a, b) => a - b, '*': (a, b) => a * b, '/': (a, b) => (1 / b) * a, '^': (a, b) => a ** b };
+
+/** Is the argument number k of a rule a function? */
+const takes = (rule, k) => Boolean(rule?.bind) && k < (rule.functions ?? 1);
+const literal = (n) => (n.k === 'num' ? n.v : n.k === 'neg' && n.a.k === 'num' ? -n.a.v : null);
+
+/**
+ * rows: [{ id, text }]; language: { functions?, constants?, shapes?, foreign?(name) } of the subject; foreign tells which other mode knows the name.
+ *   A drawable with fixed: true has no handles at the points typed in its arguments: they are not places on the picture.
+ *   shapes: name -> { args: count or [min, max], bind?: name of the variable in the first argument, make(args) -> anything drawable }.
+ *   With functions: 2 the first two arguments are functions, by default only one. bind: ['x', 'y'] makes a function of two variables.
+ *   Such an argument of a rule with bind is an expression or the name of a function: area(x^2, 0, 1), area(f, 0, 1).
+ *   A drawable may have handles: [{ arg, part?, at: [x, y], value(z) }], points that change the argument number arg when dragged, or the
+ *   component number part of this argument if it is a typed vector, see grips(). With parts: [0, 1] two components at once, value(z) gives both.
+ * Returns { items, byName, error-free value(text) }. Item: { id, text, name, kind, value, fn, params, shape, ast, start, error }.
+ *   kind: 'empty', 'slider' (a = 2), 'point' (p = (1, 2)), 'matrix' (typed numbers), 'value' (computed), 'func', 'shape'.
+ */
+export function buildScene(rows, language = {}) {
+  const functions = { ...FUNCTIONS, ...language.functions }, constants = { ...CONSTANTS, ...language.constants }, shapes = language.shapes || {};
+  const items = rows.map(({ id, text }) => {
+    const item = { id, text, kind: 'empty' };
+    if (!text.trim()) return item;
+    try { Object.assign(item, parseRow(text)); item.kind = 'value'; } catch (e) { item.error = e.message; item.kind = 'value'; }
+    return item;
+  });
+  const byName = new Map();
+  for (const it of items) {
+    if (!it.name || it.error) continue;
+    if (byName.has(it.name)) it.error = T`Имя ${it.name} уже занято`;
+    else if (it.name in functions || it.name in shapes || it.name in constants) it.error = T`Имя ${it.name} занято самим калькулятором`;
+    else byName.set(it.name, it);
+  }
+
+  const busy = new Set();
+  function settle(it) {
+    if (it.ready || it.error || it.kind === 'empty') { if (it.error) throw new Error(it.error); return; }
+    if (busy.has(it)) throw new Error(T`Строки ссылаются друг на друга по кругу`);
+    busy.add(it);
+    try { evaluate(it); it.ready = true; } catch (e) { it.error = e.message; throw e; } finally { busy.delete(it); }
+  }
+
+  function evaluate(it) {
+    const n = it.ast, numbers = n.k === 'vec' ? n.items.map(literal) : n.k === 'mat' ? n.rows.flat().map(literal) : [literal(n)];
+    if (it.params) { it.kind = 'func'; const f = compile(n, it.params); it.fn = (...args) => f(args); return; }
+    if (n.k === 'call' && shapes[n.name]) {
+      const rule = shapes[n.name], [min, max] = [rule.args].flat().length === 2 ? rule.args : [rule.args, rule.args];
+      if (n.args.length < min || n.args.length > max) throw new Error(T`У ${n.name} другое число аргументов`);
+      it.kind = 'shape';
+      it.shape = { type: n.name, ...rule.make(n.args.map((a, k) => (takes(rule, k) ? bound(a, rule.bind, []) : compile(a, []))([]))) };
+      return;
+    }
+    it.value = compile(n, [])([]);
+    if (!V.finite(it.value)) throw new Error(T`Значение не определено`);
+    if (it.name && numbers.every((x) => x !== null)) it.kind = V.isNumber(it.value) ? 'slider' : V.isVector(it.value) ? 'point' : 'matrix';
+  }
+
+  /** Is name( a call of a function? Otherwise the bracket is multiplied by the value of the name. */
+  const called = (name) => Boolean(byName.get(name.replace(/'$/, ''))?.params || functions[name] || shapes[name]);
+
+  /** Tree -> function of the list of values of params. It runs tens of thousands of times for one picture, so nothing is looked up by name there. */
+  function compile(n, params) {
+    switch (n.k) {
+      case 'num': return () => n.v;
+      case 'neg': { const a = compile(n.a, params); return (env) => V.neg(a(env)); }
+      case 'abs': { const a = compile(n.a, params); return (env) => V.length(a(env)); }
+      case 'op': {
+        if (n.op === '^' && n.a.k === 'call' && !called(n.a.name)) { // x(x + 1)^2 is x times a square, while f(x + 1)^2 is a square of f
+          const { name, args } = n.a, inside = args.length === 1 ? args[0] : { k: 'vec', items: args };
+          return compile({ k: 'op', op: '*', a: { k: 'name', name }, b: { ...n, a: inside } }, params);
+        }
+        const a = compile(n.a, params), b = compile(n.b, params), op = OPS[n.op], plain = NUMERIC[n.op];
+        return (env) => { const x = a(env), y = b(env); return typeof x === 'number' && typeof y === 'number' ? plain(x, y) : op(x, y); };
+      }
+      case 'vec': { const all = n.items.map((x) => compile(x, params)); return (env) => all.map((f) => need(f(env))); }
+      case 'mat': { const all = n.rows.map((r) => r.map((x) => compile(x, params))); return (env) => V.matrix(all.map((r) => r.map((f) => need(f(env))))); }
+      case 'name': return variable(n.name, params);
+      default: return call(n, params);
+    }
+  }
+  /** A function argument of a rule with bind -> function of the environment that returns a function of the variables. */
+  function bound(n, bind, params) {
+    const names = [bind].flat();
+    if (n.k === 'name' && !names.includes(n.name) && !params.includes(n.name)) {
+      const it = byName.get(n.name), own = functions[n.name];
+      if (it?.params && it.params.length <= names.length) { settle(it); return () => it.fn; } // a function of x alone will do for (x, y)
+      if (!it && own?.args === 1) return () => own.f;
+    }
+    const f = compile(n, [...params, ...names]), from = params.length;
+    return (env) => { const inner = env.slice(0, from); return (...values) => { for (let k = 0; k < names.length; k++) inner[from + k] = values[k]; return f(inner); }; };
+  }
+  const need = (x) => { if (!V.isNumber(x)) throw new Error(T`Внутри вектора и матрицы нужны числа`); return x; };
+
+  function variable(name, params) {
+    const place = params.lastIndexOf(name); // the variable of an inner function hides the outer one
+    if (place >= 0) return (env) => env[place];
+    const it = byName.get(name);
+    if (it) {
+      settle(it);
+      if (it.value === undefined) throw new Error(it.kind === 'func' ? T`У функции ${name} нет аргумента` : T`${name} нельзя подставить в формулу`);
+      return () => it.value;
+    }
+    if (name in constants) return () => constants[name];
+    if (name in functions) throw new Error(T`После ${name} нужна скобка`);
+    if (name in shapes) throw new Error(T`${name} пишется отдельной строкой`);
+    const mode = language.foreign?.(name);
+    if (mode) throw new Error(T`${name} есть в режиме «${mode}»`);
+    throw new Error(T`Неизвестное имя ${name}. Произведение букв пиши через пробел`);
+  }
+
+  function call(n, params) {
+    const rule = functions[n.name], args = n.args.map((a, k) => (takes(rule, k) ? bound(a, rule.bind, params) : compile(a, params))), base = n.name.replace(/'$/, ''), it = byName.get(base);
+    const count = (want) => { if (args.length !== want) throw new Error(T`У ${n.name} аргументов должно быть ${want}`); };
+    if (it?.params) {
+      settle(it);
+      if (base !== n.name) { count(1); if (it.params.length !== 1) throw new Error(T`Производная берётся у функции одной переменной`); return (env) => derivative(it.fn, args[0](env)); }
+      count(it.params.length);
+      const [one, two] = args, { fn } = it;
+      return args.length === 1 ? (env) => fn(one(env)) : args.length === 2 ? (env) => fn(one(env), two(env)) : (env) => fn(...args.map((f) => f(env)));
+    }
+    if (rule) { count(rule.args); const [one] = args; return args.length === 1 ? (env) => rule.f(one(env)) : (env) => rule.f(...args.map((f) => f(env))); }
+    if (shapes[n.name]) throw new Error(T`${n.name} пишется отдельной строкой`);
+    const left = variable(n.name, params), right = args.length === 1 ? args[0] : (env) => args.map((f) => need(f(env))); // a(b+c), A(1, 2)
+    return (env) => V.mul(left(env), right(env));
+  }
+
+  for (const it of items) { try { settle(it); } catch { /* the message is in the item */ } }
+  return { items, byName };
+}
+
+/** Central difference of the fourth order. */
+export function derivative(f, x) {
+  const h = 1e-3 * Math.max(1, Math.abs(x)), d = (k) => V.sub(f(x + k * h), f(x - k * h));
+  return V.div(V.sub(V.mul(8, d(1)), d(2)), 12 * h);
+}
+
+// ---------- dragging ----------
+
+/**
+ * Typed points of the scene that can be dragged: [{ id, at: [x, y], edits(z) -> [[from, to, number]], of? }].
+ * p = (1, 2) gives a point, A = [1, 0; 0, 1] with two rows gives its columns, a shape gives the points typed in its arguments
+ * and its handles. In space (size = 3) the points are (1, 2, 3) and the matrices have three rows. A handle edits a typed number or, if the argument is the name of a slider, the row id of that slider; of is the row of the shape.
+ */
+export function grips(scene, size = 2) {
+  const out = [];
+  const point = (it, nodes, label) => {
+    const at = nodes.map(literal);
+    if (nodes.length === size && at.every((x) => x !== null)) out.push({ id: it.id, at, label, edits: (z) => nodes.map((n, k) => [n.from, n.to, z[k]]) });
+  };
+  for (const it of scene.items) {
+    if (it.error || it.params || !it.ast) continue;
+    if (it.kind === 'point') point(it, it.ast.items, it.name);
+    if (it.kind === 'matrix' && it.ast.rows.length === size) it.ast.rows[0].forEach((_, j) => point(it, it.ast.rows.map((r) => r[j]), ''));
+    if (it.kind === 'shape' && !it.shape.fixed) for (const a of it.ast.args) if (a.k === 'vec') point(it, a.items, '');
+    if (size === 2) for (const h of it.shape?.handles || []) {
+      const arg = it.ast.args[h.arg], row = arg.k === 'name' ? scene.byName.get(arg.name) : it, whole = arg.k === 'name' ? row?.ast : arg;
+      if (h.parts) { // several components of a vector at once; the other ones may be formulas
+        const nodes = h.parts.map((k) => whole?.items?.[k]);
+        if (nodes.every((n) => n && literal(n) !== null)) out.push({ id: row.id, of: it.id, at: h.at, label: '', edits: (z) => nodes.map((n, k) => [n.from, n.to, h.value(z)[k]]) });
+        continue;
+      }
+      const node = h.part === undefined ? whole : whole?.items?.[h.part];
+      if (!node || literal(node) === null || (row !== it && !['slider', 'point'].includes(row.kind))) continue;
+      out.push({ id: row.id, of: it.id, at: h.at, label: '', edits: (z) => [[node.from, node.to, h.value(z)]] });
+    }
+  }
+  return out;
+}
+
+/** Row text with the point moved to z, rounded to the given number of digits. */
+export function moved(text, grip, z, digits) {
+  return grip.edits(z).sort((a, b) => b[0] - a[0]).reduce((s, [from, to, x]) => s.slice(0, from) + V.round(x, digits) + s.slice(to), text);
+}

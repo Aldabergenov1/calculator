@@ -1,0 +1,41 @@
+# Sketch
+
+**[Open the site](https://aldabergenov1.github.io/calculator/)**
+
+A calculator that draws what you type. One program, three modes:
+
+- **Functions**: graphs, tangents, areas, series, differential equations. The picture under the graph shares its x axis, so the slope of one is the height of the other.
+- **Matrices**: a matrix moves the plane or space; kernels, eigenvectors, least squares, singular values.
+- **Surfaces**: a map with level lines beside the same land in space; gradients, multiple integrals, vector fields.
+
+Points can be dragged, every scene is a link, any step can be undone. In Russian and English, on a computer and on a phone.
+
+```
+npm test         # formulas, every line of the guides, examples, translations
+npm run build    # calculator.html, one file that opens with a double click
+```
+
+No dependencies. For development serve the folder (`python -m http.server`): the page is ES modules.
+
+| Folder | What is in it |
+|---|---|
+| `engine/` | everything without a subject: formulas, rows, gestures, scenes in steps, links, undo; the parts are listed at the top of `workbench.js` |
+| `subjects/` | the modes, one folder each: figures, panels, guide, examples, translations |
+| `test/harness.mjs` | how tests talk to a mode; the courses use it too |
+
+## Adding things
+
+A figure is one record in the table of its mode: arguments, color, the line under the row and the painters. Its line in `guide.js` is a test as well: every formula of the guide is computed and drawn.
+
+```js
+tangent: {
+  args: 2, bind: 'x', color: rate,
+  make: ([f, a]) => ({ f, at: a, value: f(a), slope: slopeAt(f, a), handles: [onGraph(1, f, a)] }),
+  describe: ({ slope }) => T`наклон ${show(slope)}`,
+  draw(plane, { at, value, slope }) { … },
+},
+```
+
+A mode is a folder in `subjects/` and a line in `subjects/index.js`; the contract is the comment at `start()` in `engine/workbench.js`.
+
+The font is CMU Serif (OFL, `vendor/cmu/OFL.txt`).

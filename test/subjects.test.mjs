@@ -1,0 +1,120 @@
+// Every mode keeps its promises: what the guide says can be typed is computed and drawn, everything is documented and translated.
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync, readdirSync } from 'node:fs';
+import { buildScene } from '../engine/scene.js';
+import { decode, encode } from '../engine/link.js';
+import { Plane } from '../engine/plane.js';
+import { colors } from '../engine/theme.js';
+import { addTranslations } from '../engine/i18n.js';
+import { SUBJECTS } from '../subjects/index.js';
+import { harness, player } from './harness.mjs';
+
+const EN = addTranslations({}), text = (r) => (Array.isArray(r) ? r[0] : r);
+
+// ---------- a canvas that only counts strokes ----------
+
+let strokes = 0;
+const context = () => new Proxy({}, {
+  get(target, name) {
+    if (name in target) return target[name];
+    if (name === 'getTransform') return () => ({ a: 1 });
+    if (name === 'createImageData') return (width, height) => ({ width, height, data: new Uint8ClampedArray(4 * width * height) });
+    return (...args) => {
+      if (['stroke', 'fill', 'drawImage', 'fillText'].includes(name)) strokes++;
+      for (const x of args) if (typeof x === 'number') assert.ok(!Number.isNaN(x), `NaN in ${String(name)}()`);
+    };
+  },
+  set(target, name, value) { assert.notEqual(value, undefined, `${String(name)} is set to undefined`); target[name] = value; return true; },
+});
+const canvas = () => { const ctx = context(); return { width: 600, height: 400, getContext: () => ctx }; };
+globalThis.document = { createElement: canvas, fonts: { check: () => true } };
+const makePlane = (view) => Object.assign(new Plane(canvas()), { w: 600, h: 400, view: { x: 0, y: 0, scale: (2 * view.size) / 400, tall: 1 } });
+
+/** Draws the rows as the workbench does, with every panel; returns how many strokes the main plane has taken. */
+function drawAll(subject, rows, options = {}) {
+  const usual = Object.fromEntries(subject.options.map((o) => [o.key, o.value])), view = { x: 0, y: 0, size: 4, tall: 1 };
+  let count = 0;
+  for (const s of [0, 0.4, 1]) {
+    const scene = buildScene(rows.map((r, id) => ({ id, text: text(r) })), subject.language), all = { ...usual, ...options };
+    const items = scene.items.filter((it) => !it.error && it.kind !== 'empty' && typeof it.value !== 'number' && (subject.draws?.(it, all) ?? true)).map((it) => Object.assign(it, { color: colors.series[2], fade: 1, mark: 0 }));
+    const main = makePlane(view), now = { scene, items, options: all, s, running: false, turn: { yaw: -0.5, tilt: 0.35 }, view, main, panel: null };
+    strokes = 0;
+    subject.draw(main, now);
+    count = Math.max(count, strokes);
+    for (const panel of Object.values(subject.panels)) panel.draw(makePlane(view), now);
+  }
+  return count;
+}
+
+// What the letters in the guides mean.
+const LETTERS = {
+  functions: ['f(x) = x^2/2 - 1', 'g(x) = x^2', 'u(x) = x + 1', 'v(x) = x^2 + 1', 'a = 1', 'b = 2', 'h = 0.5', 'n = 4', 'L = -0.5', 'ε = 0.3', 'δ = 0.2', 'p = (1, 2)'],
+  matrices: ['A = [1, 2; 3, 4]', 'B = [1, 0; 0, 1; 1, 1]', 'C = [1, 0, 1; 0, 1, 1]', 'M = [2, 0, 0; 0, 1, 0; 0, 0, 1]', 'P = [0, 1, 2; 1, 2, 2.5]', 'S = [1, 0; 0, 2]', 'a = 1', 'b = 2', 'c = 1', 'k = 2', 'n = 3', 'f(x) = x^2', 'p = (1, 2)', 'q = (2, 0)', 'r = (0, 2)', 'u = (1, 1)', 'v = (1, 2)', 'd = (1, 0.5)', 'w = (0, 1)', 'x = 0.5', 'y = 1', 'l = (1, 1, 2)'],
+  surfaces: ['f(x, y) = 3 - x^2/4 - y^2/2', 'g(x, y) = (x + y/2, x y)', 'F(x, y) = (-y, x)', 'r(t) = (cos(t), sin(t))', 'D = [0, 1; 1, 2; 2, 4]', 'a = 0.6', 'h = 1', 'p = (1, 1)', 'u = (1, 2, 0)', 'v = (0, 1, 1)', 'n = (0, 0, 1)', 'd = (1, 1, 0)'],
+};
+/** Letters that mean something else in these formulas. */
+const OTHER = {
+  functions: { 'grow(u, v, 0.3, 0.2)': ['u = 2', 'v = 1'] },
+  matrices: {
+    'image(A)': ['A = [1, 2; 2, 4]'], 'solutions(A, b)': ['b = (5, 11)'], 'plane(n, d)': ['n = (1, 1, 1)', 'd = 1'], 'spin(n, a)': ['n = (1, 1, 1)'], 'foot(p, n, d)': ['p = (1, 1, 1)', 'n = (1, 1, 1)', 'd = 1'], 'picture(f, k)': ['f(x, y) = night(x, y)'],
+    ...Object.fromEntries(['box(u, v, w)', 'span(u, v)', 'lattice(u, v, w)', 'tile(u, v)', 'cross(u, v)', 'columns(u, v, w)', 'bridge(p, u, q, v)'].map((f) => [f, ['u = (1, 0, 0)', 'v = (0, 1, 1)', 'w = (0, 0, 1)', 'p = (0, 0, 1)', 'q = (1, 0, 0)']])),
+  },
+  surfaces: {
+    'plane(n, p)': ['p = (1, 1, 0)'], 'line(p, d)': ['p = (1, 1, 0)'], 'normal(g, p)': ['g(x, y) = x^2 + y^2'],
+    ...Object.fromEntries(['sheet(r, 0, 1, 0, 2)', 'area(r, 0, 1, 0, 2)', 'flood(r, F, 0, 1, 0, 2)', 'flux(r, F, 0, 1, 0, 2)'].map((f) => [f, ['r(u, v) = (u, v, u^2)', 'F(x, y, z) = (x, y, z)']])),
+  },
+};
+const headOf = (row) => /^\s*([\p{L}]+)/u.exec(row)[1];
+
+for (const subject of SUBJECTS) {
+  const { functions = {}, shapes = {} } = subject.language, formulas = subject.guide.rows.flatMap(([all]) => all);
+
+  test(`${subject.id}: everything in the guide can be typed and is drawn`, () => {
+    for (const formula of formulas) {
+      const special = OTHER[subject.id]?.[formula] || [], taken = new Set([...special, ...(/^\p{L}+(\([^)]*\))?\s*=/u.test(formula) ? [formula] : [])].map(headOf));
+      const rows = [...LETTERS[subject.id].filter((r) => !taken.has(headOf(r))), ...special, formula];
+      const it = buildScene(rows.map((r, id) => ({ id, text: r })), subject.language).items.at(-1);
+      assert.equal(it.error, undefined, `${formula}: ${it.error}`);
+      const traces = (subject.solid ? [{}, { space: true }] : [{}]).map((options) => drawAll(subject, rows, options) - drawAll(subject, rows.slice(0, -1), options));
+      assert.ok(!it.shape || it.shape.type === 'fit' || traces.some(Boolean), `${formula} leaves no trace on the plane`); // fit lives in a panel
+    }
+  });
+
+  test(`${subject.id}: every function and figure is in the guide`, () => {
+    for (const name of [...Object.keys(functions), ...Object.keys(shapes)]) assert.ok(formulas.some((f) => new RegExp(`(^|\\W)${name}\\(`).test(f)), name);
+    for (const name of Object.keys(functions)) assert.ok(!(name in shapes), `${name} is both a function and a figure`);
+  });
+
+  test(`${subject.id}: the examples open, are drawn and survive a link`, () => {
+    const { testScene } = harness(subject.id);
+    for (const e of subject.examples) {
+      testScene({ title: e.title, scene: e });
+      assert.ok(drawAll(subject, e.rows, e.options) > 0, e.title);
+      assert.deepEqual(decode(encode(e)), JSON.parse(JSON.stringify(e)));
+      if (e.steps) { const p = player(e); for (let k = 0; k <= p.end; k++) { p.seek(k); drawAll(subject, e.rows.map((r, i) => p.moment.rows[i] ?? r), e.options); } }
+    }
+  });
+}
+
+test('a damaged link is refused', () => { for (const code of ['', '%%%', 'abc', encode(5), encode({ d: 1 })]) assert.throws(() => decode(code), code); });
+
+test('a name of another mode is recognized', () => {
+  const language = { ...SUBJECTS[0].language, foreign: (name) => (name === 'eigen' ? 'Матрицы' : undefined) }, build = (row) => buildScene([{ id: 0, text: row }], language).items[0].error;
+  assert.match(build('eigen([1, 2; 3, 4])'), /Матрицы/);
+  assert.match(build('nothing(1)'), /Неизвестное имя/);
+});
+
+test('every interface string has a translation', () => {
+  const read = (path) => readFileSync(new URL(path, import.meta.url), 'utf8'), known = (s, where) => { if (s && /[А-Яа-я]/.test(s)) assert.ok(s in EN, `${where}: ${s}`); };
+  const files = ['../engine/', ...SUBJECTS.map((s) => `../subjects/${s.id}/`)].flatMap((dir) => readdirSync(new URL(dir, import.meta.url)).map((f) => dir + f));
+  for (const file of files) if (!file.endsWith('i18n.js')) for (const m of read(file).matchAll(/\bT`((?:[^`$]|\$\{(?:[^{}]|\{[^}]*\})*\})*)`/g)) known(m[1].replace(/\$\{(?:[^{}]|\{[^}]*\})*\}/g, '{}'), file);
+  for (const s of SUBJECTS) {
+    for (const line of [s.label, s.title, s.guide.note, ...s.guide.rows.map((r) => r[1])]) known(line, s.id);
+    for (const o of s.options) for (const line of [o.label, o.title, ...(o.choices || []).map((c) => c[1])]) known(line, s.id);
+    for (const p of Object.values(s.panels)) for (const line of [p.label, p.title]) known(line, s.id);
+    for (const e of s.examples) for (const line of [e.title, e.hint, ...(e.steps || []).map((step) => step.say)]) known(line, `${s.id}, ${e.title}`);
+  }
+  const page = read('../index.html').replace(/<(\w+)[^>]*data-raw[^>]*>[^<]*<\/\1>/g, '');
+  for (const m of [...page.matchAll(/>([^<>]+)</g), ...page.matchAll(/(?:title|aria-label)="([^"]+)"/g)]) known(m[1].trim(), 'index.html');
+});

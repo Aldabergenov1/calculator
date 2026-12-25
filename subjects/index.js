@@ -1,0 +1,14 @@
+// The modes of the calculator in the order of the switch. A new subject is a folder here and a line in this list.
+import { addTranslations } from '../engine/i18n.js';
+import { subject as functions } from './functions/subject.js';
+import { subject as matrices } from './matrices/subject.js';
+import { subject as surfaces } from './surfaces/subject.js';
+
+addTranslations({
+  'Чертёж': 'Sketch', 'Режим': 'Mode',
+  'Функции': 'Functions', 'Графики, производная, интеграл, ряды и дифференциальные уравнения': 'Graphs, derivatives, integrals, series and differential equations',
+  'Матрицы': 'Matrices', 'Векторы и матрицы на плоскости и в пространстве': 'Vectors and matrices in the plane and in space',
+  'Поверхности': 'Surfaces', 'Функции двух переменных, поверхности и векторные поля': 'Functions of two variables, surfaces and vector fields',
+});
+
+export const SUBJECTS = [functions, matrices, surfaces];
