@@ -4,6 +4,17 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, interactive-widget=resizes-content">
 <title>Чертёж</title>
+<meta name="description" content="Калькулятор, который рисует то, что ты пишешь: графики и производные, матрицы на плоскости и в пространстве, поверхности и векторные поля. A calculator that draws what you type.">
+<meta name="author" content="Makhambet Aldabergenov">
+<link rel="canonical" href="https://aldabergenov1.github.io/calculator/">
+<meta property="og:type" content="website">
+<meta property="og:title" content="Чертёж: калькулятор, который рисует">
+<meta property="og:description" content="Графики, матрицы, поверхности и векторные поля. Точки можно тащить, любая сцена превращается в ссылку.">
+<meta property="og:url" content="https://aldabergenov1.github.io/calculator/">
+<meta property="og:image" content="https://aldabergenov1.github.io/calculator/preview.jpg">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta name="twitter:card" content="summary_large_image">
 <link rel="stylesheet" href="vendor/cmu/cmu.css">
 <link rel="stylesheet" href="style.css">
 </head>
@@ -27,10 +38,11 @@
     <summary>Что можно писать</summary>
     <div id="guide" data-raw></div>
   </details>
+  <p class="author"><a href="https://github.com/Aldabergenov1" target="_blank" rel="noopener">Автор: Махамбет Алдабергенов</a></p>
 </aside>
 
 <main class="plane" id="plane">
-  <canvas id="over"></canvas>
+  <canvas id="over" role="img"></canvas>
   <button id="more" aria-expanded="false">Вид</button>
   <div id="options" data-raw></div>
   <div class="controls" id="controls" hidden>
@@ -49,7 +61,7 @@
 <section class="second">
   <div class="panels" id="panels" role="radiogroup" aria-label="Что показывать" data-raw></div>
   <h2 id="side-title" data-raw></h2>
-  <div class="side-canvas"><canvas id="side"></canvas><p id="side-empty" data-raw></p><button id="save-side" title="Сохранить эту картинку PNG"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v11m-4.5-4.5L12 15l4.5-4.5M5 19.5h14"/></svg></button></div>
+  <div class="side-canvas"><canvas id="side" role="img"></canvas><p id="side-empty" data-raw></p><button id="save-side" title="Сохранить эту картинку PNG"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v11m-4.5-4.5L12 15l4.5-4.5M5 19.5h14"/></svg></button></div>
 </section>
 <script type="module" src="src/app.js"></script>
 </body>

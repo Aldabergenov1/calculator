@@ -40,9 +40,10 @@ export function style(root, name, edit = (css) => css) {
   return edit(readFileSync(new URL(name, root), 'utf8')).replace(/url\(([^):]+\.(woff2?))\)/g, (_, file, kind) => `url(data:${mime[kind]};base64,${readFileSync(new URL(posix.join(posix.dirname(name), file), root)).toString('base64')})`);
 }
 
-/** index.html of a folder with its style sheets and its script inside. */
-export function page(root) {
+/** index.html of a folder with its style sheets and its script inside. borrowed: a style sheet the page will be given later, its place is marked with FONTS. */
+export const FONTS = '/*FONTS*/';
+export function page(root, borrowed = '') {
   return readFileSync(new URL('index.html', root), 'utf8')
-    .replace(/<link rel="stylesheet" href="(.+?)">/g, (_, name) => `<style>\n${style(root, name)}</style>`)
+    .replace(/<link rel="stylesheet" href="(.+?)">/g, (_, name) => `<style>\n${name === borrowed ? FONTS : style(root, name)}</style>`)
     .replace(/<script type="module" src="(.+?)"><\/script>/, (_, entry) => `<script>\n${script(root, entry)}\n</script>`);
 }

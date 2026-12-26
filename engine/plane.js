@@ -9,6 +9,7 @@ export function niceStep(scale, px = 85) {
 }
 
 /** fade: opacity of everything drawn next, for rows that appear and disappear.
+ *  rough: the picture is about to change, a figure that is dear to draw may be drawn roughly.
  *  settings: of getContext('2d'). view.x, view.y at the center, view.scale units per pixel; w and h in CSS pixels. view.tall: how many times y is stretched against x, 1 if absent. */
 export class Plane {
   constructor(canvas, settings) { this.canvas = canvas; this.ctx = canvas.getContext('2d', settings); this.w = this.h = 1; this.view = { x: 0, y: 0, scale: 0.01 }; this.fade = 1; }

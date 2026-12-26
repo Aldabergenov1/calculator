@@ -40,6 +40,8 @@ const EN = {
   '{} посчитает за тебя. Введи результат': '{} would do the work for you. Enter the result',
   'Умножение матриц': 'A product of matrices',
   'Степень матрицы': 'A power of a matrix',
+  'Точки двигают и клавиатурой: меняй числа в строках.': 'Points can be moved from the keyboard too: change the numbers in the rows.',
+  'Автор: Махамбет Алдабергенов': 'By Makhambet Aldabergenov',
   'Графики строит режим «{}»': 'Graphs are drawn in the mode “{}”',
   'Нужно значение, а не фигура': 'A value is needed, not a figure',
   'Ответ другого вида: ожидается {}': 'The answer is of another kind: {} is expected',

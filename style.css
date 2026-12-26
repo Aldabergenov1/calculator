@@ -55,7 +55,8 @@ h1 { font: italic 22px/1 var(--math); margin: 0; flex: 1; }
 .mark i { width: 16px; height: 16px; border-radius: 50%; display: block; border: 2.5px solid var(--row); background: var(--row); }
 .drawable .mark { cursor: pointer; } .off .mark i { background: none; }
 .row input.text { border: 0; outline: 0; height: 44px; width: 100%; background: none; font: 19px var(--math); }
-.row .del { border: 0; background: none; color: #9aa5b3; padding: 0; height: 44px; opacity: 0; }
+.author { margin: 14px 16px 18px; font-size: 15px; } .author a { color: var(--soft); } [data-embedded] .author { display: none; }
+.row .del { border: 0; background: none; color: var(--soft); padding: 0; height: 44px; opacity: 0; }
 .row:hover .del, .row:focus-within .del, .del:focus-visible { opacity: 1; }
 .row .info { grid-column: 2 / 4; padding: 0 12px 10px 0; } .info:empty { display: none; }
 .info .value { font: 18px var(--math); } .info .bad { color: var(--bad); }

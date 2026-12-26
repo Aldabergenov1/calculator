@@ -1,7 +1,7 @@
 // Rows of the calculator -> items with values. A row may use names defined in any other row.
 import { parseRow } from './parser.js';
 import * as V from './values.js';
-import { T } from './i18n.js';
+import { T, getLang } from './i18n.js';
 
 const one = (f) => ({ args: 1, f: (x) => { if (!V.isNumber(x)) throw new Error(T`Здесь нужно число`); return f(x); } });
 const CONSTANTS = { pi: Math.PI, π: Math.PI, e: Math.E };
@@ -18,6 +18,16 @@ const OPS = { '+': V.add, '-': V.sub, '*': V.mul, '/': V.div, '^': V.pow };
 /** The same for two numbers, without looking at their shapes. */
 const NUMERIC = { '+': (a, b) => a + b, '-': (a, b) => a - b, '*': (a, b) => a * b, '/': (a, b) => (1 / b) * a, '^': (a, b) => a ** b };
 
+/** Names met in a tree. A long name may turn out to be a product of letters, so its letters count too. */
+function mentions(n, out = new Set()) {
+  if (!n || typeof n !== 'object') return out;
+  if (n.name) { const name = n.name.replace(/'$/, ''); out.add(name); for (const c of name) out.add(c); }
+  for (const child of [n.a, n.b, ...(n.args || []), ...(n.items || []), ...(n.rows || []).flat()]) mentions(child, out);
+  return out;
+}
+/** What evaluate() writes into an item. */
+const RESULT = ['kind', 'value', 'fn', 'vars', 'shape'];
+
 /** Is the argument number k of a rule a function? */
 const takes = (rule, k) => Boolean(rule?.bind) && k < (rule.functions ?? 1);
 const literal = (n) => (n.k === 'num' ? n.v : n.k === 'neg' && n.a.k === 'num' ? -n.a.v : null);
@@ -33,11 +43,13 @@ const literal = (n) => (n.k === 'num' ? n.v : n.k === 'neg' && n.a.k === 'num' ?
  *   Such an argument of a rule with bind is an expression or the name of a function: area(x^2, 0, 1), area(f, 0, 1).
  *   A drawable may have handles: [{ arg, part?, at: [x, y], value(z) }], points that change the argument number arg when dragged, or the
  *   component number part of this argument if it is a typed vector, see grips(). With parts: [0, 1] two components at once, value(z) gives both.
- * Returns { items, byName, error-free value(text) }. Item: { id, text, name, kind, value, fn, params, shape, ast, start, error }.
+ * before: the scene built from the previous state of the same rows. Its results are taken for rows that depend on nothing that has changed: while
+ *   a slider moves, an integral in another row is not computed at every step.
+ * Returns { items, byName }. Item: { id, text, name, kind, value, fn, params, shape, ast, start, error }.
  *   kind: 'empty', 'slider' (a = 2), 'point' (p = (1, 2)), 'matrix' (typed numbers), 'value' (computed), 'func', 'shape'.
  *   A function has vars, the names of its arguments, whether it was written as f(x) = … or as a graph; params are only in the first case.
  */
-export function buildScene(rows, language = {}) {
+export function buildScene(rows, language = {}, before = null) {
   const functions = { ...FUNCTIONS, ...language.functions }, constants = { ...CONSTANTS, ...language.constants }, shapes = language.shapes || {}, { graph } = language;
   const items = rows.map(({ id, text }) => {
     const item = { id, text, kind: 'empty' };
@@ -54,6 +66,19 @@ export function buildScene(rows, language = {}) {
     else byName.set(it.name, it);
   }
 
+  const old = before?.language === language && before.lang === getLang() ? before : null, oldById = new Map(old?.items.map((it) => [it.id, it])), checked = new Map();
+  /** Do the row and everything it refers to read the same as in the previous scene? */
+  function same(it, was) {
+    if (!was || was.error || it.text !== was.text || it.twin !== was.twin || !it.ast) return false;
+    if (checked.has(it)) return checked.get(it);
+    checked.set(it, false); // for rows that refer to each other in a circle
+    const names = mentions(it.ast);
+    for (const name of graph?.of || ['x']) names.add(name);
+    const answer = [...names].every((name) => { const [a, b] = [byName.get(name), old.byName.get(name)]; return a === it ? b === was : a ? same(a, b) : !b; });
+    checked.set(it, answer);
+    return answer;
+  }
+
   const busy = new Set();
   let seen = null; // places of the outer variables met by compile, while uses() asks
   function settle(it) {
@@ -66,6 +91,8 @@ export function buildScene(rows, language = {}) {
   }
 
   function evaluate(it) {
+    const was = oldById.get(it.id);
+    if (old && same(it, was)) { for (const key of RESULT) if (key in was) it[key] = was[key]; return; }
     const n = it.ast, numbers = n.k === 'vec' ? n.items.map(literal) : n.k === 'mat' ? n.rows.flat().map(literal) : [literal(n)];
     if (it.params) { it.kind = 'func'; it.vars = it.params; const f = compile(n, it.params); it.fn = (...args) => f(args); return; }
     if (n.k === 'call' && shapes[n.name]) {
@@ -189,13 +216,16 @@ export function buildScene(rows, language = {}) {
   }
 
   for (const it of items) { try { settle(it); } catch { /* the message is in the item */ } }
-  return { items, byName };
+  return { items, byName, language, lang: getLang() };
 }
 
 /** Central difference of the fourth order. */
 export function derivative(f, x) {
-  const h = 1e-3 * Math.max(1, Math.abs(x)), d = (k) => V.sub(f(x + k * h), f(x - k * h));
-  return V.div(V.sub(V.mul(8, d(1)), d(2)), 12 * h);
+  const h = 1e-3 * Math.max(1, Math.abs(x)), a = f(x + h), b = f(x - h), c = f(x + 2 * h), d = f(x - 2 * h);
+  const slope = (p, q, r, s) => (8 * (p - q) - (r - s)) / (12 * h);
+  if (typeof a === 'number' && typeof b === 'number' && typeof c === 'number' && typeof d === 'number') return slope(a, b, c, d); // thousands of times for one surface
+  if (V.isVector(a) && [b, c, d].every((v) => V.isVector(v) && v.length === a.length)) return a.map((y, k) => slope(y, b[k], c[k], d[k]));
+  return V.div(V.sub(V.mul(8, V.sub(a, b)), V.sub(c, d)), 12 * h);
 }
 
 // ---------- dragging ----------

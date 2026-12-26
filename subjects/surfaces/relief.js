@@ -22,10 +22,10 @@ const SMALL_PATHS = { willReadFrequently: true }; // keeps the canvas off the GP
 /** Draws a layer or takes the ready one; key: everything it depends on besides the plane and the theme. Returns what paint has returned. */
 function layer(name, plane, key, paint) {
   const old = kept[name] ??= { plane: new Plane(document.createElement('canvas'), SMALL_PATHS), key: '' }, { width, height } = plane.canvas;
-  const full = JSON.stringify([key, width, height, plane.view, colors.paper, document.fonts.check('14px "CMU Serif"')]);
+  const full = JSON.stringify([key, Boolean(plane.rough), width, height, plane.view, colors.paper, document.fonts.check('14px "CMU Serif"')]);
   if (old.key !== full) {
     Object.assign(old.plane.canvas, { width, height });
-    Object.assign(old.plane, { w: plane.w, h: plane.h, view: { ...plane.view } });
+    Object.assign(old.plane, { w: plane.w, h: plane.h, view: { ...plane.view }, rough: plane.rough });
     old.plane.begin(width / plane.w);
     old.result = paint(old.plane);
     old.key = full;
@@ -36,7 +36,7 @@ function layer(name, plane, key, paint) {
 
 /** Heights over the visible part of the plane and the levels to be drawn. */
 function survey(plane, f) {
-  const grid = sample(f, plane.bounds, Math.ceil(plane.w / 8), Math.ceil(plane.h / 8)), range = mainRange(grid.z);
+  const cell = plane.rough ? 12 : 8, grid = sample(f, plane.bounds, Math.ceil(plane.w / cell), Math.ceil(plane.h / cell)), range = mainRange(grid.z);
   return { grid, low: range[0], high: range[1] > range[0] ? range[1] : range[0] + 1, step: levelStep(range) };
 }
 
@@ -44,7 +44,7 @@ let sheet = null; // small canvas for the tints
 /** Every band between two levels has its own flat shade. Between the nodes the height is taken from the four around it. */
 function tint(plane, { grid: { nx, ny, z }, low, high, step }, water = -Infinity) {
   sheet ??= document.createElement('canvas');
-  const w = sheet.width = Math.ceil(plane.w / 1.5), h = sheet.height = Math.ceil(plane.h / 1.5), ctx = sheet.getContext('2d'), image = ctx.createImageData(w, h);
+  const dot = plane.rough ? 3 : 1.5, w = sheet.width = Math.ceil(plane.w / dot), h = sheet.height = Math.ceil(plane.h / dot), ctx = sheet.getContext('2d'), image = ctx.createImageData(w, h);
   const pixels = new Uint32Array(image.data.buffer), shades = new Map(), wet = 'water', across = new Float64Array(nx + 1); // heights over the current line of pixels
   const shadeOf = (k) => { // four bytes of a pixel as one number
     if (!shades.has(k)) shades.set(k, new Uint32Array(new Uint8ClampedArray([...(k === wet ? flooded() : shade(((k + 0.5) * step - low) / (high - low))), 255]).buffer)[0]);
@@ -100,7 +100,7 @@ export function drawMap(plane, f, { tint: tinted, water }) {
 
 /** The surface of f over a square region; look: camera() of surface.js; info: { low, high, step, water }; key: what the look depends on. */
 export function drawSurface(plane, f, region, look, info, key) {
-  layer('surface', plane, [fingerprint(f, region), region, info, key], (below) => paintSurface(f, region, look, info, {
+  layer('surface', plane, [fingerprint(f, region), region, info, key], (below) => paintSurface(f, region, look, { ...info, rough: below.rough }, {
     face(points, t, light) { const color = t === null ? css(flooded()) : css(shade(t), 0.72 + 0.28 * light); below.line(points, { closed: true, fill: color, color, width: 1 }); },
     lines(pieces) { strokes(below, pieces, { color: colors.label, width: 1, alpha: 0.7 }); },
   }));

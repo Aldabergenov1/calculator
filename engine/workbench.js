@@ -89,7 +89,8 @@ export function start(subjects, home = subjects[0].id) {
 
   /** quiet: the script moves the rows, not the reader, so there is nothing to undo or save. */
   function recompute(quiet = false) {
-    scene = buildScene(state.rows, mode.language);
+    stale = false;
+    scene = buildScene(state.rows, mode.language, scene);
     const nth = {};
     handles = grips(scene, solid() ? 3 : 2).map((g) => { nth[g.id] = (nth[g.id] ?? -1) + 1; return { ...g, key: `${g.id}/${nth[g.id]}` }; });
     let k = 0;
@@ -113,11 +114,21 @@ export function start(subjects, home = subjects[0].id) {
 
   // ---------- drawing ----------
 
-  let queued = false;
+  let queued = false, stale = false; // stale: the rows have changed, and the scene waits for the next frame
   function requestDraw() {
     if (queued) return;
     queued = true;
-    requestAnimationFrame(() => { queued = false; draw(); });
+    requestAnimationFrame(() => { if (stale) recompute(); queued = false; draw(); });
+  }
+  /** For a hand that moves: a mouse tells of itself several times in a frame, and one scene for a frame is enough. */
+  function recomputeSoon() { stale = true; hurry(); requestDraw(); }
+
+  const LONG = 12; // ms; a picture that takes longer is drawn roughly until the hand stops
+  let hasty = false, rest = 0, cost = 0, drawnRough = false;
+  function hurry() {
+    hasty = true;
+    clearTimeout(rest);
+    rest = setTimeout(() => { hasty = false; if (drawnRough) requestDraw(); }, 140);
   }
   function fit(target) {
     const { canvas } = target, box = canvas.getBoundingClientRect(), density = exporting || Math.min(2, window.devicePixelRatio || 1); // beyond 2 the eye sees no gain
@@ -129,6 +140,8 @@ export function start(subjects, home = subjects[0].id) {
 
   function draw() {
     if (asleep || !$('plane').clientWidth || $('plane').clientHeight < 20) return;
+    const from = performance.now();
+    plane.rough = side.rough = drawnRough = hasty && !exporting && cost > LONG;
     fit(plane);
     plane.view = { x: state.view.x, y: state.view.y, scale: (2 * state.view.size) / Math.min(plane.w, plane.h), tall: state.view.tall };
     const moment = { ...now(), main: plane };
@@ -139,11 +152,13 @@ export function start(subjects, home = subjects[0].id) {
       const { runs, title = '', empty = '' } = mode.panels[state.panel].draw(side, moment) || {};
       motion ||= runs || '';
       $('side-title').textContent = title;
+      $('side').setAttribute('aria-label', title || tr(mode.panels[state.panel].title || mode.panels[state.panel].label));
       $('side-empty').textContent = empty;
       $('save-side').hidden = Boolean(empty);
     }
     $('controls').hidden = Boolean(script) || !motion;
     labelPlay();
+    if (!drawnRough) cost = performance.now() - from;
   }
   const visibleHandles = () => handles.filter((g) => !state.off.has(g.of ?? g.id));
   function drawHandles() {
@@ -160,7 +175,7 @@ export function start(subjects, home = subjects[0].id) {
 
   const rows = createRows($('rows'), {
     type(row, text) { hold(); row.text = text; recompute(); },
-    slide(row, value) { hold(); row.text = `${row.text.slice(0, itemOf(row.id).start)} ${value}`; recompute(); },
+    slide(row, value) { hold(); row.text = `${row.text.slice(0, itemOf(row.id).start)} ${value}`; recomputeSoon(); },
     bound(row, name, value) { if (Number.isFinite(value)) row[name] = value; recompute(); },
     toggle(row) { if (!drawable(itemOf(row.id))) return; hold(); if (!state.off.delete(row.id)) state.off.add(row.id); recompute(); },
     insert,
@@ -175,8 +190,15 @@ export function start(subjects, home = subjects[0].id) {
   function insert(place) { const row = makeRow(); state.rows.splice(place, 0, row); rows.render(state.rows); recompute(); rows.focus(row); }
   $('add').onclick = () => insert(state.rows.length);
 
+  /** What a screen reader says instead of the picture: the formulas it is drawn from. */
+  function describePlane() {
+    const drawn = scene.items.filter((it) => !it.error && it.kind !== 'empty').map((it) => it.text.trim()).join('; ');
+    const label = `${T`Чертёж`}. ${drawn}.${handles.length ? ` ${T`Точки двигают и клавиатурой: меняй числа в строках.`}` : ''}`;
+    if ($('over').getAttribute('aria-label') !== label) $('over').setAttribute('aria-label', label);
+  }
   function updateRows() {
     showUseful();
+    describePlane();
     rows.update((row, k) => {
       const it = scene.items[k];
       return {
@@ -195,7 +217,7 @@ export function start(subjects, home = subjects[0].id) {
 
   // ---------- the hand on the plane ----------
 
-  const redraw = () => { requestDraw(); };
+  const redraw = () => { hurry(); requestDraw(); };
   const gestures = createGestures(plane, turn, {
     get view() { return state.view; }, set view(view) { state.view = view; },
     get solid() { return solid(); },
@@ -203,7 +225,7 @@ export function start(subjects, home = subjects[0].id) {
     grab(grip) {
       const row = state.rows.find((r) => r.id === grip.id), { text } = row, slider = itemOf(row.id).kind === 'slider';
       const keep = (x) => (slider ? Math.max(row.min, Math.min(row.max, x)) : x); // dragging respects the bounds of the slider
-      return (to, digits) => { row.text = moved(text, { edits: (z) => grip.edits(z).map(([a, b, x]) => [a, b, keep(x)]) }, to, digits); recompute(); };
+      return (to, digits) => { row.text = moved(text, { edits: (z) => grip.edits(z).map(([a, b, x]) => [a, b, keep(x)]) }, to, digits); recomputeSoon(); };
     },
     press() { hold(); toggleTools(false); },
     read(z, digits) { $('readout').textContent = !z ? '' : mode.readout && !solid() ? mode.readout(z, now()) : show(z.map((v) => +v.toFixed(digits)), 4); },

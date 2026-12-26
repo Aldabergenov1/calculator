@@ -24,7 +24,7 @@ const integral = (f, a, b) => ((b - a) / 2) * GAUSS.reduce((s, [x, w]) => s + w 
 /** Integral of F . dr along r(t), a < t < b, in two or three dimensions. */
 const power = (r, F) => (t) => dot(at(F, r(t)), derivative(r, t));
 export function workOf(r, F, a, b) { const f = power(r, F), h = (number(b) - number(a)) / 4; return [0, 1, 2, 3].reduce((s, k) => s + integral(f, a + k * h, a + (k + 1) * h), 0); }
-const partial = (F, p, k) => derivative((x) => at(F, p.map((y, i) => (i === k ? x : y))), p[k]); // of all components in the variable k
+const partial = (F, p, k) => { const q = [...p]; return derivative((x) => { q[k] = x; return at(F, q); }, p[k]); }; // of all components in the variable k
 const spot = (p) => { if (!isVector(p) || p.length < 2 || p.length > 3) throw new Error(T`Нужна точка: (1, 2) или (1, 2, 3)`); return p; };
 export const div = (F, p) => spot(p).reduce((s, _, k) => s + partial(F, p, k)[k], 0);
 /** A number on the plane, a vector in space. */
@@ -38,7 +38,14 @@ function normal(r, u, v) {
   if (!isVector(p) || p.length !== 3) throw new Error(T`Нужна поверхность: r(u, v) = (u, v, u^2)`);
   return cross(derivative((x) => r(x, v), u), derivative((x) => r(u, x), v));
 }
-const over = (f, a, b, c, d) => integral((u) => integral((v) => f(u, v), number(c), number(d)), number(a), number(b));
+const FEW = gauss(12), SOME = gauss(16);
+/** Over a rectangle. A smooth surface needs few nodes: if two rules agree, the third one, dear, is not asked. */
+function over(f, a, b, c, d) {
+  [a, b, c, d].forEach(number);
+  const [m, h, n, k] = [(a + b) / 2, (b - a) / 2, (c + d) / 2, (d - c) / 2], by = (rule) => h * k * rule.reduce((s, [x, w]) => s + w * rule.reduce((t, [y, q]) => t + q * f(m + h * x, n + k * y), 0), 0);
+  const few = by(FEW), some = by(SOME);
+  return Math.abs(few - some) <= 1e-9 * Math.max(1, Math.abs(some)) ? some : by(GAUSS);
+}
 const areaOf = (r, ...box) => over((u, v) => Math.hypot(...normal(r, u, v)), ...box);
 const fluxOf = (r, F, ...box) => over((u, v) => dot(at(F, r(u, v)), normal(r, u, v)), ...box);
 
@@ -53,10 +60,10 @@ const drop = ({ F, at: c, radius, time }, s, n = 72) => Array.from({ length: n }
 
 const TWO = { bind: ['x', 'y', 'z'], functions: 2 }, MESH = 26;
 const mesh = (r, F, [a, b, c, d]) => {
-  const cells = [];
+  const cells = [], nodes = Array.from({ length: MESH + 1 }, (_, i) => Array.from({ length: MESH + 1 }, (__, j) => r(a + ((b - a) * i) / MESH, c + ((d - c) * j) / MESH))); // neighbours share them
   for (let i = 0; i < MESH; i++) for (let j = 0; j < MESH; j++) {
     const [u, v, p, q] = [a + ((b - a) * i) / MESH, c + ((d - c) * j) / MESH, (b - a) / MESH, (d - c) / MESH], middle = r(u + p / 2, v + q / 2), n = normal(r, u + p / 2, v + q / 2), size = Math.hypot(...n) || 1, unit = n.map((x) => x / size);
-    cells.push({ i, j, corners: [r(u, v), r(u + p, v), r(u + p, v + q), r(u, v + q)], middle, unit, field: F && at(F, middle), through: F ? dot(at(F, middle), unit) : 0 });
+    cells.push({ i, j, corners: [nodes[i][j], nodes[i + 1][j], nodes[i + 1][j + 1], nodes[i][j + 1]], middle, unit, field: F && at(F, middle), through: F ? dot(at(F, middle), unit) : 0 });
   }
   return cells;
 };

@@ -1,7 +1,7 @@
 // The relief in space, seen along parallel rays. Cells are painted from the far ones to the near ones.
 import { cell, cellLevel, sample } from './terrain.js';
 
-const CELLS = 34;
+const CELLS = 34, ROUGH = 20;
 
 /** [x, y, height] -> [right, up, depth] on the screen; yaw and tilt are angles of now.turn. */
 export function camera({ yaw, tilt }, [cx, cy, cz], stretch) {
@@ -15,11 +15,12 @@ export function camera({ yaw, tilt }, [cx, cy, cz], stretch) {
 /**
  * Paints the surface of f over the square region. low, high: heights outside are cut off; step: distance between level lines.
  * water: height of the water, everything below it is flat and flooded.
+ * rough: fewer cells, for a picture that is about to change.
  * paint.face(points, t, light): t is the height from 0 to 1, null under water; light the brightness; paint.lines(pieces): the level lines of a face.
  */
-export function paintSurface(f, region, look, { low, high, step, water = -Infinity }, paint) {
-  const grid = sample(f, region, CELLS, CELLS), cells = [], margin = high - low; // a peak outside the main range stays, a pole is cut off
-  for (let j = 0; j < CELLS; j++) for (let i = 0; i < CELLS; i++) {
+export function paintSurface(f, region, look, { low, high, step, water = -Infinity, rough }, paint) {
+  const count = rough ? ROUGH : CELLS, grid = sample(f, region, count, count), cells = [], margin = high - low; // a peak outside the main range stays, a pole is cut off
+  for (let j = 0; j < count; j++) for (let i = 0; i < count; i++) {
     const land = cell(grid, i, j), wet = land.reduce((s, p) => s + p[2], 0) / 4 < water, corners = land.map(([x, y, z]) => [x, y, Math.max(z, water)]);
     if (!corners.every((p) => p[2] >= low - margin && p[2] <= high + margin)) continue;
     const seen = corners.map(look);

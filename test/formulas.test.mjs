@@ -65,6 +65,19 @@ test('y = x^2 and x^2 are graphs, also several of them', () => {
   assert.ok(harness('matrices').scene(['y = 2x + 1']).items[0].error);
 });
 
+test('a scene takes over what has not changed, and only that', () => {
+  const { language } = harness('surfaces').subject, build = (rows, old) => buildScene(rows.map((text, id) => ({ id, text })), language, old);
+  const rows = ['h = 1', 'f(x, y) = x^2 + h y', 'g(x, y) = x y', 'q = volume(g, 0, 1, 0, 1)', 'z = h x', 'k = q + 1', 'w = p1'], a = build(rows), moved = ['h = 2', ...rows.slice(1)], b = build(moved, a), fresh = build(moved);
+  assert.deepEqual(b.items.map((it) => [it.kind, it.value, it.error]), fresh.items.map((it) => [it.kind, it.value, it.error]));
+  assert.deepEqual([b.items[1].fn(2, 3), b.items[4].fn(3, 0)], [10, 6]);
+  assert.equal(b.items[2].fn, a.items[2].fn, 'kept'); assert.notEqual(b.items[1].fn, a.items[1].fn, 'computed anew');
+  const c = build([...moved.slice(0, 6), 'w = p1', 'p1 = 5'], b); assert.equal(c.items[6].value, 5, 'a name that has appeared');
+  assert.ok(build([...moved.slice(0, 3)], c).items.length === 3); assert.ok(build(['k = q + 1'], b).items[0].error, 'a name that is gone');
+  const loop = build(['a = b', 'b = a'], build(['a = b', 'b = 1'])); assert.ok(loop.items.every((it) => it.error));
+  const x = ['x = 2', 'y = x^2', 'x^2'], land = harness('functions').subject.language, at = (r, old) => buildScene(r.map((text, id) => ({ id, text })), land, old), one = at(x), two = at(['x = 3', x[1], x[2]], one), three = at(['t = 3', x[1], x[2]], two);
+  assert.deepEqual([two.items[2].value, two.items[1].value, three.items[2].kind], [9, 9, 'func']);
+});
+
 test('an answer that leaves the work to the calculator is not taken', () => {
   const calc = harness('functions'), algebra = harness('matrices'), land = harness('surfaces'), status = (h, answer, text, variable) => h.checkAnswer({ answer, variable }, text).status;
   for (const [h, answer, text, variable] of [[calc, '26/3', 'integral(x^2, 1, 3)'], [calc, '26/3', '2integral(x^2, 1, 3)/2'], [calc, 'sin(x) - x cos(x)', 'integral(x sin(x), 0, x)', 'x'], [calc, '55', 'sum(n, 1, 10)'],
