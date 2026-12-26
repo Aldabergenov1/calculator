@@ -24,6 +24,7 @@ const shapes = { // in the order of drawing
 };
 export const language = {
   shapes,
+  graph: { name: 'z', of: ['x', 'y'] },
   functions: { cross: { args: 2, f: (u, v) => cross(triple(u), triple(v)) }, ...LAND.functions, ...EXTREMA.functions, ...FIELD.functions, ...MOTION.functions, ...VOLUME.functions, ...WARP.functions },
 };
 
@@ -56,7 +57,7 @@ function drawLand(plane, now) {
   const over = (p) => look([...p, f(...p)]), inside = ([x, y]) => x >= region[0] && x <= region[1] && y >= region[2] && y <= region[3];
   paint(plane, shapes, { ...now, f, region, half, low, look, over, inside }, 'lift');
   for (const it of items) if (isPoint(it) && inside(it.value)) { plane.dot(over(it.value), 5.5, it.color); if (it.name) plane.tag(it.name, over(it.value)); }
-  return { title: stretch < 0.95 ? T`Поверхность ${row.name || ''}, высоты уменьшены в ${show(1 / stretch, 2)} раза` : T`Поверхность ${row.name || ''}` };
+  return { title: stretch < 0.95 ? T`Поверхность ${row.name || 'z'}, высоты уменьшены в ${show(1 / stretch, 2)} раза` : T`Поверхность ${row.name || 'z'}` };
 }
 
 const surfacePanel = {
@@ -78,6 +79,7 @@ export const subject = {
   language,
   examples: EXAMPLES,
   guide: GUIDE,
+  sample: 'z = x^2 - y^2',
   reservedColors: 2,
   keys: [['x²', '^2'], ['√', 'sqrt('], ['π', 'π'], ['( , )', '(1, 1)'], ['∇', 'grad(f, p)']],
   options: [{ key: 'tint', label: 'Высота', title: 'Чем выше, тем гуще синий', value: true, when: (items) => items.some(isLand) }],

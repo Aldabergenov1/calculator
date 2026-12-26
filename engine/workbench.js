@@ -33,6 +33,7 @@ const PLAIN = { min: -5, max: 5, step: 0 }; // slider of a new row
  *   guide                    { rows: [[[formulas], meaning]], note }: "What you can write"
  *   examples                 [{ title, hint, …scene }], the first one is shown to a newcomer
  *   keys                     [[label, text to insert]], buttons under the rows
+ *   sample                   a formula to begin with, shown in gray in an empty row
  *   reservedColors           how many first colors of the theme never go to rows; a number or a function of the options
  *   solid?(options)          is the main plane showing space now (space.js)? Then dragging turns it, and points have three coordinates
  *   turn?                    { yaw, tilt } of a scene that does not say it itself
@@ -56,9 +57,10 @@ const PLAIN = { min: -5, max: 5, step: 0 }; // slider of a new row
  * home: id of the mode for scenes that do not name one, by default the first; a page of lessons has its own.
  */
 export function start(subjects, home = subjects[0].id) {
+  const plotter = subjects.find((s) => s.language.graph?.of.length === 1);
   const modes = new Map(subjects.map((subject) => [subject.id, {
     ...subject, panels: subject.panels || {}, options: subject.options || [], turn: { yaw: -0.5, tilt: 0.35, ...subject.turn },
-    language: { ...subject.language, foreign: (name) => { const other = subjects.find((s) => s !== subject && (name in (s.language.functions || {}) || name in (s.language.shapes || {}))); return other && tr(other.label); } },
+    language: { ...subject.language, foreign: (name) => { const other = subjects.find((s) => s !== subject && (name in (s.language.functions || {}) || name in (s.language.shapes || {}))); return other && tr(other.label); }, get plotter() { return plotter && tr(plotter.label); } },
   }]));
   let mode = modes.get(home); // the subject of the open scene
   const lessons = createChecker(mode.language);
@@ -91,7 +93,7 @@ export function start(subjects, home = subjects[0].id) {
     const nth = {};
     handles = grips(scene, solid() ? 3 : 2).map((g) => { nth[g.id] = (nth[g.id] ?? -1) + 1; return { ...g, key: `${g.id}/${nth[g.id]}` }; });
     let k = 0;
-    for (const it of scene.items) if (!it.error && it.kind !== 'empty' && !isNumber(it.value) && (mode.draws?.(it, state.options) ?? true)) it.series = ownColor(it) ? k : k++;
+    for (const it of scene.items) if (!it.error && it.kind !== 'empty' && (it.kind === 'func' || !isNumber(it.value)) && (mode.draws?.(it, state.options) ?? true)) it.series = ownColor(it) ? k : k++;
     updateRows();
     requestDraw();
     if (quiet) return;
@@ -162,6 +164,7 @@ export function start(subjects, home = subjects[0].id) {
     bound(row, name, value) { if (Number.isFinite(value)) row[name] = value; recompute(); },
     toggle(row) { if (!drawable(itemOf(row.id))) return; hold(); if (!state.off.delete(row.id)) state.off.add(row.id); recompute(); },
     insert,
+    get sample() { return mode.sample || ''; },
     remove(row) {
       const k = state.rows.indexOf(row);
       state.rows.splice(k, 1);
@@ -397,10 +400,25 @@ export function start(subjects, home = subjects[0].id) {
     };
   }
 
+  const embedded = page.dataset.embedded === 'yes'; // inside the page of a course
   const setting = (name) => { try { return localStorage.getItem(`calculator-${name}`); } catch { return null; } };
   const remember = (name, value) => { try { localStorage.setItem(`calculator-${name}`, value); } catch { /* storage is blocked */ } };
   let saveTimer = 0;
-  function saveNow() { clearTimeout(saveTimer); if (!lesson && scene) { remember('mode', mode.id); remember(`scene-${mode.id}`, encode(snapshot())); } }
+  let linked = null;   // text of the scene that stands in the address, as it was opened or shared
+  /** Until the reader touches a scene from a link, his own one is kept. After that the address must not bring the old scene back. */
+  function saveNow() {
+    clearTimeout(saveTimer);
+    if (lesson || !scene) return;
+    const code = encode(snapshot());
+    if (code === linked) return;
+    if (linked) leaveLink();
+    remember('mode', mode.id); remember(`scene-${mode.id}`, code);
+  }
+  function leaveLink() {
+    linked = null;
+    const at = embedded ? window.parent : window, bare = embedded ? '#calc' : '';
+    if (at.location.hash.length > bare.length + 1 && at.location.hash.startsWith(bare || '#')) at.history.replaceState(null, '', at.location.href.split('#')[0] + bare);
+  }
   function save() { clearTimeout(saveTimer); if (!lesson) saveTimer = setTimeout(saveNow, 300); }
 
   /** Tries to open a scene from its text; false if it is damaged. */
@@ -413,6 +431,17 @@ export function start(subjects, home = subjects[0].id) {
     saveNow();
     const known = modes.has(id) ? id : home;
     if (!openCode(setting(`scene-${known}`))) load({ ...modes.get(known).examples[0], mode: known });
+  }
+  /** Opens the scene from the address, if there is one, over the reader's own: undo brings that one back. */
+  function openLink(code) {
+    linked = null;
+    open(setting('mode'));
+    const own = encode(snapshot());
+    forgetPast();
+    if (!openCode(code)) return;
+    clearTimeout(saveTimer);
+    linked = encode(snapshot());
+    if (linked === own) forgetPast(); else noteNow();
   }
 
   // Undo. Moving the plane is not an action: undo returns the point and leaves the view alone.
@@ -466,16 +495,18 @@ export function start(subjects, home = subjects[0].id) {
   $('save-plane').onclick = () => savePicture(plane, mode.id);
   $('save-side').onclick = () => savePicture(side, `${mode.id}-${state.panel}`);
 
-  const embedded = page.dataset.embedded === 'yes'; // inside the page of a course
   $('share').onclick = async () => {
-    const at = embedded ? window.parent : window, url = `${at.location.href.split('#')[0]}#${embedded ? 'calc/' : ''}${encode(snapshot())}`;
+    linked = null;
+    saveNow();
+    linked = encode(snapshot());
+    const at = embedded ? window.parent : window, url = `${at.location.href.split('#')[0]}#${embedded ? 'calc/' : ''}${linked}`;
     at.history.replaceState(null, '', url);
     let done = true;
     try { await navigator.clipboard.writeText(url); } catch { done = false; }
     $('share').textContent = done ? T`Скопировано` : T`В адресе`;
     setTimeout(() => { $('share').textContent = T`Ссылка`; }, 1600);
   };
-  const restore = () => { if (embedded || !openCode(location.hash.slice(1))) open(setting('mode')); };
+  const restore = () => openLink(embedded ? '' : location.hash.slice(1));
   window.addEventListener('hashchange', restore);
 
   // ---------- language and theme ----------
@@ -499,7 +530,6 @@ export function start(subjects, home = subjects[0].id) {
   useTheme(setting('theme') || systemTheme());
   useLang(setting('lang') || 'ru');
   restore();
-  forgetPast();
 
   /** Control from the page of a course, see site/site.js there. Lessons live in the home mode, whatever is open in the calculator. */
   window.engine = {
@@ -507,9 +537,8 @@ export function start(subjects, home = subjects[0].id) {
     calculator(code) {
       clearTimeout(saveTimer);
       page.classList.remove('compact');
-      lesson = false; scene = null; // what is on the screen belongs to a lesson
-      if (!openCode(code)) open(setting('mode'));
-      forgetPast();
+      if (lesson) { lesson = false; scene = null; } // what is on the screen belongs to a lesson
+      openLink(code);
     },
     sleep(on) { if (asleep === on) return; asleep = on; if (on) stop(); else requestDraw(); },
     code: () => encode(snapshot()), lang: useLang, theme: useTheme, checkAnswer: lessons.checkAnswer,

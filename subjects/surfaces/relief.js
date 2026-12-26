@@ -7,7 +7,7 @@ import { levelLine, levelStep, mainRange, sample } from './terrain.js';
 import { paintSurface } from './surface.js';
 
 /** f(x, y) with a number for a value; a map, a field or a surface r(u, v) gives several. */
-export const isLand = (it) => it.kind === 'func' && it.params.length === 2 && (it.land ??= (() => { try { return isNumber(it.fn(0.37, 0.61)); } catch { return true; } })());
+export const isLand = (it) => it.kind === 'func' && it.vars.length === 2 && (it.land ??= (() => { try { return isNumber(it.fn(0.37, 0.61)); } catch { return true; } })());
 export const landOf = (items) => items.find(isLand)?.fn;
 
 const flooded = () => blend(colors.paper, colors.label, 0.45);

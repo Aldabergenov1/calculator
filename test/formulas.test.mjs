@@ -37,8 +37,41 @@ test('functions and derivatives', () => {
 });
 
 test('errors are said in words', () => {
-  for (const rows of [['2+'], ['(1'], ['xy'], ['a = b', 'b = a'], ['(1, 2)(3, 4)'], ['[1, 2; 3, 4] (1, 2, 3)'], ['[1, 1; 1, 1]^-1'], ['sin 2'], ['1/0'], ['pi = 3'], ['f(x) = x', 'f'], ['f(x) = x', 'f(1, 2)'], ['(1, (2, 3))'], ['1 + (1, 2)'], ['2 $ 3']]) assert.ok(error(...rows), rows.join(' | '));
+  for (const rows of [['2+'], ['(1'], ['xy'], ['a = b', 'b = a'], ['(1, 2)(3, 4)'], ['[1, 2; 3, 4] (1, 2, 3)'], ['[1, 1; 1, 1]^-1'], ['sin'], ['1/0'], ['pi = 3'], ['f(x) = x', 'f'], ['f(x) = x', 'f(1, 2)'], ['(1, (2, 3))'], ['1 + (1, 2)'], ['2 $ 3']]) assert.ok(error(...rows), rows.join(' | '));
   assert.equal(scene(['a = 1', '', '  ']).items[1].kind, 'empty');
+});
+
+test('formulas as people write them', () => {
+  const x = 'x = 2';
+  for (const [text, v] of [['x²', 4], ['x⁻¹', 0.5], ['3x²+1', 13], ['10¹²', 1e12], ['5!', 120], ['2 3!', 12], ['2,5', 2.5], ['2,5 + 0,5', 3], ['26÷13', 2], ['sin 2x', Math.sin(4)], ['sin x cos x', Math.sin(2) * Math.cos(2)],
+    ['2 sin x', 2 * Math.sin(2)], ['sin^2(x)', Math.sin(2) ** 2], ['sin²x', Math.sin(2) ** 2], ['1/cos^2(π/4)', 2], ['sin (x) + 1', Math.sin(2) + 1], ['ln x²', Math.log(4)], ['|sin x|', Math.sin(2)], ['sinx', Math.sin(2)], ['sin2x', Math.sin(4)], ['5ln5', 5 * Math.log(5)], ['tg(1)', Math.tan(1)], ['ctg 1', 1 / Math.tan(1)], ['lg 100', 2], ['arcsin(1)', Math.PI / 2],
+    ['xe^x', 2 * Math.exp(2)], ['-2xe^(-x^2)', -4 * Math.exp(-4)], ['xsin(x)', 2 * Math.sin(2)], ['xsin(x)^2', 2 * Math.sin(2) ** 2], ['xx', 4], ['(х+4)^2 - 1', 35], ['соs(х)', Math.cos(2)]]) close(value(x, text), v, text);
+  close(value('f(х) = х^2', 'f(3)'), 9, 'a Russian letter as an argument'); close(value('dot((1; 2), (3, 4))'), 11, 'a semicolon in a vector'); close(value('(2,5)'), [2, 5], 'a comma in brackets divides');
+  close(value('xe = 7', 'x = 1', 'xe'), 7, 'a defined name is not divided'); close(value('t = 2', 'f(x) = xe^t', 'f(3)'), 3 * Math.exp(2), 'inside a function');
+  assert.ok(error('sin^', 'sin^') && error('q²') && error('sin + 1') && error('2,'));
+});
+
+test('y = x^2 and x^2 are graphs, also several of them', () => {
+  const kinds = (...rows) => scene(rows).items.map((it) => (it.error ? `! ${it.error}` : it.kind));
+  assert.deepEqual(kinds('y = 2x + 1', 'y = x^2', 'x^2 - 1', 'tan(x)', 'у = х²', '2 + 2', 'y(1)').slice(0, 6), ['func', 'func', 'func', 'func', 'func', 'value']);
+  close(last('y = 2x + 1').fn(3), 7, 'y at 3');
+  const s = scene(['x = 2.5', 'y = 2x + 1', 'x^2', 'p = (x, y)']); // the slider of the first example is called x
+  assert.deepEqual(s.items.map((it) => it.kind), ['slider', 'func', 'value', 'value']); close(s.items[1].fn(1), 3, 'graph'); close(s.items[3].value, [2.5, 6], 'and a value');
+  assert.deepEqual(kinds('y = 3', 'y = 4')[0], 'slider'); assert.match(kinds('y = 3', 'y = 4')[1], /!/); assert.match(kinds('q x')[0], /!.*q/);
+  assert.deepEqual(kinds('f(t) = t^2', 'f(2)', 'integral(x^2, 0, 1)', 'k = f(3)', 'y = f(2)'), ['func', 'value', 'value', 'value', 'value'], 'variables of other rows do not count');
+  close(value('y = x^2', 'integral(y, 0, 3)'), 9, 'a graph as an argument', 1e-4);
+  const land = harness('surfaces');
+  assert.equal(land.last('z = x² + y²').fn(1, 2), 5); assert.equal(land.last('x^2 - y').vars.length, 2);
+  assert.ok(harness('matrices').scene(['y = 2x + 1']).items[0].error);
+});
+
+test('an answer that leaves the work to the calculator is not taken', () => {
+  const calc = harness('functions'), algebra = harness('matrices'), land = harness('surfaces'), status = (h, answer, text, variable) => h.checkAnswer({ answer, variable }, text).status;
+  for (const [h, answer, text, variable] of [[calc, '26/3', 'integral(x^2, 1, 3)'], [calc, '26/3', '2integral(x^2, 1, 3)/2'], [calc, 'sin(x) - x cos(x)', 'integral(x sin(x), 0, x)', 'x'], [calc, '55', 'sum(n, 1, 10)'],
+    [algebra, '[1, -1; -1, 2]', '[2,1;1,1]^-1'], [algebra, '[1, -1; -1, 2]', '[2,1;1,1]⁻¹'], [algebra, '10', 'det([3,2;1,4])'], [algebra, '10', '|[3,2;1,4]|'], [algebra, '(3, 7)', '[1,2;3,4](1,1)'], [algebra, '(3, 7)', '[1,2;3,4]*(1,1)'], [algebra, '[7, 10; 15, 22]', '[1,2;3,4]^2'], [algebra, '11', 'dot((1,2),(3,4))'],
+    [land, '16/3', 'volume(x y^2, 0, 2, 0, 1)']]) assert.equal(status(h, answer, text, variable), 'error', text);
+  for (const [h, answer, text, variable] of [[calc, '26/3', '9 - 1/3'], [calc, '10', '√(36+64)'], [calc, '6', '3!'], [calc, '5 ln(5)/ln(2)', '5ln5/ln2'], [calc, '-2x exp(-x^2)', '-2xe^(-x²)', 'x'], [calc, '6x(x^2 + 1)^2', '6х(х²+1)²', 'x'], [calc, '0.5', '0,5'], [calc, '3x - 2', 'y = 3x-2', 'x'],
+    [algebra, '[0.5, 0; 0, 1]', '1/2 [1, 0; 0, 2]'], [algebra, '(4, 6)', '(4;6)'], [algebra, '(4, 6)', '2(2, 3)']]) assert.equal(status(h, answer, text, variable), 'right', text);
 });
 
 test('kinds of rows and dragging', () => {

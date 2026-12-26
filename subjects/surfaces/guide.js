@@ -1,7 +1,7 @@
 /** "What you can write": [formulas, what they mean] and a note under the table. The texts are translated in i18n.js. */
 export const GUIDE = {
   rows: [
-    [['f(x, y) = x^2 - y'], 'местность: карта и поверхность'],
+    [['f(x, y) = x^2 - y', 'z = x^2 - y'], 'местность: карта и поверхность'],
     [['p = (1, 2)'], 'точка, таскается мышкой'],
     [['a = 2'], 'слайдер'],
     [['gradient(f, p)'], 'градиент в точке p, стрелкой'],

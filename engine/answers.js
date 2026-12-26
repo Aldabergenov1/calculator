@@ -1,22 +1,52 @@
 // Checks answers and calculator tasks with the same engine that evaluates the rows.
-import { buildScene } from './scene.js';
+import { NOTATION, buildScene } from './scene.js';
 import { same, shapeOf, show } from './values.js';
 import { T } from './i18n.js';
 
+/**
+ * Throws if the answer leaves the work to the calculator: integral(x^2, 1, 3) is the problem itself. Arithmetic and functions such as ln stay,
+ * they are a way to write a number; a product or a power of matrices is not.
+ */
+function refuseWork(n, language) {
+  const refuse = (what) => { throw new Error(T`${what} посчитает за тебя. Введи результат`); };
+  /** Shape of what is typed: 'mat', 'vec' or 'num'. */
+  const look = (m) => {
+    switch (m.k) {
+      case 'mat': m.rows.flat().forEach(look); return 'mat';
+      case 'vec': m.items.forEach(look); return 'vec';
+      case 'neg': return look(m.a);
+      case 'abs': if (look(m.a) !== 'num') refuse('|…|'); return 'num';
+      case 'call': {
+        if (!NOTATION.has(m.name) && (m.name in (language.functions || {}) || ['dot', 'det', 'inverse', 'transpose'].includes(m.name))) refuse(m.name);
+        const inside = m.args.map(look);
+        if (m.name === 'abs' && inside[0] !== 'num') refuse(m.name);
+        return 'num';
+      }
+      case 'op': {
+        const a = look(m.a), b = look(m.b);
+        if (a === 'mat' && (m.op === '^' || (m.op === '*' && b !== 'num'))) refuse(m.op === '^' ? T`Степень матрицы` : T`Умножение матриц`);
+        return a === 'num' ? b : a;
+      }
+      default: return 'num';
+    }
+  };
+  look(n);
+}
+
 const SAMPLES = [0.37, 1.43, -0.71, 2.19, -1.31]; // points for comparing functions, in general position
 
-// Keyboard input: "0,5" and "x = 2" are understood too. A comma between digits is decimal only outside brackets.
-const tidy = (text) => {
-  const body = text.trim().replace(/^[^=]*=/, '');
-  return /[([]/.test(body) ? body : body.replace(/(\d),(\d)/g, '$1.$2');
-};
+/** "x = 2" is understood too. */
+const tidy = (text) => text.trim().replace(/^[^=]*=/, '');
 
 /** Checker for a subject; language is the one of buildScene. */
 export function createChecker(language) {
-  function read(text, variable) {
+  const plain = { ...language, graph: undefined, plotter: undefined }; // here x + 1 is an answer, right or wrong, and never a graph
+  /** own: typed by the reader, not by the author. */
+  function read(text, variable, own = false) {
     const body = tidy(text);
     if (!body.trim()) throw new Error(T`Введи ответ`);
-    const [it] = buildScene([{ id: 0, text: variable ? `answer(${variable}) = ${body}` : body }], language).items;
+    const [it] = buildScene([{ id: 0, text: variable ? `answer(${variable}) = ${body}` : body }], plain).items;
+    if (own && it.ast) refuseWork(it.ast, language);
     if (it.error) throw new Error(it.error);
     if (!variable && it.value === undefined) throw new Error(T`Нужно значение, а не фигура`);
     return variable ? (x) => it.fn(...variable.split(',').map((_, k) => x + 0.6 * k)) : it.value;
@@ -31,7 +61,7 @@ export function createChecker(language) {
     checkAnswer(spec, text) {
       let given;
       try {
-        given = read(text, spec.variable);
+        given = read(text, spec.variable, true);
         if (spec.variable) SAMPLES.forEach((x) => given(x));
         const right = read(spec.answer, spec.variable);
         if (!spec.variable && shapeOf(given) !== shapeOf(right)) return { status: 'error', say: T`Ответ другого вида: ожидается ${kind(right)}`, shown: '' };

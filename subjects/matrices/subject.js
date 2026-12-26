@@ -66,6 +66,7 @@ export const subject = {
   language,
   examples: EXAMPLES,
   guide: GUIDE,
+  sample: 'v = (1, 2)',
   reservedColors: ({ space }) => (space ? 3 : 2),
   solid: ({ space }) => space,
   turn: { yaw: 0.6, tilt: 0.4 },

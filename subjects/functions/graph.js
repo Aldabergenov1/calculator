@@ -15,7 +15,7 @@ export const defined = (y) => { if (!Number.isFinite(number(y))) throw new Error
 /** Handle of the argument number arg that slides along the graph of f. */
 export const onGraph = (arg, f, x) => ({ arg, at: [x, f(x)], value: (z) => z[0] });
 
-export const isGraph = (it) => it.kind === 'func' && it.params.length === 1;
+export const isGraph = (it) => it.kind === 'func' && it.vars.length === 1;
 export const nameOf = (scene, f) => scene.items.find((it) => it.fn === f)?.name || '';
 
 // ---------- samples ----------

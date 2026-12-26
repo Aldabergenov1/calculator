@@ -4,7 +4,7 @@ import { T } from './i18n.js';
 import { el } from './dom.js';
 
 /**
- * act: { type(row, text), slide(row, number), bound(row, 'min' | 'max', number), toggle(row), insert(place), remove(row) }.
+ * act: { type(row, text), slide(row, number), bound(row, 'min' | 'max', number), toggle(row), insert(place), remove(row), sample: the hint in an empty row }.
  * A row is { id, text, min, max, step }; step 0 means that a step is chosen by the length of the slider.
  */
 export function createRows(root, act) {
@@ -14,7 +14,7 @@ export function createRows(root, act) {
 
   function build(row) {
     const mark = el('button', { className: 'mark', type: 'button', onclick: () => act.toggle(row) }, el('i'));
-    const text = el('input', { className: 'text', value: row.text, spellcheck: false, autocomplete: 'off', oninput: () => act.type(row, text.value), onkeydown: (e) => key(e, row, text) });
+    const text = el('input', { className: 'text', value: row.text, spellcheck: false, autocomplete: 'off', placeholder: act.sample, oninput: () => act.type(row, text.value), onkeydown: (e) => key(e, row, text) });
     text.setAttribute('aria-label', T`Формула`);
     const del = el('button', { className: 'del', type: 'button', textContent: '✕', title: T`Удалить строку`, onclick: () => act.remove(row) });
     const range = el('input', { type: 'range', oninput: () => act.slide(row, range.value) });

@@ -8,9 +8,12 @@ const CONSTANTS = { pi: Math.PI, π: Math.PI, e: Math.E };
 /** name -> { args: count, f, bind? }. A subject adds its own in src/subject.js. With bind: 'x' the first argument comes to f as a function of x. */
 const FUNCTIONS = {
   sin: one(Math.sin), cos: one(Math.cos), tan: one(Math.tan), asin: one(Math.asin), acos: one(Math.acos), atan: one(Math.atan),
-  exp: one(Math.exp), ln: one(Math.log), sqrt: one(Math.sqrt), sign: one(Math.sign), floor: one(Math.floor),
+  tg: one(Math.tan), cot: one((x) => 1 / Math.tan(x)), ctg: one((x) => 1 / Math.tan(x)), arcsin: one(Math.asin), arccos: one(Math.acos), arctan: one(Math.atan), arctg: one(Math.atan),
+  exp: one(Math.exp), ln: one(Math.log), lg: one(Math.log10), log: one(Math.log10), sqrt: one(Math.sqrt), sign: one(Math.sign), floor: one(Math.floor),
   abs: { args: 1, f: V.length }, dot: { args: 2, f: V.dot }, det: { args: 1, f: V.det }, inverse: { args: 1, f: V.inverse }, transpose: { args: 1, f: V.transpose },
 };
+/** Functions that are a way to write a number, unlike those that solve a problem, such as det. */
+export const NOTATION = new Set([...Object.keys(FUNCTIONS).filter((name) => !['dot', 'det', 'inverse', 'transpose'].includes(name)), 'factorial']);
 const OPS = { '+': V.add, '-': V.sub, '*': V.mul, '/': V.div, '^': V.pow };
 /** The same for two numbers, without looking at their shapes. */
 const NUMERIC = { '+': (a, b) => a + b, '-': (a, b) => a - b, '*': (a, b) => a * b, '/': (a, b) => (1 / b) * a, '^': (a, b) => a ** b };
@@ -20,7 +23,10 @@ const takes = (rule, k) => Boolean(rule?.bind) && k < (rule.functions ?? 1);
 const literal = (n) => (n.k === 'num' ? n.v : n.k === 'neg' && n.a.k === 'num' ? -n.a.v : null);
 
 /**
- * rows: [{ id, text }]; language: { functions?, constants?, shapes?, foreign?(name) } of the subject; foreign tells which other mode knows the name.
+ * rows: [{ id, text }]; language: { functions?, constants?, shapes?, graph?, foreign?(name), plotter? } of the subject; foreign tells which other mode
+ *   knows the name, plotter is the mode that draws y = x^2.
+ *   graph: { name: 'y', of: ['x'] }: a row "y = x^2" or just "x^2" is a graph. Several rows may be called y. If x is defined by a row, "y = …" also has
+ *   a value for other rows, and an expression without a name stays a value.
  *   A drawable with fixed: true has no handles at the points typed in its arguments: they are not places on the picture.
  *   shapes: name -> { args: count or [min, max], bind?: name of the variable in the first argument, make(args) -> anything drawable }.
  *   With functions: 2 the first two arguments are functions, by default only one. bind: ['x', 'y'] makes a function of two variables.
@@ -29,9 +35,10 @@ const literal = (n) => (n.k === 'num' ? n.v : n.k === 'neg' && n.a.k === 'num' ?
  *   component number part of this argument if it is a typed vector, see grips(). With parts: [0, 1] two components at once, value(z) gives both.
  * Returns { items, byName, error-free value(text) }. Item: { id, text, name, kind, value, fn, params, shape, ast, start, error }.
  *   kind: 'empty', 'slider' (a = 2), 'point' (p = (1, 2)), 'matrix' (typed numbers), 'value' (computed), 'func', 'shape'.
+ *   A function has vars, the names of its arguments, whether it was written as f(x) = … or as a graph; params are only in the first case.
  */
 export function buildScene(rows, language = {}) {
-  const functions = { ...FUNCTIONS, ...language.functions }, constants = { ...CONSTANTS, ...language.constants }, shapes = language.shapes || {};
+  const functions = { ...FUNCTIONS, ...language.functions }, constants = { ...CONSTANTS, ...language.constants }, shapes = language.shapes || {}, { graph } = language;
   const items = rows.map(({ id, text }) => {
     const item = { id, text, kind: 'empty' };
     if (!text.trim()) return item;
@@ -41,22 +48,26 @@ export function buildScene(rows, language = {}) {
   const byName = new Map();
   for (const it of items) {
     if (!it.name || it.error) continue;
-    if (byName.has(it.name)) it.error = T`Имя ${it.name} уже занято`;
+    if (byName.has(it.name) && it.name === graph?.name) it.twin = true; // one more graph
+    else if (byName.has(it.name)) it.error = T`Имя ${it.name} уже занято`;
     else if (it.name in functions || it.name in shapes || it.name in constants) it.error = T`Имя ${it.name} занято самим калькулятором`;
     else byName.set(it.name, it);
   }
 
   const busy = new Set();
+  let seen = null; // places of the outer variables met by compile, while uses() asks
   function settle(it) {
     if (it.ready || it.error || it.kind === 'empty') { if (it.error) throw new Error(it.error); return; }
     if (busy.has(it)) throw new Error(T`Строки ссылаются друг на друга по кругу`);
     busy.add(it);
-    try { evaluate(it); it.ready = true; } catch (e) { it.error = e.message; throw e; } finally { busy.delete(it); }
+    const outer = seen;
+    seen = null; // variables of this row are its own business
+    try { evaluate(it); it.ready = true; } catch (e) { it.error = e.message; throw e; } finally { busy.delete(it); seen = outer; }
   }
 
   function evaluate(it) {
     const n = it.ast, numbers = n.k === 'vec' ? n.items.map(literal) : n.k === 'mat' ? n.rows.flat().map(literal) : [literal(n)];
-    if (it.params) { it.kind = 'func'; const f = compile(n, it.params); it.fn = (...args) => f(args); return; }
+    if (it.params) { it.kind = 'func'; it.vars = it.params; const f = compile(n, it.params); it.fn = (...args) => f(args); return; }
     if (n.k === 'call' && shapes[n.name]) {
       const rule = shapes[n.name], [min, max] = [rule.args].flat().length === 2 ? rule.args : [rule.args, rule.args];
       if (n.args.length < min || n.args.length > max) throw new Error(T`У ${n.name} другое число аргументов`);
@@ -64,9 +75,45 @@ export function buildScene(rows, language = {}) {
       it.shape = { type: n.name, ...rule.make(n.args.map((a, k) => (takes(rule, k) ? bound(a, rule.bind, []) : compile(a, []))([]))) };
       return;
     }
+    if (graph && (!it.name || it.name === graph.name) && plot(it)) return;
+    if (it.twin) throw new Error(T`Имя ${it.name} уже занято`);
+    if (it.name === 'y' && !graph && language.plotter && !byName.has('x') && uses(n, ['x']).names.length) throw new Error(T`Графики строит режим «${language.plotter}»`);
     it.value = compile(n, [])([]);
     if (!V.finite(it.value)) throw new Error(T`Значение не определено`);
     if (it.name && numbers.every((x) => x !== null)) it.kind = V.isNumber(it.value) ? 'slider' : V.isVector(it.value) ? 'point' : 'matrix';
+  }
+
+  /** Compiles the tree as a function of vars: { f, names: those of vars that it depends on }. */
+  function uses(n, vars) {
+    const outer = seen;
+    seen = new Set();
+    try { const f = compile(n, vars); return { f, names: vars.filter((_, k) => seen.has(k)) }; } finally { seen = outer; }
+  }
+  /** Turns a row into a graph; false if it does not depend on the variables of the plane. */
+  function plot(it) {
+    const { f, names } = uses(it.ast, graph.of), given = names.every((name) => byName.has(name));
+    if (!names.length || (given && !it.name)) return false;
+    it.kind = 'func'; it.vars = graph.of; it.fn = (...args) => f(args);
+    if (given && !it.twin) it.value = compile(it.ast, [])([]);
+    return true;
+  }
+
+  /** Is the name defined somewhere? */
+  const known = (name, params) => params.includes(name) || byName.has(name.replace(/'$/, '')) || name in functions || name in shapes || name in constants;
+  /**
+   * A name nobody has defined may be several ones without spaces: xe is x e, xsin is x sin, sinx is sin x. Returns the function that puts
+   * the tree back together from its last piece, which may already have a power: xe^2 is x e^2; null if the name cannot be read so.
+   */
+  function pieces(name, params) {
+    if (known(name, params)) return null;
+    const single = (c) => params.includes(c) || (byName.has(c) && !byName.get(c).params) || c in constants, letters = [...name], tree = (c) => ({ k: 'name', name: c });
+    const times = (list, last) => list.map(tree).reduceRight((b, a) => ({ k: 'op', op: '*', a, b }), last);
+    for (let k = 1; k < letters.length; k++) {
+      const [head, tail] = [letters.slice(0, k), letters.slice(k).join('')];
+      if (head.every(single) && (functions[tail] || byName.get(tail)?.params)) return { last: tail, whole: (last) => times(head, last) };
+      if (functions[head.join('')] && k === letters.length - 1 && single(tail)) return { last: tail, whole: (last) => ({ k: 'call', name: head.join(''), args: [last] }) };
+    }
+    return letters.length > 1 && letters.every(single) ? { last: letters.at(-1), whole: (last) => times(letters.slice(0, -1), last) } : null;
   }
 
   /** Is name( a call of a function? Otherwise the bracket is multiplied by the value of the name. */
@@ -74,6 +121,8 @@ export function buildScene(rows, language = {}) {
 
   /** Tree -> function of the list of values of params. It runs tens of thousands of times for one picture, so nothing is looked up by name there. */
   function compile(n, params) {
+    const base = n.k === 'op' && n.op === '^' ? n.a : n, parts = base.k === 'name' || base.k === 'call' ? pieces(base.name, params) : null;
+    if (parts) { const last = { ...base, name: parts.last }; return compile(parts.whole(base === n ? last : { ...n, a: last }), params); }
     switch (n.k) {
       case 'num': return () => n.v;
       case 'neg': { const a = compile(n.a, params); return (env) => V.neg(a(env)); }
@@ -97,7 +146,8 @@ export function buildScene(rows, language = {}) {
     const names = [bind].flat();
     if (n.k === 'name' && !names.includes(n.name) && !params.includes(n.name)) {
       const it = byName.get(n.name), own = functions[n.name];
-      if (it?.params && it.params.length <= names.length) { settle(it); return () => it.fn; } // a function of x alone will do for (x, y)
+      if (it && graph && it.name === graph.name) settle(it); // only then it is clear whether it is a graph
+      if ((it?.vars ?? it?.params)?.length <= names.length) { settle(it); return () => it.fn; } // a function of x alone will do for (x, y)
       if (!it && own?.args === 1) return () => own.f;
     }
     const f = compile(n, [...params, ...names]), from = params.length;
@@ -107,7 +157,7 @@ export function buildScene(rows, language = {}) {
 
   function variable(name, params) {
     const place = params.lastIndexOf(name); // the variable of an inner function hides the outer one
-    if (place >= 0) return (env) => env[place];
+    if (place >= 0) { seen?.add(place); return (env) => env[place]; }
     const it = byName.get(name);
     if (it) {
       settle(it);

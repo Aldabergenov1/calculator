@@ -23,6 +23,7 @@ const shapes = { // in the order of drawing
 
 export const language = {
   shapes,
+  graph: { name: 'y', of: ['x'] },
   functions: {
     integral: { args: 3, bind: 'x', f: (f, a, b) => { numbers(a, b); return integral(f, a, b); } }, // integral(f, 0, 1)
     sum: { // sum(1/n^2, 1, 50)
@@ -44,6 +45,7 @@ export const subject = {
   language,
   examples: EXAMPLES,
   guide: GUIDE,
+  sample: 'y = x^2',
   reservedColors: 2,
   keys: [['x²', '^2'], ['√', 'sqrt('], ['π', 'π'], ['|x|', '|x|'], ['ε', 'ε'], ['δ', 'δ'], ['∫', 'integral(f, 0, 1)']],
   options: [{ key: 'grid', label: 'Сетка', title: 'Линии координатной сетки', value: true }],

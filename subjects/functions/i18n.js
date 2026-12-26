@@ -7,7 +7,7 @@ export const EN = addTranslations({
   'Предел': 'Limit',
   'слайдер': 'slider',
   'точка, таскается мышкой': 'a point, drag it',
-  'функция, рисуется графиком': 'a function, drawn as a graph',
+  'график; у функции с именем есть производная и площадь': 'a graph; a function with a name has a derivative and an area',
   'производная': 'derivative',
   'касательная в точке a': 'the tangent at the point a',
   'лупа, увеличивает в 50 раз': 'a glass that magnifies 50 times',

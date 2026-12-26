@@ -2,17 +2,42 @@
 //   2x, A v, (a+b)(c+d)   products; between names a space is needed
 //   f(x), det(A)          a call: the bracket follows the name at once
 //   (1, 2)  [1, 2; 3, 4]  vector and matrix;  |v| length;  f'(x) derivative
+// What people write by hand is read too: x², 5!, 2,5, sin x, cos^2(x), sin 2x cos x, (1; 2), х and у typed in the Russian layout.
 import { T } from './i18n.js';
 
-const TOKEN = /\s*(?:(\d+(?:\.\d+)?(?:e[+-]?\d+)?|\.\d+)|([\p{L}_][\p{L}\p{N}_]*'?)|(.))/uy;
-const SAME = { '−': '-', '–': '-', '·': '*', '×': '*', '⋅': '*' };
+const TOKEN = /\s*(?:(\d+(?:\.\d+)?(?:e[+-]?\d+)?|\.\d+)|([\p{L}_][\p{L}\p{Nd}_]*'?)|([⁰¹²³⁴-⁹⁻]+)|(.))/uy;
+const DECIMAL = /\s*(\d+),(\d+)/y; // 2,5 outside brackets, where a comma cannot divide anything
+const SAME = { '−': '-', '–': '-', '·': '*', '×': '*', '⋅': '*', '÷': '/' };
+const RAISED = '⁰¹²³⁴⁵⁶⁷⁸⁹⁻';
+/** Functions that may go without a bracket. */
+const PLAIN = /^(sin|cos|tan|tg|cot|ctg|asin|acos|atan|arcsin|arccos|arctan|arctg|ln|lg|log|exp|sqrt)$/;
+
+const GLUED = /^(sin|cos|tan|tg|cot|ctg|ln|lg|sqrt|exp)(?=\d)/; // sin2x, ln5; log2 could be another function
+
+/** Russian letters that look like Latin ones become Latin in a single letter and in a mixed name: the eye cannot tell them apart. */
+const TWINS = Object.fromEntries([...'асеорхуАВСЕНКМОРТХУ'].map((c, k) => [c, 'aceopxyABCEHKMOPTXY'[k]]));
+export const latin = (name) => (/^.$|[A-Za-z]/u.test(name.replace(/'$/, '')) ? name.replace(/\p{Script=Cyrillic}/gu, (c) => TWINS[c] ?? c) : name);
 
 function tokens(text) {
-  const out = [];
+  const out = [], end = text.trimEnd().length;
+  let depth = 0;
   TOKEN.lastIndex = 0;
-  while (TOKEN.lastIndex < text.trimEnd().length) {
-    const m = TOKEN.exec(text), to = TOKEN.lastIndex, raw = m[1] ?? m[2] ?? m[3];
-    out.push({ k: m[1] ? 'num' : m[2] ? 'name' : 'sign', v: SAME[raw] || raw, from: to - raw.length, to });
+  while (TOKEN.lastIndex < end) {
+    DECIMAL.lastIndex = TOKEN.lastIndex;
+    const comma = depth ? null : DECIMAL.exec(text);
+    if (comma) { const to = DECIMAL.lastIndex; out.push({ k: 'num', v: `${comma[1]}.${comma[2]}`, from: to - comma[1].length - comma[2].length - 1, to }); TOKEN.lastIndex = to; continue; }
+    const m = TOKEN.exec(text), to = TOKEN.lastIndex, raw = m[1] ?? m[2] ?? m[3] ?? m[4], from = to - raw.length;
+    if (m[3]) { // x² is x^2
+      const power = raw.replace(/./gu, (c) => (c === '⁻' ? '-' : RAISED.indexOf(c)));
+      out.push({ k: 'sign', v: '^', from, to });
+      if (power[0] === '-') out.push({ k: 'sign', v: '-', from, to });
+      if (/\d/.test(power)) out.push({ k: 'num', v: power.replace(/-/g, ''), from, to });
+      continue;
+    }
+    const glued = m[2] && GLUED.exec(latin(raw))?.[1];
+    if (glued) { out.push({ k: 'name', v: glued, from, to: from + glued.length }); TOKEN.lastIndex = from + glued.length; continue; }
+    if (raw === '(' || raw === '[') depth++; else if (raw === ')' || raw === ']') depth--;
+    out.push({ k: m[1] ? 'num' : m[2] ? 'name' : 'sign', v: m[2] ? latin(raw) : SAME[raw] || raw, from, to });
   }
   return out;
 }
@@ -48,16 +73,33 @@ export function parse(text) {
     return power();
   }
   function power() {
-    const from = peek()?.from, a = atom();
+    const from = peek()?.from;
+    let a = atom();
+    while (is('!')) { i++; a = place({ k: 'call', name: 'factorial', args: [a] }, from); }
     if (!is('^')) return a;
     i++;
     return place({ k: 'op', op: '^', a, b: sign() }, from);
   }
   function items(close) {
     const out = [sum()];
-    while (is(',')) { i++; out.push(sum()); }
+    while (is(',') || (close && is(';'))) { i++; out.push(sum()); }
     if (close) take(close, T`Не закрыта скобка`);
     return out;
+  }
+  /** sin x, sin 2x, cos^2(x): the argument goes on to the next sign or the next such function. */
+  function bare(t) {
+    let degree = null;
+    if (is('^') && list[i + 1]?.k === 'num') { i++; const n = list[i++]; degree = place({ k: 'num', v: +n.v }, n.from); }
+    if (!starts()) { if (degree) throw new Error(T`После ${t.v} нужна скобка`); return place({ k: 'name', name: t.v }, t.from); } // the function itself: area(sin, 0, 1)
+    const from = peek().from;
+    let args;
+    if (is('(')) { const outer = bars; bars = 0; i++; args = items(')'); bars = outer; } else {
+      let a = power();
+      while (starts() && !is('(') && !(peek().k === 'name' && PLAIN.test(peek().v))) a = place({ k: 'op', op: '*', a, b: power() }, from);
+      args = [a];
+    }
+    const call = place({ k: 'call', name: t.v, args }, t.from);
+    return degree ? place({ k: 'op', op: '^', a: call, b: degree }, t.from) : call;
   }
   function atom() {
     const t = peek();
@@ -66,6 +108,7 @@ export function parse(text) {
     if (t.k === 'num') return place({ k: 'num', v: +t.v }, t.from);
     if (t.k === 'name') {
       if (is('(') && peek().from === t.to) { const outer = bars; bars = 0; i++; const args = items(')'); bars = outer; return place({ k: 'call', name: t.v, args }, t.from); }
+      if (PLAIN.test(t.v)) return bare(t);
       return place({ k: 'name', name: t.v }, t.from);
     }
     const outer = bars;
@@ -99,7 +142,7 @@ export function parseRow(text) {
   };
   const ast = parse(text.slice(start));
   move(ast);
-  const params = m?.[2]?.split(',').map((p) => p.trim());
+  const params = m?.[2]?.split(',').map((p) => latin(p.trim()));
   if (params?.some((p) => !/^[\p{L}_][\p{L}\p{N}_]*$/u.test(p))) throw new Error(T`Аргументы функции: имена через запятую`);
-  return { name: m?.[1], params, ast, start };
+  return { name: m && latin(m[1]), params, ast, start };
 }
