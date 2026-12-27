@@ -9,6 +9,7 @@ import { graph, rate, shared } from './base.js';
 import { bodiesPanel } from './coupled.js';
 import { FIELD, areasPanel, changePanel, errorsPanel, gapPanel, slopePanel } from './line.js';
 import { LINEARITY, tracePanel } from './linearity.js';
+import { NONLINEAR, lensPanel, pendulumPanel } from './nonlinear.js';
 import { PLANE, kicksPanel, responsePanel, rootsPanel, springPanel } from './planar.js';
 import { equations } from './systems.js';
 import { timePanel } from './time.js';
@@ -17,11 +18,11 @@ import { GUIDE } from './guide.js';
 import './i18n.js';
 
 const shapes = { // in the order of drawing
-  ...LINEARITY.shapes, ...FIELD, ...PARAMETER, ...PLANE,
+  ...NONLINEAR.shapes, ...LINEARITY.shapes, ...FIELD, ...PARAMETER, ...PLANE,
   picard: shared('picard', [2, 3], { color: undefined }), orbit: shared('orbit', [1, 3]),
 };
 const functions = {
-  ...LINEARITY.functions,
+  ...LINEARITY.functions, ...NONLINEAR.functions,
   flow: { args: 2, field: true, f: (system, p, t) => system.flow(p, t) },
 };
 export const language = { shapes, equations, graph: { name: 'y', of: ['x'] }, functions };
@@ -49,7 +50,7 @@ export const subject = {
     return { runs: runs === 'along' ? T`Провести` : runs ? T`Пустить` : '' };
   },
 
-  panels: { slope: slopePanel, time: timePanel, change: changePanel, areas: areasPanel, gap: gapPanel, errors: errorsPanel, diagram: diagramPanel, hill: hillPanel, spring: springPanel, roots: rootsPanel, trace: tracePanel, bodies: bodiesPanel, response: responsePanel, kicks: kicksPanel },
+  panels: { slope: slopePanel, time: timePanel, change: changePanel, areas: areasPanel, gap: gapPanel, errors: errorsPanel, diagram: diagramPanel, hill: hillPanel, spring: springPanel, roots: rootsPanel, trace: tracePanel, bodies: bodiesPanel, lens: lensPanel, pendulum: pendulumPanel, response: responsePanel, kicks: kicksPanel },
   draws: (it) => (it.kind !== 'func' || isGraph(it)) && !isMatrix(it.value), // a matrix is a number for other rows
   colorOf: (it) => (it.kind === 'rate' ? rate() : undefined),
   readout: (z, { scene }) => scene.system?.readout?.(z) ?? '',

@@ -78,6 +78,14 @@ test('the whole plane: the exponential, straight lines, a drop, two bodies', () 
   close(v("x'' = -5x + 4y", "y'' = 4x - 5y", 'flow((1, 1), 2)'), [Math.cos(2), Math.cos(2)], 'the slow mode', 1e-6); close(v("x'' = -5x + 4y", "y'' = 4x - 5y", 'flow((1, -1), 2)'), [Math.cos(6), -Math.cos(6)], 'the fast mode', 1e-6);
 });
 
+test('nonlinear flows: periods, fences, the glass, functions along the flow', () => {
+  const vdp = (m) => ["x' = y", `y' = ${m} (1 - x^2) y - x`]; close(last(...vdp(1), 'period((2, 0))').value, 6.6632868593, 'van der Pol', 1e-5);
+  const pendulum = ["x' = y", "y' = -sin(x)"]; close(last(...pendulum, 'period((π/2, 0))').value, 7.4162987092, 'a pendulum from the right angle', 1e-6); assert.ok(scene([...pendulum, 'period((0, 3))']).items.at(-1).error);
+  const ring = ["x' = x - y - x (x^2 + y^2)", "y' = x + y - y (x^2 + y^2)"]; assert.equal(last(...ring, 'fence((0, 0), 0.5)').shape.says, 'out'); assert.equal(last(...ring, 'fence((0, 0), 1.5)').shape.says, 'in'); close(last(...ring, 'cycle((0.1, 0))').shape.found.period, 2 * Math.PI, 'a circle', 1e-6);
+  close(last("x' = y - x", "y' = x^2 - 1", 'jacobian((1, 1))').value.m.flat(), [-1, 1, 2, 0], 'the matrix'); close(last("x' = y - x", "y' = x^2 - 1", 'lens((0.8, 0.7), 5)').shape.at, [1, 1], 'the nearest equilibrium', 1e-8);
+  const along = last("x' = -y - x^3", "y' = x - y^3", 'grows(x^2 + y^2)').shape.rate; close(along(1, 2), -2 * (1 + 16), 'along the flow', 1e-5); assert.equal(last("x' = -x", "y' = -y", 'cycle((1, 0))').shape.found, null);
+});
+
 test('a contour lies on its level and does not follow a jump', () => {
   const plane = { w: 300, h: 300, at: (i, j) => [(i - 150) / 50, (150 - j) / 50] }, line = contour(plane, (x, y) => x * x + y * y, 4).filter(Boolean);
   assert.ok(line.length > 60 && line.every(([x, y]) => Math.abs(Math.hypot(x, y) - 2) < 0.01)); assert.equal(contour(plane, (x, y) => 1 / (x - 0.013), 0).filter(Boolean).length, 0);
