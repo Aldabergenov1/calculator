@@ -3,6 +3,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { picard, steps, trace, valueAt } from '../subjects/flows/solver.js';
 import { contour, solution } from '../subjects/flows/line.js';
+import { attracts, zeros } from '../subjects/flows/base.js';
 import { harness } from './harness.mjs';
 
 const { close, last, scene } = harness('flows');
@@ -37,7 +38,17 @@ test('rows: numbers, comparison, areas, errors', () => {
   assert.equal(last(eq, 'compare(x - 1 + 3exp(-x))').shape.wrong, null); assert.ok(last(eq, 'compare(x^2)').shape.wrong);
   close(last(eq, 'compare(x)').shape.wrong.own, 1, 'the slope of the curve'); close(last("y' = x y", 'level(y exp(-x^2/2), (0, 2))').shape.c, 2, 'level');
   assert.match(error("y' = y^2", 'flow((0, 1), 3)'), /1/); assert.match(error('orbit((0, 1))'), /y'/); assert.match(error("y' = x + y", 'f(x) = x', 'areas(f, f, (0, 1), 2)'), /f\(x\)/);
-  assert.ok(scene(["y' = x", "x' = y"]).items.every((it) => it.error)); assert.ok(scene([eq, 'q = (0, 1)', 'orbit(q)', 'y = 2x']).items.every((it) => !it.error));
+  assert.ok(scene([eq, 'q = (0, 1)', 'orbit(q)', 'y = 2x']).items.every((it) => !it.error));
+});
+
+test('a point on a line: equilibria, stability, time, the parameter', () => {
+  const f = (x) => x * (x - 1) ** 2 * (x + 2), all = zeros(f, -3, 3); close(all.map((x) => Math.round(1e6 * x) / 1e6), [-2, 0, 1], 'zeros, also a double one'); assert.deepEqual(all.map((x) => attracts(f, x)), [true, false, 'half']);
+  assert.deepEqual(zeros((x) => 1 / (x - 0.0137), -1, 1), []); assert.deepEqual(zeros((x) => x * x + 0.01, -1, 1), []);
+  close(last("x' = x - x^2", 'flow(0.1, ln(81))').value, 0.9, 'the logistic time'); close(last("x' = x^2", 'orbit(1)').shape.go.end, 1, 'blow-up', 1e-6);
+  close(last("θ' = 2 - sin(θ)", 'flow(0, 2π/√3)').value, 2 * Math.PI, 'one turn');
+  const { shape } = last('f(x, h) = h + 3x - x^3', 'sweep(f, -4, 4, -2.2)'), jump = (from, to) => { for (let t = from; t < to; t += 0.05) if (Math.abs(shape.at(t + 0.5) - shape.at(t)) > 1) return shape.r(t); };
+  assert.ok(jump(0, 59) > 1.9 && jump(0, 59) < 2.5 && jump(61, 119) < -1.9 && jump(61, 119) > -2.5, `${jump(0, 59)} ${jump(61, 119)}`);
+  assert.match(scene(["x' = x", 'gap((0, 1), (0, 2))']).items[1].error, /других/); assert.match(scene(["x' = x", "y' = x", "θ' = 1"]).items[0].error, /вместе/);
 });
 
 test('a contour lies on its level and does not follow a jump', () => {

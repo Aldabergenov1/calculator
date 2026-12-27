@@ -1,23 +1,17 @@
 // One equation y' = g(x, y): the field of slopes and everything that lives in it.
-// Orange is a rate: the marks of the field. Blue is a solution. Rows never get these two colors.
 import { T } from '../../engine/i18n.js';
 import { ofType } from '../../engine/figures.js';
 import { derivative } from '../../engine/scene.js';
 import { colors } from '../../engine/theme.js';
 import { isNumber, number, pair, show } from '../../engine/values.js';
+import { between, body, graph, only, rate, whole } from './base.js';
 import { METHODS, inside, picard, reach, steps, trace, valueAt } from './solver.js';
-
-export const rate = () => colors.series[0];
-export const body = () => colors.series[1];
-const whole = (v, most) => Math.max(0, Math.min(most, Math.round(number(v))));
-const between = (a, b, n) => Array.from({ length: n + 1 }, (_, k) => a + ((b - a) * k) / n);
-/** Graph of a function over the visible part of the axis. */
-export const graph = (plane, f) => { const [a, b] = plane.bounds; return between(a, b, Math.ceil(plane.w / 2)).map((x) => { const y = f(x); return Number.isFinite(y) ? [x, y] : null; }); };
+import { timePanel } from './time.js';
 
 // ---------- the field ----------
 
 /** Ends of a mark with the given slope and length in pixels. */
-function mark(plane, [x, y], slope, long) {
+export function mark(plane, [x, y], slope, long) {
   const across = 1 / plane.view.scale, up = slope / plane.scaleY, k = long / 2 / Math.hypot(across, up);
   return [[x - k, y - k * slope], [x + k, y + k * slope]];
 }
@@ -123,11 +117,24 @@ const byStep = (name, color) => ({
   draw(plane, { points }, { item }) { plane.line(points, { color: item.color, width: 2.4 }); if (points.length < 120) points.forEach((p) => plane.dot(p, 3.4, item.color, null)); },
 });
 
-export const LINE = {
-  functions: {
-    flow: { args: 2, field: true, f: ({ g }, p, x) => { const [a, b] = pair(p); return reach((t, [y]) => [g(t, y)], a, [b], number(x))[0]; } }, // the value at x of the solution through p
+/** The system of the row y' = g(x, y). */
+export const line = {
+  vars: ['x', 'y'],
+  build(rates) {
+    const g = rates["y'"];
+    return {
+      kind: 'line', g,
+      draw(plane) { plane.axes({ grid: false }); drawField(plane, g); },
+      flow(p, x) { const [a, b] = pair(p); return reach((t, [y]) => [g(t, y)], a, [b], number(x))[0]; }, // the value at x of the solution through p
+      readout(z) { const at = `(${z.map((v) => show(v, 3)).join(', ')})`, slope = g(...z); return Number.isFinite(slope) ? T`${at}  наклон ${show(slope, 3)}` : at; },
+      figures: {
+        orbit([p]) { const sol = solution(g, pair(p)); return { g, sol, runs: true, lines: () => lifeOf(sol), draw(plane, { s }) { drawMover(plane, g, drawSolution(plane, sol, s)); } }; },
+      },
+    };
   },
-  shapes: { // in the order of drawing
+};
+
+const LINE = { // in the order of drawing
     isocline: { // where the slope is c
       args: 1, field: true, make: ([c], { g }) => ({ g, c: number(c) }),
       draw(plane, { g, c }, { item }) {
@@ -155,7 +162,7 @@ export const LINE = {
       make: ([f, h, p, b], { g }) => {
         const from = pair(p), own = (x, y) => f(x, x) * h(y, y);
         for (const [x, y] of [[0.37, 0.61], [1.3, 1.7], [-0.8, 2.3]]) if (Math.abs(own(x, y) - g(x, y)) > 1e-9 * (1 + Math.abs(g(x, y)))) throw new Error(T`Уравнение другое: нужно y' = f(x) h(y)`);
-        return { f, h, from, to: number(b), sol: solution(g, from), handles: [{ arg: 3, at: [b, from[1]], value: (z) => z[0] }] };
+        return { f, h, from, runs: 'along', to: number(b), sol: solution(g, from), handles: [{ arg: 3, at: [b, from[1]], value: (z) => z[0] }] };
       },
       draw(plane, { sol, to, from }, { s }) {
         drawSolution(plane, sol);
@@ -166,17 +173,13 @@ export const LINE = {
       },
     },
     gap: { // two solutions and the distance between them
-      args: 2, field: true, color: body, make: ([p, q], { g }) => ({ two: [p, q].map((z) => solution(g, pair(z))) }),
+      args: 2, field: true, color: body, make: ([p, q], { g }) => ({ runs: 'along', two: [p, q].map((z) => solution(g, pair(z))) }),
       describe: ({ two: [a, b] }) => { const x = Math.max(a.from[0], b.from[0]); return T`разность: при x = ${show(x, 3)} она ${show(a.at(x) - b.at(x), 4)}, при x = ${show(x + 2, 3)} уже ${show(a.at(x + 2) - b.at(x + 2), 4)}`; },
       draw(plane, { two }, { s }) {
         two.forEach((sol) => drawSolution(plane, sol));
         const [x0, x1] = plane.bounds, low = Math.max(x0, Math.min(...two.map((z) => z.from[0]))), x = low + (x1 - low) * s * 0.985;
         plane.line(two.map((sol) => [x, sol.at(x)]), { color: colors.ink, width: 4 });
       },
-    },
-    orbit: {
-      args: 1, field: true, color: body, make: ([p], { g }) => ({ g, sol: solution(g, pair(p)) }), describe: ({ sol }) => lifeOf(sol),
-      draw(plane, { g, sol }, { s }) { drawMover(plane, g, drawSolution(plane, sol, s)); },
     },
     change: { args: 1, bind: ['x', 'y'], field: true, color: () => colors.label, make: ([u], { g }) => { number(u(0.37, 0.61)); return { g, u, aside: true }; } }, // the field with u(x, y) instead of y, see changePanel
     euler: byStep('euler', rate), heun: byStep('heun'), runge: byStep('runge'),
@@ -191,16 +194,18 @@ export const LINE = {
         for (let i = 24; i < plane.w; i += 52) { const [x] = plane.at(i, 0), y = f(x), slope = g(x, y); if (Number.isFinite(slope) && Number.isFinite(y)) { plane.line(mark(plane, [x, y], slope, 40), { color: rate(), width: 3.4 }); plane.dot([x, y], 3.2, colors.ink, null); } }
       },
     },
-  },
 };
 
 // ---------- the second plane ----------
 
 /** The slope of each solution against x: the height here is the slope of the blue curve above. */
+export const FIELD = Object.fromEntries(Object.entries(LINE).map(([name, rule]) => [name, name === 'level' ? rule : only('line', rule)]));
+
 export const slopePanel = {
-  label: 'Наклон', title: 'Наклон решения как график', when: (items) => ofType(items, 'orbit').length > 0,
-  draw(plane, { items, main, s }) {
-    const all = ofType(items, 'orbit');
+  label: 'Наклон', title: 'Наклон решения как график', when: (items) => ofType(items, 'orbit').some((o) => o.sol),
+  draw(plane, now) {
+    const { items, main, s } = now, all = ofType(items, 'orbit').filter((o) => o.sol);
+    if (now.scene.system && now.scene.system.kind !== 'line') return timePanel.draw(plane, now); // it is the usual tab, and here it has nothing to do
     if (!all.length) return { empty: T`Напиши orbit((0, 1)), и здесь появится наклон решения.` };
     plane.view = { ...main.view, y: 0 };
     plane.axes();
@@ -234,7 +239,7 @@ export const changePanel = {
       if (Number.isFinite(turned)) { taken.add(key); lines.push(...mark(plane, [x, v], turned, 0.58 * gap), null); }
     }
     plane.line(lines, { color: rate(), width: 1.6, alpha: 0.62 });
-    for (const sol of [...ofType(items, 'orbit').map((o) => o.sol), ...ofType(items, 'gap').flatMap((o) => o.two)]) {
+    for (const sol of [...ofType(items, 'orbit').map((o) => o.sol).filter(Boolean), ...ofType(items, 'gap').flatMap((o) => o.two)]) {
       plane.line([...armPoints(main, sol, 0).reverse(), ...armPoints(main, sol, 1)].map(([x, y]) => [x, u(x, y)]), { color: body(), width: 2.8 });
       plane.dot([sol.from[0], u(...sol.from)], 5, body());
     }
