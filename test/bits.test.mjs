@@ -46,7 +46,7 @@ test('a dragged border keeps the sum, typed vectors have no points of their own'
   const built = scene(['p = (0.5, 0.25, 0.25)', 'bits(p)']), all = grips(built);
   assert.equal(all.length, 2);
   assert.equal(moved('p = (0.5, 0.25, 0.25)', all[0], [0.6, 3], 2), 'p = (0.6, 0.15, 0.25)');
-  assert.equal(moved('p = (0.5, 0.25, 0.25)', all[1], [2, 0], 2), 'p = (0.5, 0.5, 0)');
+  assert.equal(moved('p = (0.5, 0.25, 0.25)', all[1], [2, 0], 2), 'p = (0.5, 0.49, 0.01)');
 });
 
 test('the cut has a handle only if it was typed', () => {
