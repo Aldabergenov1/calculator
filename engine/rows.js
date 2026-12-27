@@ -36,7 +36,7 @@ export function createRows(root, act) {
     else if (e.key === 'ArrowUp' && k > 0) focus(rows[k - 1]);
     else if (e.key === 'ArrowDown' && k < rows.length - 1) focus(rows[k + 1]);
   }
-  function focus(row) { nodes.get(row.id)?.text.focus(); }
+  function focus(row) { const input = nodes.get(row.id)?.text; if (!input) return; lastInput = input; input.focus(); } // the event of focus does not come to a page in the background
 
   function updateSlider(n, row, value) {
     if (document.activeElement !== n.range) { if (value < row.min && (value || row.min < 0)) row.min = value > 0 ? 10 ** Math.floor(Math.log10(value)) : Math.floor(value); if (value > row.max) row.max = Math.ceil(value); } // the bounds follow a typed number; a zero on the way to 0.1 is not one
