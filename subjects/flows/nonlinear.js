@@ -98,7 +98,7 @@ export const lensPanel = {
 export const pendulumPanel = {
   label: 'Маятник', title: 'Маятник с тем же углом x', when: (items) => items.some((it) => it.kind === 'rate' && /sin\s*\(?\s*x/.test(it.text)) && items.some((it) => it.shape?.path),
   draw(plane, { items, s }) {
-    const all = ofType(items, 'orbit').filter((o) => o.path);
+    const all = ofType(items, 'orbit').filter((o) => o.path && o.at);
     if (!all.length) return { empty: T`Напиши orbit((1, 0)), и здесь появится маятник.` };
     plane.view = { x: 0, y: 0, scale: 3 / Math.min(plane.w, plane.h) };
     plane.line(between(0, 2 * Math.PI, 90).map((a) => [Math.sin(a), -Math.cos(a)]), { color: colors.grid, width: 2 });

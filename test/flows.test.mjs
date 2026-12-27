@@ -10,7 +10,7 @@ import { sectionPoints, stable3 } from '../subjects/flows/chaos.js';
 import { chain, characteristics, diffuse, onPlate, pipeOf, plain, plateOf, sineSeries, vibrate } from '../subjects/flows/pde.js';
 import { harness } from './harness.mjs';
 
-const { close, last, scene } = harness('flows');
+const { close, last, scene, subject } = harness('flows');
 const one = (g) => (x, [y]) => [g(x, y)], end = (g, x, y, to) => trace(one(g), x, [y], to);
 
 test('the solver comes to the exact answer, forward and back', () => {
@@ -113,6 +113,18 @@ test('beads, characteristics, sines, a plate, a pipe', () => {
   const own = pipeOf(4, 0.5, 1, 8); close(own.at(8)[0], 2, 'Poiseuille on the axis', 1e-5); close(own.at(8)[30], 1.5, 'halfway', 1e-5); close(own.flux(8), Math.PI, 'the flow rate', 1e-3);
   assert.equal(last("x' = sin(x) cos(y)", "y' = -cos(x) sin(y)", 'curl((π/2, π/2))').value, 2); const cube = last("x' = x", "y' = -y", 'parcel((1, 2), 1)').shape; close(cube.push(0, [1, 2]), [1, 2], 'a steady flow still accelerates', 1e-5); close(cube.way.at(-1), [Math.E, 2 / Math.E], 'the way', 1e-5);
   assert.match(scene(['u_t = u_xx + x', 'plate(x + y, 1, 1, (0.5, 0.5))']).items[1].error, /u_yy/); assert.match(scene(['u_t = u_xx', "x' = 1"]).items[0].error, /вместе/); assert.match(scene(['u_t = x u_xx', 'sines(x, 1, 3, 1)']).items[1].error, /постоянными/);
+});
+
+test('what cannot be computed is said, and quickly', () => {
+  const start = performance.now(), error = (...rows) => scene(rows).items.at(-1).error ?? '', say = (...rows) => { const built = scene(rows), it = built.items.at(-1); assert.equal(it.error, undefined, rows.join()); return [subject.language.shapes[it.shape.type].describe(it.shape, it, built)].flat().join(' '); };
+  assert.match(error("y' = y", 'errors((0, 1), 7, 0)'), /больше нуля/); assert.match(error("y' = y", 'errors((0, 1), 7, 0.0000001)'), /20000/); for (const name of ['euler', 'heun', 'runge']) assert.match(error("y' = y", `${name}((0, 1), 0, 9)`), /нулём/);
+  assert.match(error("y' = -100000y", 'flow((0, 1), 3)'), /слишком много шагов/); assert.match(error("y' = -2y", 'flow((0, 1), 50000)'), /слишком много шагов/); assert.match(error("y' = 3y", 'flow((0, 1), 50)'), /быстро растёт/);
+  assert.match(say("y' = 3y^(2/3)", 'orbit((0, -1))'), /не определена/); assert.match(say("y' = 1/0", 'orbit((0, 1))'), /не определена/); assert.match(say("x' = -1/x", 'orbit(1, 3)'), /кончается при t = 0.5/); assert.match(say("y' = -100000y", 'gap((0, 1), (0, 2))'), /Просчитано/);
+  const wave = last('u_tt = 4u_xx', 'fixed(sin(x), π, 40)').shape.film; close(wave.end, 40, 'the whole time'); for (const t of [0.9, 7, 21, 39.7]) close(wave.value(1, t), Math.sin(1) * Math.cos(2 * t), `a long wave, ${t}`, 3e-3);
+  const heat = last('u_t = u_xx', 'fixed(sin(x), π, 40)').shape.film; for (const t of [0.5, 2, 9, 33]) close(heat.value(1, t), Math.sin(1) * Math.exp(-t), `long heat, ${t}`, 5e-3); assert.match(say('u_tt = 4u_xx', 'fixed(sin(x), π, 400)'), /посчитано только до t = 94/);
+  const ring = last('u_t = 0.1u_xx - 10u_x', 'ring(sin(x), 2π, 20)').shape.film; assert.ok(ring.cut && !ring.burst && ring.end > 4); for (const t of [1, 3, 5]) close(ring.value(1, t), Math.exp(-(0.1 + ring.extra) * t) * Math.sin(1 - 10 * t), 'transport with the viscosity it speaks of', 0.03);
+  assert.ok(Math.max(...last('u_t = u_xx - 1000u', 'fixed(sin(x), π, 0.5)').shape.film.at(0.4)) < 1e-3, 'a strong pull does not swing'); assert.ok(last('u_t = u_xx + u^2', 'fixed(9sin(x), π, 3)').shape.film.burst); assert.ok(last('u_t = -30x u_x', 'carry(x, 0, 1, 90)').shape.way.cut);
+  assert.ok(performance.now() - start < 3000, `${performance.now() - start} ms`);
 });
 
 test('a contour lies on its level and does not follow a jump', () => {

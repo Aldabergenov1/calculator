@@ -5,16 +5,16 @@ import { colors } from '../../engine/theme.js';
 import { number, show } from '../../engine/values.js';
 import { attracts, between, body, drawRest, graph, rate, zeros } from './base.js';
 import { contour } from './line.js';
-import { reach, trace, valueAt } from './solver.js';
+import { reach, trace, valueAt, told } from './solver.js';
 
 const LONG = 10; // the usual time of a motion
 /** The motion from x0 for the time T: at(t), NaN after it has gone to infinity. */
 function motion(f, x0, time) {
   const path = trace((t, [x]) => [f(x)], 0, [x0], time);
-  return { time, path, at: (t) => valueAt(path, t)?.[0] ?? NaN, end: path.end === 'infinity' ? path.ts.at(-1) : Infinity };
+  return { time, path, at: (t) => valueAt(path, t)?.[0] ?? NaN, end: path.end ? path.ts.at(-1) : Infinity };
 }
 const spanOf = (values, usual = LONG) => { const t = values === undefined ? usual : number(values); if (!(t > 0)) throw new Error(T`Время должно быть больше нуля`); return t; };
-const lifeLine = (go) => (Number.isFinite(go.end) ? T`уходит в бесконечность при t = ${show(+go.end.toFixed(4))}` : T`при t = ${show(go.time, 3)} точка в ${show(+go.at(go.time).toFixed(6), 4)}`);
+const lifeLine = ({ path, end, time }) => (path.end === 'infinity' ? T`уходит в бесконечность при t = ${show(+end.toFixed(4))}` : told(path, path.end === 'wall' ? T`решение кончается при t = ${show(+end.toFixed(4))}` : T`при t = ${show(Math.min(end, time), 3)} точка в ${show(+path.ys.at(-1)[0].toFixed(6), 4)}`));
 
 // ---------- a line ----------
 

@@ -5,7 +5,7 @@ import { colors } from '../../engine/theme.js';
 import { number, pair, show } from '../../engine/values.js';
 import { between, body, drawRest, only, rate, whole } from './base.js';
 import { apply, det2, expm, jacobian, roots2, scaled } from './linear.js';
-import { inside, reach, trace, valueAt } from './solver.js';
+import { inside, reach, trace, valueAt, told } from './solver.js';
 
 const LONG = 12;
 
@@ -84,7 +84,7 @@ const makePlane = (names, order2) => ({
           const long = time === undefined ? LONG : number(time), path = trace(F, 0, pair(p), long, 1e-8), end = path.ts.at(-1), at = (k) => (t) => valueAt(path, t)?.[k] ?? NaN;
           return {
             path, p, runs: true, at: (t) => valueAt(path, t), end, long,
-            lines: () => (path.end === 'infinity' ? T`уходит в бесконечность при t = ${show(+end.toFixed(4))}` : T`при t = ${show(end, 3)} точка в ${`(${path.ys.at(-1).map((x) => show(+x.toFixed(6), 3)).join(', ')})`}`),
+            lines: () => (path.end === 'infinity' ? T`уходит в бесконечность при t = ${show(+end.toFixed(4))}` : told(path, T`при t = ${show(end, 3)} точка в ${`(${path.ys.at(-1).map((x) => show(+x.toFixed(6), 3)).join(', ')})`}`)),
             time: { T: long, lines: order2 ? [{ at: at(1), color: rate(), name: "x'", width: 1.6 }, { at: at(0), color: body(), name: 'x' }] : [{ at: at(0), color: body(), name: 'x' }, { at: at(1), color: colors.series[2], name: 'y' }] },
             draw(plane, { s }) {
               const now = end * s;
@@ -204,9 +204,9 @@ export const kicksPanel = {
 };
 /** A weight on a spring at the place x(t), under the plane (x, x'). */
 export const springPanel = {
-  label: 'Груз', title: 'Груз на пружине в том же положении', when: (items) => items.some((it) => it.kind === 'rate' && it.name === "x''"),
+  label: 'Груз', title: 'Груз на пружине в том же положении', when: (items) => items.some((it) => it.kind === 'rate' && it.name === "x''") && !items.some((it) => it.name === "y''"), // two bodies have a panel of their own
   draw(plane, { items, main, s }) {
-    const all = ofType(items, 'orbit').filter((o) => o.path);
+    const all = ofType(items, 'orbit').filter((o) => o.path && o.at);
     if (!all.length) return { empty: T`Напиши orbit((1, 0)), и здесь появится груз.` };
     const [x0, x1] = main.bounds, scale = (x1 - x0) / plane.w; plane.view = { x: (x0 + x1) / 2, y: 0, scale };
     const step = Math.min(120, plane.h / (all.length + 0.6)), { ctx } = plane;

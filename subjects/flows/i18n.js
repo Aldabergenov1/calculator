@@ -86,6 +86,14 @@ export const EN = addTranslations({
   'Проверка подстановкой': 'A check by substitution', 'Оранжевые отрезки показывают, какой наклон требует поле. При любом C кривая идёт по ним.': 'The orange segments show the slope that the field asks for. For any C the curve goes along them.',
   'Две равные площади': 'Two equal areas', 'Нажми «Провести». Площадь под f(x) и площадь под 1/h(y) растут вместе.': 'Press “Move along”. The area under f(x) and the area under 1/h(y) grow together.',
   'Разность тает': 'The difference melts', 'Тащи обе точки: решения всегда сбегаются, на второй плоскости видно, как быстро.': 'Drag both points: the solutions always come together, and the panel shows how fast.',
+  // what could not be computed
+  'В начальной точке правая часть не определена: там деление на ноль или корень, логарифм, дробная степень отрицательного числа': 'The right side is not defined at the initial point: there is a division by zero or a root, a logarithm, a fractional power of a negative number',
+  'Просчитано только до {}: дальше слишком много шагов, уравнение жёсткое или промежуток длинный': 'Computed only up to {}: it takes too many steps beyond, the equation is stiff or the interval is long',
+  'решение кончается при t = {}': 'the solution ends at t = {}',
+  'Шаг не должен быть нулём': 'The step must not be zero',
+  'Шаг должен быть больше нуля': 'The step has to be greater than zero',
+  'Шаг слишком мал: понадобилось бы больше 20000 шагов': 'The step is too small: more than 20000 steps would be needed',
+  'посчитано только до t = {}: дальше слишком много шагов': 'computed only up to t = {}: it takes too many steps beyond',
   // partial differential equations
   'Длина должна быть больше нуля': 'The length has to be greater than zero',
   'Радиус должен быть больше нуля': 'The radius has to be greater than zero',
@@ -97,7 +105,7 @@ export const EN = addTranslations({
   'carry годится для u_t = −c u_x без u_xx': 'carry works for u_t = −c u_x without u_xx',
   'Пластинке нужно уравнение u_t = k (u_xx + u_yy)': 'A plate needs the equation u_t = k (u_xx + u_yy)',
   'Синусы тают по отдельности, только если справа стоят u и u_xx с постоянными коэффициентами': 'Sines fade separately only if the right side has u and u_xx with constant coefficients',
-  'при t = {} решение уходит в бесконечность': 'at t = {} the solution goes to infinity',
+  'к моменту t = {} решение выросло больше миллиона, дальше не считаем': 'by t = {} the solution has grown above a million, we stop here',
   'площадь под профилем: сначала {}, в конце {}': 'area under the profile: {} at first, {} at the end',
   'площадь под профилем не меняется, если ничего не добавлять: {}, в конце {}': 'area under the profile does not change if nothing is added: {}, {} at the end',
   'сетка добавила вязкость {}': 'the grid has added viscosity {}',

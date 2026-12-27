@@ -1,5 +1,6 @@
 // Partial differential equations in numbers. F(u, p, q, x, t) is the right side, p = u_x, q = u_xx.
-// The solvers choose their own steps, so no slider of the reader can make them unstable. explicit() is the only one that takes the step from outside.
+// The solvers choose their own steps from the speeds in the equation. When a long time would need more steps than a scene can afford, they stop earlier and
+// say so: { cut: true }, end is less than the time asked for. Only chain() takes the step from outside, and the reader may break it on purpose.
 import { T } from '../../engine/i18n.js';
 
 /** The same right side without a walk along the tree of the formula, if it is g + a u + b p + d u p + k q + c v with constant numbers: so are most equations of a textbook. */
@@ -37,24 +38,28 @@ function film(us, dt, dx, L, ends, more = {}) {
   return { us, dt, dx, L, ends, end, at, value, total, rate: (t) => { const d = Math.min(dt, end / 2), a = at(Math.max(0, t - d)), b = at(Math.min(end, t + d)), h = Math.min(end, t + d) - Math.max(0, t - d); return a.map((v, i) => (b[i] - v) / h); }, ...more };
 }
 
+const MOST = 4000; // steps of diffuse()
 /** u_t = F: the second derivative is taken implicitly, the rest explicitly, two steps back (SBDF2). */
 export function diffuse(formula, f, L, time, ends, N = 240) {
   const F = plain(formula);
   const dx = L / N, n = ends === 'ring' ? N : N + 1, start = samples(f, n, dx), slope = (u, i) => { if (ends === 'free' && (i === 0 || i === n - 1)) return 0; const [a, b] = around(u, i, n, ends); return (b - a) / (2 * dx); };
-  let steps = 240;
-  for (let attempt = 0; ; attempt++) {
-    const out = run(steps); if (out.us) { return film(out.us, time / (out.us.length - 1) * out.share, dx, L, ends, { extra: out.extra, burst: out.share < 1 }); }
-    steps = Math.min(4000, Math.max(2 * steps, out.need)); if (attempt > 6) throw new Error(T`Решение слишком быстро растёт`);
+  let steps = 240, cut = false;
+  for (let attempt = 0; attempt < 12; attempt++) {
+    const out = run(steps); if (out.us) return film(out.us, time / (out.us.length - 1) * out.share, dx, L, ends, { extra: out.extra, burst: out.burst, cut });
+    if (out.need > MOST) { time *= MOST / out.need; cut = true; } // fewer steps would be unstable, so the time is shorter
+    steps = Math.min(MOST, Math.max(steps + 1, out.need));
   }
+  throw new Error(T`Решение слишком быстро растёт`);
   function run(steps) {
     const dt = time / steps, keep = Math.max(1, Math.ceil(steps / 240)), last = Math.ceil(steps / keep) * keep, us = [start]; let u = start, old = null, before = null, extra = 0;
     const [a, b, c, w, D, R] = Array.from({ length: 6 }, () => new Float64Array(n));
     const look = (u, t) => { // F = R + D q, and how fast the profile is carried
-      let fast = 0, least = Infinity, r = new Float64Array(n);
-      for (let i = 0; i < n; i++) { const x = i * dx, p = slope(u, i); r[i] = F(u[i], p, 0, x, t); D[i] = F(u[i], p, 1, x, t) - r[i]; least = Math.min(least, D[i]); if (!(i % 4)) fast = Math.max(fast, Math.abs(F(u[i], p + 1, 0, x, t) - r[i])); }
+      let fast = 0, own = 0, least = Infinity, r = new Float64Array(n);
+      for (let i = 0; i < n; i++) { const x = i * dx, p = slope(u, i); r[i] = F(u[i], p, 0, x, t); D[i] = F(u[i], p, 1, x, t) - r[i]; least = Math.min(least, D[i]); if (!(i % 4)) { fast = Math.max(fast, Math.abs(F(u[i], p + 1, 0, x, t) - r[i])); own = Math.max(own, (r[i] - F(u[i] + 1e-4, p, 0, x, t)) * 1e4); } } // only what pulls u back can swing the calculation, growth cannot
       if (least < -1e-9) throw new Error(T`Коэффициент при u_xx отрицательный: вперёд по времени такую задачу решать нельзя`);
       if (!Number.isFinite(least)) return null;
-      extra = Math.max(extra, (fast * dx) / 2 - least); return { r, fast }; // what a steep wall needs on this grid
+      extra = Math.max(extra, (fast * dx) / 2 - least); // what a steep wall needs on this grid
+      return { r, pace: Math.max(fast / (0.5 * dx), own / 0.3) }; // steps in a unit of time that transport and the terms with u need
     };
     const solve = (d, k) => { // (1 + 2z) u - z (left + right) = d, z = k D / dx²
       for (let i = 0; i < n; i++) { const z = (k * (D[i] + Math.max(0, extra))) / (dx * dx); a[i] = c[i] = -z; b[i] = 1 + 2 * z; }
@@ -63,8 +68,8 @@ export function diffuse(formula, f, L, time, ends, N = 240) {
       sweep(a, b, c, d, n, w); return d;
     };
     for (let k = 0; k < last; k++) {
-      const seen = look(u, k * dt); if (!seen || u.some((v) => Math.abs(v) > 1e6)) return { us: us.length > 1 ? us : [start, start], share: (us.length - 1) * keep * dt / time || 1e-6, extra };
-      if (seen.fast * dt > 0.6 * dx && steps < 4000) return { need: Math.ceil((time * Math.max(seen.fast, 1e-9)) / (0.5 * dx)) };
+      const seen = look(u, k * dt); if (!seen || u.some((v) => Math.abs(v) > 1e6)) return { us: us.length > 1 ? us : [start, start], share: (us.length - 1) * keep * dt / time || 1e-6, extra, burst: true };
+      if (seen.pace * dt > 1.2) return { need: Math.ceil(time * seen.pace) };
       let next;
       if (!old) { next = u; for (let j = 0; j < 4; j++) { const d = new Float64Array(n), now = j ? look(next, (j * dt) / 4) : seen; for (let i = 0; i < n; i++) d[i] = next[i] + (dt / 4) * now.r[i]; next = solve(d, dt / 4); } } // corners of the first profile are smoothed
       else { const d = new Float64Array(n); for (let i = 0; i < n; i++) d[i] = (4 * u[i] - old[i] + 2 * dt * (2 * seen.r[i] - before[i])) / 3; next = solve(d, (2 * dt) / 3); }
@@ -77,20 +82,25 @@ export function diffuse(formula, f, L, time, ends, N = 240) {
 /** u_tt = F with the first profile f and the first velocity g: leapfrog, where a wave goes about one cell in a step. */
 export function vibrate(formula, f, g, L, time, ends, N = 240) {
   const F = plain(formula);
-  const dx = L / N, n = ends === 'ring' ? N : N + 1, u0 = samples(f, n, dx), v0 = samples(g, n, dx); let fast = 0;
-  for (let i = 0; i < n; i++) { const x = i * dx, d = F(u0[i], 0, 1, x, 0, 0) - F(u0[i], 0, 0, x, 0, 0); if (d < -1e-9) throw new Error(T`Коэффициент при u_xx отрицательный: вперёд по времени такую задачу решать нельзя`); fast = Math.max(fast, d); }
-  const steps = Math.min(6000, Math.max(120, Math.ceil((time * Math.sqrt(fast)) / dx - 1e-9))), dt = time / steps, keep = Math.max(1, Math.floor(steps / 480)), us = [u0]; let u = u0, old = null;
+  let fast = 0, own = 0, cut = false, burst = false; // the square of the speed and the force that pulls u back
+  for (let i = 0; i <= 60; i++) for (const t of [0, time / 2, time]) {
+    const x = (i * L) / 60, u = f(x), r = F(u, 0, 0, x, t, 0), d = F(u, 0, 1, x, t, 0) - r; if (d < -1e-9) throw new Error(T`Коэффициент при u_xx отрицательный: вперёд по времени такую задачу решать нельзя`);
+    fast = Math.max(fast, d || 0); own = Math.max(own, Math.abs(F(u + 1e-4, 0, 0, x, t, 0) - r) * 1e4 || 0);
+  }
+  const need = (n) => time * Math.max((Math.sqrt(fast) * n) / L, Math.sqrt(own)); // a wave must not run over a cell in a step
+  if (need(N) > 6000) N = Math.max(100, Math.floor((N * 6000) / need(N))); if (need(N) > 6000) { time *= 6000 / need(N); cut = true; }
+  const dx = L / N, n = ends === 'ring' ? N : N + 1, u0 = samples(f, n, dx), v0 = samples(g, n, dx), least = Math.max(120, Math.ceil(need(N) - 1e-9)), keep = Math.max(1, Math.floor(least / 480)), steps = keep * Math.ceil(least / keep), dt = time / steps, us = [u0]; let u = u0, old = null;
   for (let k = 0; k < steps; k++) {
     const next = new Float64Array(n);
     for (let i = 0; i < n; i++) {
       if (ends === 'fixed' && (i === 0 || i === n - 1)) { next[i] = u0[i]; continue; }
       const [a, b] = around(u, i, n, ends), v = old ? (u[i] - old[i]) / dt : v0[i], force = F(u[i], (b - a) / (2 * dx), (a - 2 * u[i] + b) / (dx * dx), i * dx, k * dt, v); next[i] = old ? 2 * u[i] - old[i] + dt * dt * force : u[i] + dt * v + (dt * dt * force) / 2;
     }
-    if (next.some((v) => !(Math.abs(v) < 1e6))) break;
+    if (next.some((v) => !(Math.abs(v) < 1e6))) { burst = true; break; }
     old = u; u = next; if ((k + 1) % keep === 0) us.push(u);
   }
   if (us.length < 2) us.push(u0);
-  return film(us, dt * keep, dx, L, ends, {});
+  return film(us, dt * keep, dx, L, ends, { cut, burst });
 }
 
 /** n beads between the ends of a rod, a step h of the reader. explicit: the new state from the old one; otherwise the second derivative is taken at the new moment. */
@@ -107,12 +117,14 @@ export function chain(F, f, L, n, h, time, explicit) {
     us.push(next); u = next;
   }
   if (us.length < 2) us.push(start);
-  return { us, h, dx, number: most, end: h * (us.length - 1) };
+  return { us, h, dx, number: most, end: h * (us.length - 1), cut: time / h > 3000.5 };
 }
 
 /** u_t = F without u_xx: every point of the profile goes along its own line dx/dt = c, du/dt = r. Returns the points at all moments and the moment of the first fold. */
-export function characteristics(formula, f, a, b, time, n = 240, steps = 80) {
-  const F = plain(formula);
+export function characteristics(formula, f, a, b, time, n = 240) {
+  const F = plain(formula), slope = (g) => Math.abs(g(1e-4) - g(0)) * 1e4 || 0; let pace = 0;
+  for (let i = 0; i <= 40; i++) for (const t of [0, time]) { const x = a + ((b - a) * i) / 40, u = f(x); pace = Math.max(pace, slope((e) => F(u, 1, 0, x + e, t) - F(u, 0, 0, x + e, t)), slope((e) => F(u + e, 0, 0, x, t))); }
+  const need = Math.ceil((time * pace) / 0.5), cut = need > 600; if (cut) time *= 600 / need; const steps = Math.max(80, Math.min(600, need));
   const near = (v) => Math.abs(v) < 1e-7;
   for (const [u, x, t] of [[0.37, a + 0.3 * (b - a), 0.1 * time], [-0.8, a + 0.7 * (b - a), 0.6 * time]]) {
     const [r0, r1, r2] = [0, 1, 2].map((p) => F(u, p, 0, x, t)); if (!near(F(u, 0.5, 1, x, t) - F(u, 0.5, 0, x, t)) || !near(r2 - 2 * r1 + r0)) throw new Error(T`carry годится для u_t = −c u_x без u_xx`);
@@ -125,7 +137,7 @@ export function characteristics(formula, f, a, b, time, n = 240, steps = 80) {
     frames.push(next); z = next;
   }
   const at = (t) => { const w = Math.max(0, Math.min(steps, t / h)), k = Math.min(steps - 1, Math.floor(w)); return frames[k].map(([x, u], i) => [x + (w - k) * (frames[k + 1][i][0] - x), u + (w - k) * (frames[k + 1][i][1] - u)]); };
-  return { frames, at, fold, h };
+  return { frames, at, fold, h, end: time, cut };
 }
 
 /** Coefficients of the sine series of f on (0, L), by Simpson's rule. */

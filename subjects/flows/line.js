@@ -5,7 +5,7 @@ import { derivative } from '../../engine/scene.js';
 import { colors } from '../../engine/theme.js';
 import { isNumber, number, pair, show } from '../../engine/values.js';
 import { between, body, graph, only, rate, whole } from './base.js';
-import { METHODS, inside, picard, reach, steps, trace, valueAt } from './solver.js';
+import { METHODS, inside, picard, reach, steps, trace, valueAt, trouble } from './solver.js';
 import { timePanel } from './time.js';
 
 // ---------- the field ----------
@@ -53,6 +53,7 @@ export function solution(g, from) {
     arm(k, x) { const now = arms[k]; if (!now.end && (x - now.ts.at(-1)) * (k ? 1 : -1) > 0) arms[k] = follow(x); return arms[k]; },
     at(x) { return valueAt(self.arm(+(x >= from[0]), x), x)?.[0] ?? NaN; },
     ends: () => arms.map((arm) => arm.end),
+    get trouble() { return [...new Set(arms.map(trouble).filter(Boolean))]; },
   };
   return self;
 }
@@ -90,7 +91,8 @@ function drawMover(plane, g, p) {
   plane.dot(p, 6, body());
 }
 /** "lives for a < x < b", nothing if it lives everywhere we looked. */
-function lifeOf({ life: [a, b] }) {
+function lifeOf({ life: [a, b], trouble: bad }) {
+  if (bad.length) return bad;
   const [p, q] = [a, b].map((x) => show(+x.toFixed(4)));
   if (Number.isFinite(a) && Number.isFinite(b)) return T`живёт при ${p} < x < ${q}`;
   return Number.isFinite(a) ? T`живёт при x > ${p}` : Number.isFinite(b) ? T`живёт при x < ${q}` : [];
@@ -111,8 +113,9 @@ function disagreement(f, g) {
 // ---------- figures ----------
 
 const point = (p) => `(${p.map((v) => show(v, 4)).join(', ')})`;
+const stepOf = (h) => { if (!number(h)) throw new Error(T`Шаг не должен быть нулём`); return h; };
 const byStep = (name, color) => ({
-  args: 3, field: true, color, make: ([p, h, n], { g }) => ({ points: steps(name, g, pair(p), number(h), whole(n, 2000)) }),
+  args: 3, field: true, color, make: ([p, h, n], { g }) => ({ points: steps(name, g, pair(p), stepOf(h), whole(n, 2000)) }),
   describe: ({ points }) => T`последняя точка ${point(points.at(-1))}`,
   draw(plane, { points }, { item }) { plane.line(points, { color: item.color, width: 2.4 }); if (points.length < 120) points.forEach((p) => plane.dot(p, 3.4, item.color, null)); },
 });
@@ -176,7 +179,7 @@ const LINE = { // in the order of drawing
     },
     gap: { // two solutions and the distance between them
       args: 2, field: true, color: body, make: ([p, q], { g }) => ({ runs: 'along', two: [p, q].map((z) => solution(g, pair(z))) }),
-      describe: ({ two: [a, b] }) => { const x = Math.max(a.from[0], b.from[0]); return T`разность: при x = ${show(x, 3)} она ${show(a.at(x) - b.at(x), 4)}, при x = ${show(x + 2, 3)} уже ${show(a.at(x + 2) - b.at(x + 2), 4)}`; },
+      describe: ({ two: [a, b] }) => { const x = Math.max(a.from[0], b.from[0]), bad = [...new Set([...a.trouble, ...b.trouble])]; if (bad.length) return bad; return T`разность: при x = ${show(x, 3)} она ${show(a.at(x) - b.at(x), 4)}, при x = ${show(x + 2, 3)} уже ${show(a.at(x + 2) - b.at(x + 2), 4)}`; },
       draw(plane, { two }, { s }) {
         two.forEach((sol) => drawSolution(plane, sol));
         const [x0, x1] = plane.bounds, low = Math.max(x0, Math.min(...two.map((z) => z.from[0]))), x = low + (x1 - low) * s * 0.985;
@@ -186,7 +189,12 @@ const LINE = { // in the order of drawing
     change: { args: 1, bind: ['x', 'y'], field: true, color: () => colors.label, make: ([u], { g }) => { number(u(0.37, 0.61)); return { g, u, aside: true }; } }, // the field with u(x, y) instead of y, see changePanel
     euler: byStep('euler', rate), heun: byStep('heun'), runge: byStep('runge'),
     errors: { // of the three methods at x = to, for all steps, see errorsPanel; h is the step that is marked
-      args: 3, field: true, color: () => colors.ink, make: ([p, to, h], { g }) => { const from = pair(p); return { from, h: number(h), to: number(to), aside: true, lines: errorLines(g, from, to), now: Object.keys(METHODS).map((name) => missOf(name, g, from, to, Math.max(1, Math.round((to - from[0]) / h)))) }; },
+      args: 3, field: true, color: () => colors.ink, make: ([p, to, h], { g }) => {
+        const from = pair(p), way = number(to) - from[0], n = Math.max(1, Math.round(way / number(h)));
+        if (!(way > 0)) throw new Error(T`Второе число должно быть правее точки`); if (!(h > 0)) throw new Error(T`Шаг должен быть больше нуля`); if (n > 20000) throw new Error(T`Шаг слишком мал: понадобилось бы больше 20000 шагов`);
+        const exact = reach((t, [y]) => [g(t, y)], from[0], [from[1]], to)[0];
+        return { from, h, to, aside: true, lines: errorLines(g, from, to, exact), now: Object.keys(METHODS).map((name) => missOf(name, g, from, to, n, exact)) };
+      },
       describe: ({ now }) => now.map((e, k) => `${[T`Эйлер`, T`Хойн`, T`Рунге–Кутта`][k]}: ${e.toExponential(1).replace('.', '.').replace(/e([+-])(\d+)/, (_, sign, n) => ` · 10^${sign === '-' ? '−' : ''}${n}`)}`),
     },
     compare: { // the slope of the field along the graph of f
@@ -276,12 +284,11 @@ export const areasPanel = {
     return { title: T`Обе площади равны ${show(sum, 4)}` };
   },
 };
-const missOf = (name, g, from, to, n) => { const exact = reach((t, [y]) => [g(t, y)], from[0], [from[1]], to)[0], end = steps(name, g, from, (to - from[0]) / n, n).at(-1)[1]; return Math.abs(end - exact) || 1e-17; };
+const missOf = (name, g, from, to, n, exact) => { const end = steps(name, g, from, (to - from[0]) / n, n).at(-1)[1]; return Math.abs(end - exact) || 1e-17; };
 /** For each method: decimal logarithms of the step and of the error. */
-function errorLines(g, from, to) {
-  if (!(to > from[0])) throw new Error(T`Второе число должно быть правее точки`);
+function errorLines(g, from, to, exact) {
   const counts = Array.from({ length: 22 }, (_, k) => Math.round(2 ** (1 + k / 2)));
-  return Object.keys(METHODS).map((name) => counts.map((n) => [Math.log10((to - from[0]) / n), Math.log10(missOf(name, g, from, to, n))]).filter(([, e]) => e > -9 && e < 3));
+  return Object.keys(METHODS).map((name) => counts.map((n) => [Math.log10((to - from[0]) / n), Math.log10(missOf(name, g, from, to, n, exact))]).filter(([, e]) => e > -9 && e < 3));
 }
 export const errorsPanel = {
   label: 'Ошибка', title: 'Ошибка трёх методов в зависимости от шага, оси логарифмические', when: (items) => ofType(items, 'errors').length > 0,

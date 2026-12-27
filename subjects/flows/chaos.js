@@ -6,7 +6,7 @@ import { colors } from '../../engine/theme.js';
 import { number, pair, show, triple } from '../../engine/values.js';
 import { between, body, drawRest, graph, only, rate, whole } from './base.js';
 import { jacobian } from './linear.js';
-import { inside, reach, trace, valueAt } from './solver.js';
+import { inside, reach, trace, valueAt, told } from './solver.js';
 
 const det3 = ([[a, b, c], [d, e, f], [g, h, i]]) => a * (e * i - f * h) - b * (d * i - f * g) + c * (d * h - e * g);
 /** Equilibria in space near the center of the view, by Newton's method. */
@@ -62,7 +62,7 @@ export const space = {
         orbit([p, time = 30]) {
           const long = number(time), path = trace(F, 0, triple(p), long, 1e-7), end = path.ts.at(-1), at = (k) => (t) => valueAt(path, t)?.[k] ?? NaN;
           return {
-            long, end, runs: true, lines: () => T`при t = ${show(end, 3)} точка в ${`(${path.ys.at(-1).map((x) => show(+x.toFixed(6), 3)).join(', ')})`}`,
+            long, end, runs: true, lines: () => told(path, T`при t = ${show(end, 3)} точка в ${`(${path.ys.at(-1).map((x) => show(+x.toFixed(6), 3)).join(', ')})`}`),
             time: { T: long, lines: [{ at: at(0), color: body(), name: 'x' }] },
             draw(plane, now) { const see = eye(now), t = end * now.s, line = seen(plane, path, t, see); plane.line(line, { color: body(), width: 1.5, alpha: 0.85 }); if (line.length) plane.dot(line.at(-1), 5.5, body()); },
           };
@@ -80,11 +80,12 @@ export const CHAOS = {
     twins: only(['space', 'plane'], { // two motions whose starts differ by d along x
       args: 3, color: body,
       make([p, d, time], { kind, F }) {
-        const a = kind === 'space' ? triple(p) : pair(p), gap = number(d), long = number(time), two = [a, [a[0] + gap, ...a.slice(1)]].map((z) => trace(F, 0, z, long, 1e-10)), far = (t) => { const [u, v] = two.map((path) => valueAt(path, t)); return u && v ? Math.hypot(...u.map((x, k) => x - v[k])) : NaN; };
+        const a = kind === 'space' ? triple(p) : pair(p), gap = number(d), long = number(time), n = a.length, both = trace((t, z) => [...F(t, z.slice(0, n)), ...F(t, z.slice(n))], 0, [...a, a[0] + gap, ...a.slice(1)], long, 1e-8), two = [0, n].map((k) => ({ ...both, ys: both.ys.map((z) => z.slice(k, k + n)), ds: both.ds.map((z) => z.slice(k, k + n)) })), // one step for both: their errors are alike, and the distance is exact
+           far = (t) => { const [u, v] = two.map((path) => valueAt(path, t)); return u && v ? Math.hypot(...u.map((x, k) => x - v[k])) : NaN; };
         const at = (path) => (t) => valueAt(path, t)?.[0] ?? NaN;
-        return { two, far, long, kind, runs: true, time: { T: long, lines: [{ at: at(two[0]), color: body(), name: 'x' }, { at: at(two[1]), color: rate(), width: 2 }] } };
+        return { two, far, long, kind, both, runs: true, time: { T: long, lines: [{ at: at(two[0]), color: body(), name: 'x' }, { at: at(two[1]), color: rate(), width: 2 }] } };
       },
-      describe: ({ far, long }) => T`расстояние: сначала ${far(0).toExponential(1).replace('e-', ' · 10^−').replace('e+0', '')}, при t = ${show(long, 3)} уже ${show(far(long), 3)}`,
+      describe: ({ far, long, both }) => told(both, T`расстояние: сначала ${far(0).toExponential(1).replace('e-', ' · 10^−').replace('e+0', '')}, при t = ${show(long, 3)} уже ${show(far(Math.min(long, both.ts.at(-1))), 3)}`),
       draw(plane, { two, long, kind }, now) { const see = kind === 'space' ? eye(now) : ([x, y]) => [x, y], t = long * now.s; two.forEach((path, k) => { const line = seen(plane, path, t, see, Math.max(0, t - 6)), color = k ? rate() : body(); plane.line(line, { color, width: 2 }); if (line.length) plane.dot(line.at(-1), 6, color); }); },
     }),
     section: only('plane', { // the state once in the period T1, n times

@@ -5,7 +5,7 @@ import { colors } from '../../engine/theme.js';
 import { number, pair, show } from '../../engine/values.js';
 import { body, rate } from './base.js';
 import { pathPoints } from './planar.js';
-import { reach, trace, valueAt } from './solver.js';
+import { reach, trace, valueAt, told } from './solver.js';
 
 export const coupled = {
   vars: ['x', 'y', "x'", "y'", 't'],
@@ -19,7 +19,7 @@ export const coupled = {
         orbit([p, time = 20, v = [0, 0]]) {
           const long = number(time), path = trace(F, 0, [...pair(p), ...pair(v)], long, 1e-8), at = (k) => (t) => valueAt(path, t)?.[k] ?? NaN;
           return {
-            path, bodies: (t) => valueAt(path, t), long, runs: true, lines: () => T`при t = ${show(long, 3)} точка в ${`(${path.ys.at(-1).slice(0, 2).map((x) => show(+x.toFixed(6), 3)).join(', ')})`}`,
+            path, bodies: (t) => valueAt(path, t), long, runs: true, lines: () => told(path, T`при t = ${show(path.ts.at(-1), 3)} точка в ${`(${path.ys.at(-1).slice(0, 2).map((x) => show(+x.toFixed(6), 3)).join(', ')})`}`),
             time: { T: long, lines: [{ at: at(0), color: body(), name: 'x' }, { at: at(1), color: colors.series[2], name: 'y' }] },
             draw(plane, { s }) { const now = long * s; if (s < 1) plane.line(pathPoints(plane, path, long, now), { color: body(), width: 1.3, alpha: 0.2 }); plane.line(pathPoints(plane, path, now), { color: body(), width: 2.4 }); const z = valueAt(path, now); if (z) plane.dot(z.slice(0, 2), 6, body()); },
           };

@@ -30,6 +30,7 @@ function speeds(plane, points, scale) {
 }
 const walls = (plane, L, ends) => { if (ends === 'ring') return; const [, , a, b] = plane.bounds; for (const x of [0, L]) plane.line([[x, a], [x, b]], { color: colors.axis, width: 1.4, dash: [3, 6] }); };
 
+const short = (end) => T`посчитано только до t = ${show(end, 3)}: дальше слишком много шагов`;
 /** A figure that solves the equation on 0 < x < L with the given ends. */
 const profile = (ends, struck = false) => only(struck ? 'waving' : ['flowing', 'waving'], { // struck: f is the first velocity of a straight string
   args: 3, bind: ['x'], color: body,
@@ -40,10 +41,10 @@ const profile = (ends, struck = false) => only(struck ? 'waving' : ['flowing', '
     const lines = wave ? [{ at: (t) => value(long / 4, t), color: body(), name: 'u(L/4)' }] : [{ at: along(sums), color: colors.ink, name: '∫u' }, { at: along(tops), color: body(), name: 'max u' }];
     return { film, high, early, wave, ends, runs: true, time: { T: end, lines }, strip: { store: {}, x: [0, long], t: end } };
   },
-  describe({ film: { total, extra, burst, end }, wave, ends }) {
-    const out = []; if (burst) out.push(T`при t = ${show(end, 3)} решение уходит в бесконечность`);
+  describe({ film: { total, extra, burst, cut, end }, wave, ends }) {
+    const out = []; if (burst) out.push(T`к моменту t = ${show(end, 3)} решение выросло больше миллиона, дальше не считаем`);
     else if (!wave) out.push(ends === 'fixed' ? T`площадь под профилем: сначала ${show(total(0), 4)}, в конце ${show(total(end), 4)}` : T`площадь под профилем не меняется, если ничего не добавлять: ${show(total(0), 4)}, в конце ${show(total(end), 4)}`);
-    if (extra > 1e-4) out.push(T`сетка добавила вязкость ${show(extra, 2)}`);
+    if (cut) out.push(short(end)); if (extra > 1e-4) out.push(T`сетка добавила вязкость ${show(extra, 2)}`);
     return out;
   },
   draw(plane, { film, early, ends }, { s }) {
@@ -59,7 +60,7 @@ const profile = (ends, struck = false) => only(struck ? 'waving' : ['flowing', '
 function fading({ kind, F }, L) {
   const wave = kind === 'waving', near = (a, b) => Math.abs(a - b) < 1e-7, c = F(1, 0, 0, 0, 0, 0), k = F(0, 0, 1, 0, 0, 0);
   if (!near(F(0, 0, 0, 0.7, 0.3, 0), 0) || !near(F(0.6, 0.8, -1.7, 0.9, 0.4, 0.5), 0.6 * c - 1.7 * k)) throw new Error(T`Синусы тают по отдельности, только если справа стоят u и u_xx с постоянными коэффициентами`);
-  return (n, t) => { const l = c - k * ((n * Math.PI) / L) ** 2; if (!wave) return Math.exp(l * t); return l < 0 ? Math.cos(Math.sqrt(-l) * t) : Math.cosh(Math.sqrt(l) * t); };
+  return (n, t) => { const l = c - k * ((n * Math.PI) / L) ** 2; if (!wave) return Math.exp(Math.min(600, l * t)); return l < 0 ? Math.cos(Math.sqrt(-l) * t) : Math.cosh(Math.min(600, Math.sqrt(l) * t)); };
 }
 
 export const RODS = {
@@ -72,8 +73,8 @@ export const RODS = {
     fixed: profile('fixed'), free: profile('free'), ring: profile('ring'), struck: profile('fixed', true),
     carry: only('flowing', { // every point of the profile goes along its own line, so the profile may even fold
       args: 4, bind: ['x'], color: body,
-      make([f, a, b, time], { F }) { const from = number(a), to = number(b), long = longer(time); if (!(to > from)) throw new Error(T`Длина должна быть больше нуля`); const way = characteristics(F, f, from, to, long); return { way, long, runs: true, strip: { x: [from, to], t: long, lines: way } }; },
-      describe: ({ way }) => (way.fold === null ? T`линии не пересекаются` : T`первая складка при t = ${show(way.fold, 4)}`),
+      make([f, a, b, time], { F }) { const from = number(a), to = number(b); if (!(to > from)) throw new Error(T`Длина должна быть больше нуля`); const way = characteristics(F, f, from, to, longer(time)), long = way.end; return { way, long, runs: true, strip: { x: [from, to], t: long, lines: way } }; },
+      describe: ({ way }) => [way.fold === null ? T`линии не пересекаются` : T`первая складка при t = ${show(way.fold, 4)}`, ...(way.cut ? [short(way.end)] : [])],
       draw(plane, { way, long }, { s }) {
         const now = way.at(long * s), first = way.frames[0]; if (s > 0) plane.line(first, { color: body(), width: 1.4, alpha: 0.35 });
         for (let i = 20; i < now.length - 1; i += 40) { if (s > 0) plane.line(way.frames.slice(0, Math.ceil(s * (way.frames.length - 1)) + 1).map((z) => z[i]), { color: rate(), width: 1.4, alpha: 0.7 }); plane.dot(now[i], 4, rate()); }
@@ -107,7 +108,7 @@ function grid(explicit) {
       const long = length(L), count = whole(n, 80, 1), row = chain(F, f, long, count, longer(h), longer(time), explicit), at = (t) => row.us[Math.min(row.us.length - 1, Math.round(t / row.h))], half = (count + 1) >> 1;
       return { row, L: long, n: count, at, explicit, runs: true, time: { T: row.end, lines: [{ at: (t) => Math.max(-1e3, Math.min(1e3, at(t)[half])), color: body(), name: 'u', width: 2 }] } };
     },
-    describe: ({ row, explicit }) => (explicit ? (row.number > 0.5 + 1e-9 ? T`kh/Δx² = ${show(row.number, 3)}, больше 1/2: ошибка растёт` : T`kh/Δx² = ${show(row.number, 3)}, не больше 1/2: счёт устойчив`) : T`kh/Δx² = ${show(row.number, 3)}, неявный шаг устойчив при любом`),
+    describe: ({ row, explicit }) => [explicit ? (row.number > 0.5 + 1e-9 ? T`kh/Δx² = ${show(row.number, 3)}, больше 1/2: ошибка растёт` : T`kh/Δx² = ${show(row.number, 3)}, не больше 1/2: счёт устойчив`) : T`kh/Δx² = ${show(row.number, 3)}, неявный шаг устойчив при любом`, ...(row.cut ? [short(row.end)] : [])],
     draw(plane, { row, L, at }, { s }) {
       const u = at(row.end * s), points = Array.from(u, (v, i) => [i * row.dx, v]), next = row.us[Math.min(row.us.length - 1, Math.round(s * (row.us.length - 1)) + 1)];
       walls(plane, L, 'fixed'); for (const [x, v] of points) plane.line([[x, 0], [x, v]], { color: colors.axis, width: 1.2 });

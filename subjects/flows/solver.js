@@ -8,18 +8,22 @@ const FAR = 1e12, STEPS = 20000;
 /**
  * The solution from y at the moment t to the moment `to`, forward or back. Returns { ts, ys, ds, end }: accepted steps, the derivatives there and
  * how it has ended: '' if it has come to `to`; 'infinity' if it goes to infinity before; 'wall' if it cannot be continued though it stays finite
- * (the slope is infinite or not defined); 'far' if it is only too large or too long to follow.
+ * (the slope is infinite or not defined); 'far' if it is only too large to follow; 'steps' if the way needs too many steps: it is long or stiff.
  */
 export function trace(f, t, y, to, tol = 1e-9) {
-  const ts = [t], ys = [y], way = Math.sign(to - t), big = (v) => Math.max(...v.map(Math.abs)), sound = (v) => v.every(Number.isFinite);
+  const size = y.length, ts = [t], ys = [y], way = Math.sign(to - t), sound = (v) => v.every(Number.isFinite), big = (v) => { let m = 0; for (let c = 0; c < size; c++) m = Math.max(m, Math.abs(v[c])); return m; };
   let d = f(t, y), h = Math.min(Math.abs(to - t), 0.01 * (1 + big(y)) / (1 + big(d)));
   const ds = [d], done = (end) => ({ ts, ys, ds, end });
   if (!sound(d)) return done('wall');
   for (let n = 0; way && n < STEPS; n++) {
     const rest = Math.abs(to - t), last = h >= rest * (1 - 1e-12), step = way * (last ? rest : h), ks = [d];
-    let next = y;
-    for (let i = 0; i < 6; i++) { next = y.map((v, c) => v + step * A[i].reduce((s, a, j) => s + a * ks[j][c], 0)); ks.push(f(t + NODES[i] * step, next)); }
-    const miss = Math.max(...y.map((v, c) => Math.abs(step * ERROR.reduce((s, e, j) => s + (e ? e * ks[j][c] : 0), 0)) / (tol * (1 + Math.max(Math.abs(v), Math.abs(next[c]))))));
+    let next = y, miss = 0; // plain loops: these lines take most of the time of a scene
+    for (let i = 0; i < 6; i++) {
+      const row = A[i]; next = new Array(size);
+      for (let c = 0; c < size; c++) { let s = 0; for (let j = 0; j <= i; j++) s += row[j] * ks[j][c]; next[c] = y[c] + step * s; }
+      ks.push(f(t + NODES[i] * step, next));
+    }
+    for (let c = 0; c < size; c++) { let s = 0; for (let j = 0; j < 7; j++) if (ERROR[j]) s += ERROR[j] * ks[j][c]; const m = Math.abs(step * s) / (tol * (1 + Math.max(Math.abs(y[c]), Math.abs(next[c])))); miss = m <= miss ? miss : m; } // NaN stays
     if (miss <= 1) {
       t = last ? to : t + step; y = next; d = ks[6]; ts.push(t); ys.push(y); ds.push(d);
       if (last) return done('');
@@ -28,8 +32,15 @@ export function trace(f, t, y, to, tol = 1e-9) {
     h = Math.abs(step) * (Number.isFinite(miss) ? Math.min(5, Math.max(0.15, 0.9 * (miss + 1e-12) ** -0.2)) : 0.15);
     if (h < 1e-12 * Math.max(1, Math.abs(t))) return done(big(y) > 1e4 ? 'infinity' : 'wall');
   }
-  return done(way ? 'far' : '');
+  return done(way ? 'steps' : '');
 }
+/** What to tell the reader when a path could not be followed, '' if nothing is wrong. */
+export function trouble({ end, ts }) {
+  if (end === 'wall' && ts.length === 1) return T`В начальной точке правая часть не определена: там деление на ноль или корень, логарифм, дробная степень отрицательного числа`;
+  return end === 'steps' ? T`Просчитано только до ${+ts.at(-1).toPrecision(4)}: дальше слишком много шагов, уравнение жёсткое или промежуток длинный` : '';
+}
+/** The line under a figure and what has gone wrong with its path. */
+export function told(path, line) { const say = trouble(path); return !say ? line : path.ts.length === 1 ? say : [line, say]; }
 
 /** The solution at a moment inside the k-th step, a cubic with the same values and derivatives at its ends. */
 export function inside({ ts, ys, ds }, k, t) {
@@ -49,6 +60,7 @@ export function valueAt(path, t) {
 /** Where the solution comes at the moment t; throws if it does not live so long. */
 export function reach(f, t0, y0, t) {
   const path = trace(f, t0, y0, t, 1e-10);
+  if (trouble(path)) throw new Error(trouble(path));
   if (path.end) throw new Error(path.end === 'far' ? T`Решение слишком быстро растёт` : T`Решение туда не доходит: оно кончается у ${(+path.ts.at(-1).toFixed(4)).toString()}`);
   return path.ys.at(-1);
 }
