@@ -6,6 +6,7 @@ import { paint } from '../../engine/figures.js';
 import { isHidden, number } from '../../engine/values.js';
 import { balance, board, hats } from './steps.js';
 import { days, paths } from './count.js';
+import { imagePanel, pull, quantile, stop, strips } from './continuous.js';
 import { firstThrows, hist, law, orderPanel, sumPanel } from './hist.js';
 import { cells, mosaic } from './square.js';
 import { SOURCES } from './sources.js';
@@ -15,7 +16,7 @@ import { EXAMPLES } from './examples.js';
 import { GUIDE } from './guide.js';
 import './i18n.js';
 
-const shapes = { cells, mosaic, hist, law, balance, board, hats, paths, days };
+const shapes = { cells, mosaic, strips, hist, pull, stop, law, balance, board, hats, paths, days };
 
 const share = (p) => { if (number(p) < 0 || p > 1) throw new Error(T`Вероятность лежит от 0 до 1`); return p; };
 export const language = {
@@ -24,6 +25,7 @@ export const language = {
   functions: {
     ...SOURCES,
     P, ...NUMBERS,
+    quantile: { args: 2, whole: true, f: ([value, q]) => quantile(value, q) },
     not: { args: 1, f: (a) => 1 - share(a) },
     or: { args: [2, 9], f: (...all) => Math.max(...all.map(share)) },
     max: { args: [2, 9], f: (...all) => Math.max(...all.map(number)) },
@@ -34,9 +36,9 @@ export const language = {
 };
 
 /** Figures that change when the experiments are thrown, and the name of their motion. */
-const THROWN = ['hist', 'cells', 'mosaic', 'board', 'hats'], OTHER_MOTION = { paths: () => T`Перебрать пути`, days: () => T`Впускать по одному` };
+const THROWN = ['hist', 'cells', 'mosaic', 'board', 'hats', 'pull', 'stop'], OTHER_MOTION = { paths: () => T`Перебрать пути`, days: () => T`Впускать по одному` };
 /** Figures that need no axes. */
-const BARE = ['paths', 'days', 'hats'];
+const BARE = ['paths', 'days', 'hats', 'stop'];
 
 export const subject = {
   id: 'chance', label: 'Случай', title: 'События и случайные величины: точный ответ и тысяча опытов', layout: 'under',
@@ -49,7 +51,7 @@ export const subject = {
   options: [
     { key: 'seed', label: 'Бросить заново', title: 'Другие опыты с той же сценой', value: 1, next: true, when: random },
     { key: 'many', label: 'Опытов', title: 'Сколько раз повторить опыт', value: 1000, choices: [[100, '100'], [1000, '1000'], [10000, '10000 опытов']], when: random },
-    { key: 'exact', label: 'Точный ответ', title: 'Показать оранжевым, куда должны прийти столбики', value: true, when: (items) => items.some((it) => it.shape?.type === 'hist') },
+    { key: 'exact', label: 'Точный ответ', title: 'Показать оранжевым, куда должны прийти столбики', value: true, when: (items) => items.some((it) => ['hist', 'pull'].includes(it.shape?.type)) },
   ],
 
   draws: (it) => it.kind === 'shape',
@@ -69,7 +71,7 @@ export const subject = {
     return { runs: has(THROWN) ? T`Бросать` : OTHER_MOTION[types.find((type) => OTHER_MOTION[type])]?.() ?? '' };
   },
 
-  panels: { order: orderPanel, sum: sumPanel },
+  panels: { order: orderPanel, sum: sumPanel, image: imagePanel },
 };
 
-function random(items) { return items.some((it) => isHidden(it.value) || ['mosaic', 'days'].includes(it.shape?.type)); }
+function random(items) { return items.some((it) => isHidden(it.value) || ['mosaic', 'days', 'stop'].includes(it.shape?.type)); }

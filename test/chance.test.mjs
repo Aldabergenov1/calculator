@@ -118,11 +118,20 @@ test('continuous values: one and two sources, conditions, means, tails', () => {
   assert.match(error('X = cauchy(0, 1)', 'E(X)'), /нет среднего/); assert.match(error('X = cauchy(0, 1)', 'E(2 X + 1)'), /нет среднего/); assert.match(error('X = student(2)', 'Var(X)'), /нет дисперсии/);
 });
 
+test('quantiles, the gap between buses, strips keep their areas', () => {
+  for (const [row, value] of [['quantile(exponential(1), 0.5)', Math.log(2)], ['quantile(normal(50, 4), 0.975)', 50 + 4 * 1.959963984540054], ['quantile(beta(8, 4), 0.5)', 0.6761955374148125], ['quantile(binomial(10, 0.5), 0.5)', 5], ['quantile(cauchy(0, 1), 0.75)', 1]]) near(last(row).value, value, 1e-6);
+  const lines = subject.describe(last('stop(0.5)'), null, { seed: 1, many: 10000 }), [gap, wait] = [/опытах ([\d.]+)/.exec(lines[0])[1], /опытах ([\d.]+)/.exec(lines[1])[1]].map(Number);
+  near(gap, 4, 0.15); near(wait, 2, 0.1);
+  for (const { ends, tall, p } of last('strips(x^2, uniform(0, 1), 12, 0.4)').shape.list) { near((ends[1] - ends[0]) * tall, p, 1e-12); near(p, 1 / 12, 1e-12); }
+});
+
 test('laws of computed values: their cdf and density', () => {
   const law = (...rows) => lawOf(last(...rows).value), Z = 'Z = normal(0, 1)', U = 'U = uniform(0, 1)', V = 'V = uniform(0, 1)';
   const square = law(U, 'U^2'), sum = law(U, V, 'U + V'), two = law(Z, 'W = normal(0, 1)', 'Z + 2 W');
   for (const x of [0.1, 0.5, 0.8]) { near(square.cdf(x), Math.sqrt(x), 3e-3); near(sum.cdf(x), (x * x) / 2, 4e-3); near(two.cdf(x), L.phi(x / Math.sqrt(5)), 4e-3); }
   near(square.pdf(0.25), 1, 0.02); near(sum.pdf(1), 1, 0.02); near(two.pdf(0), 1 / Math.sqrt(10 * Math.PI), 0.004);
+  const least = law('X = exponential(0.5)', 'Y = exponential(1)', 'min(X, Y)');
+  for (const x of [0.2, 0.5, 1, 1.5, 2]) { near(least.cdf(x), 1 - Math.exp(-1.5 * x), 0.01); near(least.pdf(x) / (1.5 * Math.exp(-1.5 * x)), 1, 0.06); }
   assert.deepEqual(law(U, 'U > 0.3').points.map(({ x }) => x), [0, 1]);
   near(law(U, 'floor(3 U)').points[1].p, 1 / 3, 1e-6);
 });

@@ -194,25 +194,31 @@ export function lawOf(value, given = []) {
   const road = plan([value, ...given]);
   if (!road) return null;
   const { steps, scan } = road, known = new Map(), world = { known }, seen = []; // pieces of the law: [from, to, probability]
-  const inner = steps.some((s) => !lawIn2(s, known).values), n = inner ? 300 : 3000;
+  const inner = steps.some((s) => !lawIn2(s, known).values), n = inner ? 200 : steps.length ? 800 : 3000;
   const read = () => { const x = inWorld(value, world); if (!isNumber(x)) throw new Error(T`Здесь нужно число`); return given.every((g) => isTrue(inWorld(g, world))) ? x : null; };
+  let sides = null; // the ends of the cell in which the outer continuous source stands now
   (function go(k, w) {
     if (k === steps.length) {
       if (!scan) { const x = read(); if (x !== null) seen.push([x, x, w]); return; }
       const law = lawIn(scan, world), at = (t) => { known.set(scan.label, law.pick(left(t), right(t))); return read(); };
       let step = 0;
       const jumps = (x, y) => { if ((x === null) !== (y === null)) return true; if (x === null) return false; const d = Math.abs(x - y), was = step; step = d; return d > 1e-9 && d > 40 * was + 1e-3; };
-      pieces(at, n, jumps, (z, a, b) => (a === null || b === null ? (z === null) === (a === null) : Math.abs(z - a) < Math.abs(z - b)), (a, b, x, y) => { if (x !== null && y !== null) seen.push([Math.min(x, y), Math.max(x, y), w * length(a, b)]); });
+      pieces(at, n, jumps, (z, a, b) => (a === null || b === null ? (z === null) === (a === null) : Math.abs(z - a) < Math.abs(z - b)), (a, b, x, y) => {
+        if (x === null || y === null) return;
+        let blur = 0; // min(X, Y) with X fixed stands still for many Y: its mass must be spread over the cell of X
+        if (sides) { const { label, from, to, middle } = sides, [p, q] = [from, to].map((z) => { known.set(label, z); return at((a + b) / 2); }); known.set(label, middle); if (p !== null && q !== null) blur = Math.abs(p - q) / 2; }
+        seen.push([Math.min(x, y) - blur, Math.max(x, y) + blur, w * length(a, b)]);
+      });
       return;
     }
     const s = steps[k], law = lawIn(s, world);
     if (law.values) law.values.forEach((x, j) => { if (law.probs[j] > 0) { known.set(s.label, x); go(k + 1, w * law.probs[j]); } });
-    else { const N = scan ? 300 : 3000; for (let j = 0; j < N; j++) { const a = -END + (2 * END * j) / N, b = a + (2 * END) / N, m = (a + b) / 2; known.set(s.label, law.pick(left(m), right(m))); go(k + 1, w * length(a, b)); } }
+    else { const N = scan ? 300 : 3000; for (let j = 0; j < N; j++) { const a = -END + (2 * END * j) / N, b = a + (2 * END) / N, m = (a + b) / 2, [from, middle, to] = [a, m, b].map((t) => law.pick(left(t), right(t))); known.set(s.label, middle); if (scan) sides = { label: s.label, from, to, middle }; go(k + 1, w * length(a, b)); } sides = null; }
   })(0, 1);
   const whole = seen.reduce((s, [, , p]) => s + p, 0);
   if (!(whole > 1e-13)) never();
   const sum = new Map();
-  for (const [a, b, p] of seen) { if (Math.abs(b - a) > 1e-9 * Math.max(1, Math.abs(a))) { sum.clear(); break; } const key = +a.toPrecision(12); sum.set(key, (sum.get(key) || 0) + p); if (sum.size > 3000) break; } // sums of fractions may differ in the last digit
+  for (const [a, b, p] of seen) { if (Math.abs(b - a) > 1e-9 * Math.max(1, Math.abs(a))) { sum.clear(); break; } const key = +a.toPrecision(12); sum.set(key, (sum.get(key) || 0) + p); if (road.wide && sum.size > 3000) break; } // sums of fractions may differ in the last digit
   if (sum.size && (!road.wide || sum.size < 60)) return pointsOf([...sum].map(([x, p]) => [x, p / whole]));
   // Separate cells: the pieces are spread evenly between their ends.
   seen.sort((p, q) => p[0] - q[0]);
