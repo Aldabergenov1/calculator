@@ -41,7 +41,8 @@ export const bits = { // bits(p): columns of a distribution
       box(plane, ends[k], ends[k + 1], 0, high, { fill: needed(), alpha: 0.3, width: 0 });
       box(plane, ends[k], ends[k + 1], 0, high, { color: needed(), width: 2 });
       if (room > 15) put(plane, letter(k), [ends[k] + p / 2, 14 * plane.scaleY], Infinity, colors.ink, 17);
-      if (flat < 0.05) put(plane, show(weight(p), 3), [ends[k] + p / 2, high + 12 * plane.scaleY], room + 14);
+      const text = show(weight(p), 3), small = room < 8 * text.length;
+      if (flat < 0.05 && room >= 6 * text.length) put(plane, text, [ends[k] + p / 2, high + 12 * plane.scaleY], Infinity, colors.ink, small ? 12 : 16);
     });
     plane.line([[0, H], [1, H]], { dash: [7, 5], width: 2 });
     plane.ctx.textAlign = 'left'; plane.ctx.textBaseline = 'middle';
