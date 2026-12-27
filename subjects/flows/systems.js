@@ -2,11 +2,13 @@
 import { T } from '../../engine/i18n.js';
 import { axis, circle } from './axis.js';
 import { line } from './line.js';
+import { planar, second } from './planar.js';
+import { curve } from './series.js';
 
-const KINDS = { "y'": line, "x'": axis, "θ'": circle };
+const KINDS = { "y'": line, "x'": axis, "θ'": circle, "x',y'": planar, "x''": second, "y''": curve };
 const kindOf = (names) => {
   const kind = KINDS[[...names].sort().join()];
-  if (!kind) throw new Error(T`Так уравнения вместе не решаются. Можно y' = x - y или x' = x - x^2`);
+  if (!kind) throw new Error(T`Так уравнения вместе не решаются. Можно y' = …, x' = …, x'' = …, y'' = … или x' и y' вместе`);
   return kind;
 };
 export const equations = {

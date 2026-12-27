@@ -4,6 +4,8 @@ import assert from 'node:assert/strict';
 import { picard, steps, trace, valueAt } from '../subjects/flows/solver.js';
 import { contour, solution } from '../subjects/flows/line.js';
 import { attracts, zeros } from '../subjects/flows/base.js';
+import { eigenvector, expm, roots2 } from '../subjects/flows/linear.js';
+import { equilibria } from '../subjects/flows/planar.js';
 import { harness } from './harness.mjs';
 
 const { close, last, scene } = harness('flows');
@@ -49,6 +51,23 @@ test('a point on a line: equilibria, stability, time, the parameter', () => {
   const { shape } = last('f(x, h) = h + 3x - x^3', 'sweep(f, -4, 4, -2.2)'), jump = (from, to) => { for (let t = from; t < to; t += 0.05) if (Math.abs(shape.at(t + 0.5) - shape.at(t)) > 1) return shape.r(t); };
   assert.ok(jump(0, 59) > 1.9 && jump(0, 59) < 2.5 && jump(61, 119) < -1.9 && jump(61, 119) > -2.5, `${jump(0, 59)} ${jump(61, 119)}`);
   assert.match(scene(["x' = x", 'gap((0, 1), (0, 2))']).items[1].error, /других/); assert.match(scene(["x' = x", "y' = x", "θ' = 1"]).items[0].error, /вместе/);
+});
+
+test('the plane: exact motions, the exponential, equilibria, the area', () => {
+  close(last("x'' = -x - 0.2x'", 'flow((1, 0), 3)').value, (() => { const w = Math.sqrt(0.99), e = Math.exp(-0.3); return [e * (Math.cos(3 * w) + (0.1 / w) * Math.sin(3 * w)), (-e / w) * Math.sin(3 * w)]; })(), 'a damped oscillation');
+  close(expm([[0, -3], [3, 0]]).flat(), [Math.cos(3), -Math.sin(3), Math.sin(3), Math.cos(3)], 'a rotation'); close(expm([[-1, 1], [0, -1]]).flat(), [Math.exp(-1), Math.exp(-1), 0, Math.exp(-1)], 'a Jordan cell');
+  close(roots2([[0, 1], [-5, -2]]).flat(), [-1, 2, -1, -2], 'complex'); close(roots2([[1, 2], [2, 1]]).flat(), [3, 0, -1, 0], 'real');
+  const v = eigenvector([[1, 2], [2, 1]], 3); close(Math.abs(v[0] - v[1]), 0, 'its direction', 1e-9);
+  assert.equal(equilibria(([x, y]) => [y, x - x ** 3], [-3, 3, -2, 2]).length, 3);
+  close(last("x'' = -x - 0.2x'", 'area((1, 0), (0, 1), 3)').shape.size(3), Math.exp(-0.6), 'Liouville');
+});
+
+test('a force: the response and the kicks', () => {
+  const rows = "x'' = -x - 0.25x' + cos(1.3t)", { shape } = last(rows, 'response(1.3)'), far = Array.from({ length: 12 }, (_, k) => last(rows, `flow((0, 0), ${70 + (k * 2 * Math.PI) / 1.3 / 12})`).value[0]);
+  assert.ok(Math.max(...far) <= shape.size(1.3) + 1e-2 && Math.max(...far) > 0.95 * shape.size(1.3), `${Math.max(...far)} ${shape.size(1.3)}`); close(shape.size(1), 4, 'at the own frequency', 1e-3);
+  const at = (n) => { const { shape: k } = last("x'' = -x + 1/cos(t)", `kicks(1/cos(t), ${n}, 1)`); return [k.sum(1, 1), k.exact(1)]; }, exact = Math.cos(1) * Math.log(Math.cos(1)) + Math.sin(1);
+  close(at(100)[0], exact, 'many kicks', 1e-3); close(at(5)[1], exact, 'the solution', 1e-6);
+  close(last("y'' = x y", 'flow((0, 1, 0), 1)').value, 1 + 1 / 6 + 1 / 180 + 1 / 12960 + 1 / 1710720, 'the series of Airy', 1e-7);
 });
 
 test('a contour lies on its level and does not follow a jump', () => {

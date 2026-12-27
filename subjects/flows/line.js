@@ -129,6 +129,16 @@ export const line = {
       readout(z) { const at = `(${z.map((v) => show(v, 3)).join(', ')})`, slope = g(...z); return Number.isFinite(slope) ? T`${at}  наклон ${show(slope, 3)}` : at; },
       figures: {
         orbit([p]) { const sol = solution(g, pair(p)); return { g, sol, runs: true, lines: () => lifeOf(sol), draw(plane, { s }) { drawMover(plane, g, drawSolution(plane, sol, s)); } }; },
+        picard([p, count]) { // the n-th approximation; the previous ones are pale
+          const [x, y] = pair(p), n = whole(count, 12);
+          return {
+            draw(plane, { item }) {
+              const [a, b] = plane.bounds, low = Math.min(a, x), high = Math.max(b, x), half = Math.max(1e-9, (high - low) / 500), left = Math.round((x - low) / half), ts = Array.from({ length: left + Math.round((high - x) / half) + 1 }, (_, k) => x + (k - left) * half);
+              const all = picard(g, ts, left, y, n);
+              all.forEach((ys, k) => plane.line(ts.map((t, i) => (Math.abs(ys[i]) < 1e6 ? [t, ys[i]] : null)), k === n ? { color: item.color, width: 2.8 } : { color: item.color, width: 1.4, alpha: 0.2 + (0.35 * k) / n }));
+            },
+          };
+        },
       },
     };
   },
@@ -148,14 +158,6 @@ const LINE = { // in the order of drawing
     level: { // F = c, or the line of F through a point
       args: 2, bind: ['x', 'y'], color: () => colors.label, make: ([F, c]) => ({ F, c: isNumber(c) ? c : number(F(...pair(c))) }), describe: ({ c }) => T`на линии F = ${show(c, 5)}`,
       draw(plane, { F, c }) { plane.line(contour(plane, F, c), { color: colors.label, width: 5, alpha: 0.55 }); }, // wide and pale: a solution on it is seen
-    },
-    picard: { // the n-th approximation; the previous ones are pale
-      args: 2, field: true, make: ([p, n], { g }) => ({ g, from: pair(p), n: whole(n, 12) }),
-      draw(plane, { g, from: [x, y], n }, { item }) {
-        const [a, b] = plane.bounds, low = Math.min(a, x), high = Math.max(b, x), half = Math.max(1e-9, (high - low) / 500), left = Math.round((x - low) / half), ts = Array.from({ length: left + Math.round((high - x) / half) + 1 }, (_, k) => x + (k - left) * half);
-        const all = picard(g, ts, left, y, n);
-        all.forEach((ys, k) => plane.line(ts.map((t, i) => (Math.abs(ys[i]) < 1e6 ? [t, ys[i]] : null)), k === n ? { color: item.color, width: 2.8 } : { color: item.color, width: 1.4, alpha: 0.2 + (0.35 * k) / n }));
-      },
     },
     areas: { // y' = f(x) h(y): the area under f and the area under 1/h grow together, see areasPanel
       args: 4, bind: ['x', 'y'], functions: 2, field: true, color: body,

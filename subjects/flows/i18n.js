@@ -3,7 +3,8 @@
 import { addTranslations } from '../../engine/i18n.js';
 export const EN = addTranslations({
   // errors
-  'Так уравнения вместе не решаются. Можно y\' = x - y или x\' = x - x^2': 'These equations cannot be solved together. Try y\' = x - y or x\' = x - x^2',
+  'Так уравнения вместе не решаются. Можно y\' = …, x\' = …, x\'\' = …, y\'\' = … или x\' и y\' вместе': 'These equations cannot be solved together. Try y\' = …, x\' = …, x\'\' = …, y\'\' = … or x\' and y\' together',
+  'Отклик считается для x\'\' = -k x - c x\' + cos(w t)': 'The response is computed for x\'\' = -k x - c x\' + cos(w t)', 'Толчки складываются для x\'\' = -k x - c x\' + f(t)': 'Kicks are added for x\'\' = -k x - c x\' + f(t)',
   'Для этих уравнений такой фигуры нет: {}': 'There is no such figure for these equations: {}', 'Эта фигура для других уравнений': 'This figure is for other equations', 'Время должно быть больше нуля': 'The time has to be greater than zero',
   'Нужно уравнение: напиши строку y\' = x - y': 'An equation is needed: write a row y\' = x - y',
   'Решение слишком быстро растёт': 'The solution grows too fast',
@@ -16,7 +17,12 @@ export const EN = addTranslations({
   'не решение: при x = {} наклон кривой {}, а поля {}': 'not a solution: at x = {} the slope of the curve is {}, of the field {}',
   'решение: наклон везде как у поля': 'a solution: the slope is that of the field everywhere',
   'уходит в бесконечность при t = {}': 'goes to infinity at t = {}', 'при t = {} точка в {}': 'at t = {} the point is at {}', 'x = {}, скорость {}': 'x = {}, velocity {}', 'за это время {} оборота': 'in this time {} of a turn', 'при {} = {} равновесий {}': 'for {} = {} the number of equilibria is {}',
+  '{}  скорость {}': '{}  velocity {}', 'площадь: сначала {}, при t = {} уже {}': 'the area: {} at first, at t = {} already {}', 'амплитуда {}, отставание {}': 'amplitude {}, lag {}', 'амплитуда растёт без предела': 'the amplitude grows without bound', 'в конце сумма {}, решение {}': 'at the end the sum is {}, the solution {}', 'наклон в начале {}': 'the slope at the start is {}',
   // panels and motion
+  'Корни': 'Roots', 'Собственные числа на комплексной плоскости': 'Eigenvalues on the complex plane', 'Корни есть у x\'\' = … и у пары x\' = …, y\' = ….': 'Roots belong to x\'\' = … and to a pair x\' = …, y\' = ….', 'λ = {} ± {}i': 'λ = {} ± {}i', 'λ = {}, кратный корень': 'λ = {}, a double root', 'λ = {} и {}': 'λ = {} and {}',
+  'Отклик': 'Response', 'Амплитуда установившихся колебаний при каждой частоте силы': 'The amplitude of steady oscillations for each frequency of the force', 'Напиши response(w), и здесь появится амплитуда при каждой частоте.': 'Write response(w), and the amplitude for each frequency will appear here.', 'Вправо частота силы, вверх амплитуда; сейчас {}': 'To the right the frequency of the force, upwards the amplitude; now {}',
+  'Толчки': 'Kicks', 'Сила нарезана на толчки, отклики складываются': 'The force is cut into kicks, the responses add up', 'Напиши kicks(f, 12, 10), и здесь появятся толчки.': 'Write kicks(f, 12, 10), and the kicks will appear here.', 'Оранжевые отклики на толчки складываются в синее решение': 'The orange responses to the kicks add up to the blue solution',
+  'Груз': 'Weight', 'Груз на пружине в том же положении': 'A weight on a spring in the same position', 'Напиши orbit((1, 0)), и здесь появится груз.': 'Write orbit((1, 0)), and a weight will appear here.', 'Штрих отмечает положение покоя': 'The dash marks the position of rest',
   'Во времени': 'In time', 'То же движение как график от времени': 'The same motion as a graph against time', 'Напиши orbit(…), и здесь появится движение как график от t.': 'Write orbit(…), and the motion will appear here as a graph against t.', 't = {}, x = {}': 't = {}, x = {}', 't = {}': 't = {}',
   'Диаграмма': 'Diagram', 'Равновесия при всех значениях параметра': 'Equilibria for all values of the parameter', 'Напиши diagram(f, -2, 2) для f(x, r), и здесь появятся равновесия при всех r.': 'Write diagram(f, -2, 2) for f(x, r), and the equilibria for all r will appear here.', 'Вправо {}, вверх равновесия x: сплошные устойчивы': 'To the right {}, upwards the equilibria x: solid ones are stable',
   'Яма': 'Well', 'Потенциал: точка сползает вниз': 'The potential: the point slides down', 'Потенциал есть у одного уравнения x\' = f(x).': 'A potential belongs to one equation x\' = f(x).', 'Рельеф V(x), скорость равна −V\'(x)': 'The relief V(x), the velocity is −V\'(x)',
@@ -41,7 +47,12 @@ export const EN = addTranslations({
   'линия уровня функции F(x, y) через точку p': 'the level line of the function F(x, y) through the point p', 'третье приближение Пикара': 'the third approximation of Picard',
   '8 шагов длины b: методы Эйлера, Хойна, Рунге–Кутты': '8 steps of length b: the methods of Euler, Heun, Runge and Kutta', 'точка, таскается мышкой': 'a point, drag it',
   'Оранжевое — скорость: чёрточки поля. Синее — решение.': 'Orange is a rate: the marks of the field. Blue is a solution.',
+  'второй порядок: плоскость (x, x\')': 'the second order: the plane (x, x\')', 'движение из положения 1 со скоростью 0; второе число — сколько времени': 'the motion from the position 1 with the velocity 0; the second number is the time', 'положение и скорость в момент 2': 'the position and the velocity at the moment 2',
+  'параллелограмм двух решений за время 3, его площадь — вронскиан': 'the parallelogram of two solutions for the time 3, its area is the Wronskian', 'амплитуда колебаний, если частота силы 2': 'the amplitude of oscillations if the frequency of the force is 2', 'сила cos(t) как 12 толчков за время 10': 'the force cos(t) as 12 kicks in the time 10',
+  'второй порядок, решения — графики над x': 'the second order, solutions are graphs over x', 'решение через точку с наклоном 0 и его четвёртое приближение': 'the solution through a point with the slope 0 and its fourth approximation',
   // examples
+  'Груз на пружине': 'A weight on a spring', 'Тащи точку: по горизонтали положение, по вертикали скорость. Добавь трение.': 'Drag the point: the position is horizontal, the velocity vertical. Add friction.',
+  'Резонанс': 'Resonance', 'Веди w к единице: амплитуда на второй плоскости вырастает в пик.': 'Move w towards one: the amplitude on the second plane rises to a peak.',
   'Движение по прямой': 'Motion along a line', 'Высота графика — скорость. Тащи точку и смотри, к какому кружку она придёт.': 'The height of the graph is the velocity. Drag the point and see to which circle it comes.',
   'Прыжок и возвращение': 'A jump and the way back', 'Нажми «Пустить»: параметр идёт вправо и обратно, а точка прыгает в разных местах.': 'Press “Let it go”: the parameter goes to the right and back, and the point jumps in different places.',
   'Брось точку в поле': 'Drop a point into the field', 'Тащи точку: решение само находит дорогу по чёрточкам. Кнопка внизу пускает точку вперёд.': 'Drag the point: the solution finds its way along the marks. The button below lets the point go.',

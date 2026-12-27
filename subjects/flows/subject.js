@@ -7,6 +7,7 @@ import { isVector } from '../../engine/values.js';
 import { PARAMETER, diagramPanel, hillPanel } from './axis.js';
 import { graph, rate, shared } from './base.js';
 import { FIELD, areasPanel, changePanel, errorsPanel, gapPanel, slopePanel } from './line.js';
+import { PLANE, kicksPanel, responsePanel, rootsPanel, springPanel } from './planar.js';
 import { equations } from './systems.js';
 import { timePanel } from './time.js';
 import { EXAMPLES } from './examples.js';
@@ -14,15 +15,15 @@ import { GUIDE } from './guide.js';
 import './i18n.js';
 
 const shapes = { // in the order of drawing
-  ...FIELD, ...PARAMETER,
-  orbit: shared('orbit', [1, 3]),
+  ...FIELD, ...PARAMETER, ...PLANE,
+  picard: shared('picard', [2, 3], { color: undefined }), orbit: shared('orbit', [1, 3]),
 };
 const functions = {
   flow: { args: 2, field: true, f: (system, p, t) => system.flow(p, t) },
 };
 export const language = { shapes, equations, graph: { name: 'y', of: ['x'] }, functions };
 
-const isGraph = (it) => it.kind === 'func' && it.vars.length === 1;
+const isGraph = (it) => it.kind === 'func' && it.vars.length === 1 && it.vars[0] === 'x'; // f(t) is a force, it has no place over x
 
 export const subject = {
   id: 'flows', label: 'Траектории', title: 'Дифференциальные уравнения: поле и его траектории', layout: 'equal',
@@ -31,7 +32,7 @@ export const subject = {
   guide: GUIDE,
   sample: "y' = x - y",
   reservedColors: 2,
-  keys: [["y'", "y' = "], ["x'", "x' = "], ['x²', '^2'], ['√', 'sqrt('], ['π', 'π'], ['θ', 'θ'], ['eˣ', 'exp('], ['( , )', '(0, 1)']],
+  keys: [["y'", "y' = "], ["x'", "x' = "], ["x''", "x'' = "], ['x²', '^2'], ['√', 'sqrt('], ['π', 'π'], ['θ', 'θ'], ['eˣ', 'exp('], ['( , )', '(0, 1)']],
   options: [],
 
   draw(plane, now) {
@@ -45,7 +46,7 @@ export const subject = {
     return { runs: runs === 'along' ? T`Провести` : runs ? T`Пустить` : '' };
   },
 
-  panels: { slope: slopePanel, time: timePanel, change: changePanel, areas: areasPanel, gap: gapPanel, errors: errorsPanel, diagram: diagramPanel, hill: hillPanel },
+  panels: { slope: slopePanel, time: timePanel, change: changePanel, areas: areasPanel, gap: gapPanel, errors: errorsPanel, diagram: diagramPanel, hill: hillPanel, spring: springPanel, roots: rootsPanel, response: responsePanel, kicks: kicksPanel },
   draws: (it) => it.kind !== 'func' || isGraph(it),
   colorOf: (it) => (it.kind === 'rate' ? rate() : undefined),
   readout: (z, { scene }) => scene.system?.readout?.(z) ?? '',
