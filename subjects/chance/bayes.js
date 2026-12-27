@@ -41,7 +41,7 @@ export const weigh = { // weigh((1, 1, 1), (0.03, 0.16, 0.41)): weights of hypot
   },
 };
 
-const CELLS = 600;
+const CELLS = 400;
 export const update = { // update(coin(x), (1, 0, 1), beta(1, 1), 0, 1): what is known about x before the data and after them
   args: 5, bind: 'x', color: exact,
   make([model, data, prior, from, to]) {
@@ -70,7 +70,9 @@ export const update = { // update(coin(x), (1, 0, 1), beta(1, 1), 0, 1): what is
 const numbersOf = ({ data }, options) => (isHidden(data) ? [outcomes(data, seedOf(options), 1)[0]].flat() : dataOf(data));
 /** The curves when the share s of the data has come: the last number comes in gradually, as its likelihood to a power below one. */
 function state(shape, xs, s) {
-  const { places, heights, before, h } = shape, whole = s * xs.length, logs = places.map((_, k) => xs.reduce((sum, x, j) => { const w = Math.min(1, whole - j); return w > 0 ? sum + w * Math.log(heights[k](x)) : sum; }, 0));
+  const { places, heights, before, h } = shape, whole = s * xs.length, counts = new Map(); // equal numbers go together: 400 tosses are only two different numbers
+  xs.forEach((x, j) => { const w = Math.min(1, whole - j); if (w > 0) counts.set(x, (counts.get(x) || 0) + w); });
+  const logs = places.map((_, k) => { let sum = 0; for (const [x, w] of counts) sum += w * Math.log(heights[k](x)); return sum; });
   const peak = Math.max(...logs);
   if (peak === -Infinity) wrong(T`Такие данные невозможны ни при каком значении параметра`);
   const level = (ys) => { const sum = ys.reduce((a, b) => a + b, 0) * h; if (!(sum > 0)) wrong(T`Такие данные невозможны ни при каком значении параметра`); return ys.map((y) => y / sum); };

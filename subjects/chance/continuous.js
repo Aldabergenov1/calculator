@@ -15,7 +15,7 @@ export const pull = { // pull(X): a uniform number on the axis y goes sideways t
   args: 1, color: thrown,
   make([value]) { return { value, law: smooth(value) }; },
   draw(plane, { value, law }, { options, s }) {
-    const n = Math.min(3000, shownOf({ options, s })), xs = outcomes(value, seedOf(options), n), [x0, x1, y0] = plane.bounds, w = (x1 - x0) / 44, columns = new Map(), rows = Array(10).fill(0);
+    const n = Math.min(3000, shownOf({ options, s }, value)), xs = outcomes(value, seedOf(options), n), [x0, x1, y0] = plane.bounds, w = (x1 - x0) / 44, columns = new Map(), rows = Array(10).fill(0);
     for (const x of xs) { const k = Math.floor(x / w); columns.set(k, (columns.get(k) || 0) + 1); rows[Math.min(9, Math.floor(10 * law.cdf(x)))]++; }
     const deep = 0.85 * -y0, top = Math.max(...Array.from({ length: 200 }, (_, k) => law.pdf(x0 + ((x1 - x0) * k) / 199)).filter(Number.isFinite)); // the columns hang down from the axis, the density takes most of the room
     for (const [k, c] of columns) box(plane, k * w, (k + 0.9) * w, 0, -deep * Math.min(1.1, c / n / w / top), thrown(), 0.5);

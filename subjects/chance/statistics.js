@@ -21,7 +21,7 @@ export const data = { // data(D): the numbers of the last experiment under the a
   args: 1, color: thrown,
   make([list]) { if (!isVector(list) && !list?.many) throw new Error(T`Нужна выборка: sample(X, 20) или числа (3, 5, 4)`); return { list }; },
   draw(plane, { list }, { options, s }) {
-    const n = isVector(list) ? 1 : shownOf({ options, s });
+    const n = isVector(list) ? 1 : shownOf({ options, s }, list);
     if (!n) return;
     const xs = isVector(list) ? list : outcomes(list, seedOf(options), n).at(-1), y = plane.at(0, plane.px([0, 0])[1] + 34)[1], m = average(xs);
     for (const x of xs) plane.dot([x, y], 4.5, thrown());

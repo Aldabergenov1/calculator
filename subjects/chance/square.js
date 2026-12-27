@@ -2,7 +2,8 @@
 import { T } from '../../engine/i18n.js';
 import { colors } from '../../engine/theme.js';
 import { number, show } from '../../engine/values.js';
-import { everyOutcome, sourcesOf } from './exact.js';
+import { everyOutcome } from './exact.js';
+import { sourcesOf } from './terms.js';
 import { exact, thrown } from './hist.js';
 import { hash, outcomes, seedOf, shownOf, uniform } from './trials.js';
 

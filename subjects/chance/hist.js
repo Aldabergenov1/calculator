@@ -5,7 +5,7 @@ import { ofType } from '../../engine/figures.js';
 import { colors } from '../../engine/theme.js';
 import { isHidden, isNumber, show } from '../../engine/values.js';
 import { lawOf } from './exact.js';
-import { inWorld, outcomes, seedOf, manyOf, shownOf } from './trials.js';
+import { affordable, inWorld, outcomes, seedOf, shownOf } from './trials.js';
 
 /** Blue is what has come out in the experiments, orange is the exact answer. Rows never get these two colors. */
 export const thrown = () => colors.series[1];
@@ -35,7 +35,7 @@ export const hist = { // hist(X), hist(X, A) with an event marked, hist(X, 0.5) 
     return { value, event, width, given, law: lawOf(value, given) };
   },
   draw(plane, shape, { options, s }) {
-    const trials = trialsOf(shape, options, shownOf({ options, s })), n = trials.length, { law, event, value } = shape, few = shape.width !== undefined ? false : law ? Boolean(law.points) : new Set(trials.slice(0, 400).map((t) => t.x)).size < 41;
+    const trials = trialsOf(shape, options, shownOf({ options, s }, shape.value, ...shape.given)), n = trials.length, { law, event, value } = shape, few = shape.width !== undefined ? false : law ? Boolean(law.points) : new Set(trials.slice(0, 400).map((t) => t.x)).size < 41;
     const box = (a, b, from, to, alpha, fill = thrown()) => plane.line([[a, from], [a, to], [b, to], [b, from]], { closed: true, fill, width: 0, alpha });
     const columns = new Map(), wide = few ? 0 : shape.width ?? nice((6 * (law?.sd < Infinity ? law.sd : 1)) / 28);
     for (const { x, marked } of trials) { const key = few ? +x.toPrecision(12) : Math.floor(x / wide + 1e-9), c = columns.get(key) || { all: 0, marked: 0 }; c.all++; c.marked += marked; columns.set(key, c); }
@@ -84,7 +84,7 @@ export const orderPanel = {
   draw(plane, { items, options, main, s }) {
     const shape = firstOf(items);
     if (!shape) return { empty: T`Напиши hist(X), и здесь появятся опыты по порядку.` };
-    const many = manyOf(options), trials = trialsOf(shape, options, shownOf({ options, s })), pad = 16;
+    const many = affordable(options, shape.value, ...shape.given), trials = trialsOf(shape, options, shownOf({ options, s }, shape.value, ...shape.given)), pad = 16;
     under(plane, main);
     const height = (trial) => plane.at(0, pad + (plane.h - 2 * pad - 12) * Math.log(trial) / Math.log(many))[1]; // each next ten times takes the same room
     const [l, r] = plane.bounds, m = shape.law?.mean;
@@ -112,7 +112,7 @@ export const sumPanel = {
     if (!shape) return { empty: T`Напиши hist(X), и здесь появится накопленная доля.` };
     under(plane, main, 0.5, (plane.h / 1.3) * main.view.scale); // y from -0.15 to 1.15
     plane.axes();
-    const { law: found, event, value } = shape, xs = trialsOf(shape, options, shownOf({ options, s })).map((t) => t.x).sort((a, b) => a - b), [x0, x1] = plane.bounds, n = Math.ceil(plane.w / 1.5);
+    const { law: found, event, value } = shape, xs = trialsOf(shape, options, shownOf({ options, s }, shape.value, ...shape.given)).map((t) => t.x).sort((a, b) => a - b), [x0, x1] = plane.bounds, n = Math.ceil(plane.w / 1.5);
     const across = Array.from({ length: n + 1 }, (_, k) => x0 + ((x1 - x0) * k) / n), steps = [];
     xs.forEach((x, k) => { steps.push([x, k / xs.length], [x, (k + 1) / xs.length]); });
     if (xs.length) plane.line([[x0, 0], ...steps, [x1, 1]], { color: thrown(), width: 3 });

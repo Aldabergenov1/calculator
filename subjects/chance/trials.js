@@ -48,7 +48,18 @@ export function outcomes(value, seed, n) {
   return kept.list.length === n ? kept.list : kept.list.slice(0, n);
 }
 
+/** Random numbers that one experiment needs: a sample of 500 takes 500 of them. */
+export function sizeOf(...values) {
+  const seen = new Set();
+  let n = 0;
+  (function look(list) { for (const v of list) if (isHidden(v) && !seen.has(v)) { seen.add(v); n += v.base?.n ?? (v.label ? 1 : 0); look([...v.of, ...v.inside ?? []]); } })(values);
+  return Math.max(1, n);
+}
+/** Experiments for an answer that has no exact form, and experiments that a figure can afford: all of them together need no more numbers than this. */
+export const roughOf = (values) => Math.max(200, Math.min(20000, 100 * Math.floor(1e4 / sizeOf(...values))));
+export const affordable = (options, ...values) => Math.max(100, Math.min(manyOf(options), 100 * Math.floor(1e4 / sizeOf(...values))));
+
 /** How many experiments are shown: s goes from 0 to 1, slowly at first, while each throw still matters. */
-export const shownOf = ({ options, s }) => (s > 0 ? Math.max(1, Math.round(manyOf(options) * s ** 3)) : 0);
+export const shownOf = ({ options, s }, ...values) => (s > 0 ? Math.max(1, Math.round(affordable(options, ...values) * s ** 3)) : 0);
 export const manyOf = ({ many } = {}) => ([100, 1000, 10000].includes(many) ? many : 1000);
 export const seedOf = ({ seed } = {}) => (Number.isInteger(seed) ? seed : 1);

@@ -12,7 +12,7 @@ import { shuffled } from './steps.js';
 const share = (p) => { if (number(p) < 0 || p > 1) throw new Error(T`Вероятность лежит от 0 до 1`); };
 const above = (...all) => all.forEach((x) => { if (!(number(x) > 0)) throw new Error(T`Это число должно быть больше нуля`); });
 /** check(...args) throws a message, make(...args) gives the law; both get usual numbers. */
-const checked = (check, make) => { const law = (...args) => { check(...args); return make(...args); }; return law; };
+const checked = (check, make) => { const law = (...args) => { check(...args); return make(...args); }; return Object.assign(law, { plain: make }); };
 const rule = (args, check, make) => ({ args, source: true, f: (list, label) => { if (!list.some(isHidden)) check(...list); return source(list.some(isHidden) ? checked(check, make) : make, list, label); } });
 
 function given(table) { // values([1, 5; 0.9, 0.1]): values above, probabilities below

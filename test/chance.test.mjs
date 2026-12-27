@@ -64,10 +64,12 @@ test('frequencies come to the exact answers', () => {
 });
 
 test('too many outcomes: the answer is an estimate and is called so', () => {
-  const rows = Array.from({ length: 8 }, (_, k) => `X${k} = die(6)`), sum = rows.map((r) => r.split(' ')[0]).join(' + '), it = last(...rows, `P(${sum} > 28)`);
+  const rows = Array.from({ length: 8 }, (_, k) => `X${k} = die(6)`), names = rows.map((r) => r.split(' ')[0]), sum = names.join(' + '), it = last(...rows, `P(${names.join(' ')} > 2000)`);
+  near(last(...rows, `P(${sum} > 28)`).value, (1 - 135954 / 6 ** 8) / 2); // a sum is taken apart; by symmetry; 135954 ways to make 28 with eight dice
   assert.equal(probability(it.call.args, it.call.given).exact, false);
-  near(it.value, (1 - 135954 / 6 ** 8) / 2, 0.02); // by symmetry; 135954 ways to make 28 with eight dice
-  assert.match(subject.describe(it, null, {})[0], /точного ответа нет/);
+  let ways = new Map([[1, 1]]); for (const _ of rows) { const next = new Map(); for (const [p, n] of ways) for (let k = 1; k < 7; k++) next.set(p * k, (next.get(p * k) || 0) + n); ways = next; }
+  near(it.value, [...ways].reduce((s, [p, n]) => s + (p > 2000 ? n : 0), 0) / 6 ** 8, 0.02);
+  assert.match(subject.describe(it, null, {})[0], /точно посчитать не умею, 20000 опытов/);
 });
 
 test('laws, counting and the calendar', () => {
@@ -118,6 +120,46 @@ test('continuous values: one and two sources, conditions, means, tails', () => {
   ]) { const it = last(...rows); near(it.value, value, eps); }
   const error = (...rows) => build(...rows).items.at(-1).error;
   assert.match(error('X = cauchy(0, 1)', 'E(X)'), /нет среднего/); assert.match(error('X = cauchy(0, 1)', 'E(2 X + 1)'), /нет среднего/); assert.match(error('X = student(2)', 'Var(X)'), /нет дисперсии/);
+});
+
+test('small parameters, far tails, means that do not exist', () => {
+  const Z = 'Z = normal(0, 1)', two = (law) => [`X = ${law}`, `Y = ${law}`], none = /нет среднего/, wide = /нет дисперсии/;
+  for (const [rows, value, eps] of [
+    [['P(chi2(1) < 0)'], 0, 0], [['P(beta(0.5, 0.5) > 1)'], 0, 0], [['P(chi2(1000000) > 1002000)'], 0.07871866, 1e-6], [[Z, 'P(Z = 0)'], 0, 0], [['P(normal(100, 1) = 100)'], 0, 0],
+    [['X = student(5)', 'E(X^4)'], 25, 1e-6], [['X = student(4)', 'E(X^2)'], 2, 1e-8], [['X = student(3)', 'Var(X)'], 3, 1e-9], [['X = student(7)', 'E(X^6)'], 7 ** 3 * 15 / (5 * 3 * 1), 1e-3],
+    [[...two('chi2(1)'), 'P(X/Y < 1)'], 0.5, 1e-6], [['Q = beta(0.5, 0.5)', 'K = binomial(10, Q)', 'P(K = 0)'], 0.17619705200195312, 1e-7],
+    [['E(1.9^geometric(0.5))'], 19, 1e-9], [['E(1/sqrt(uniform(0, 1)))'], 2, 1e-7], [[Z, 'E(exp(3 Z))'], Math.exp(4.5), 1e-6], [[Z, 'E(Z^12)'], 10395, 1e-3], [['E(sqrt(chi2(1)))'], Math.sqrt(2 / Math.PI), 1e-8], [['E(1/sqrt(|normal(0, 1)|))'], 1.7200799, 1e-6],
+    [['E(max(uniform(0, 1), uniform(0, 1), uniform(0, 1)))'], 0.75, 1e-9], [[...two('exponential(1)'), 'Z = exponential(1)', 'P(X + Y + Z > 5)'], 0.12465201948308113, 1e-6], [['G = coin(0.3)', Z, 'P(2 G + Z > 1)'], 0.3 * L.phi(1) + 0.7 * L.phi(-1), 1e-8],
+  ]) near(last(...rows).value, value, eps);
+  for (const [rows, words] of [[['E(2^geometric(0.5))'], none], [['E(1/normal(0, 1))'], none], [['E(1/normal(1, 1))'], none], [['E(1/uniform(0, 1))'], none], [['Var(1/sqrt(uniform(0, 1)))'], wide], [[...two('normal(0, 1)'), 'E(X/Y)'], none], [[...two('uniform(0, 1)'), 'E(1/|X - Y|)'], none], [['X = student(4)', 'Var(X^2)'], wide]]) assert.match(build(...rows).items.at(-1).error ?? '', words, String(rows));
+});
+
+test('what is taken apart agrees with the integral over the sources', () => {
+  // a quadratic term with a negligible factor cannot be taken apart, so the same number comes the long way
+  for (const [rows, f] of [[['X = normal(1, 2)', 'W = normal(0, 1)'], (t) => `corr(X, 0.5 X - W${t})`], [['M = normal(500, 20)', 'X = normal(M, 50)'], (t) => `E(M${t} | X > 580)`], [['G = coin(0.5)', 'X = normal(0, 1)', 'W = normal(0, 1)'], (t) => `Var(3 G - X + W/2${t})`], [['X = exponential(1)', 'W = exponential(0.5)'], (t) => `P(X < W${t})`]]) {
+    const x = rows.at(-1)[0]; near(last(...rows, f('')).value, last(...rows, f(` + 1e-13 ${x}^2`)).value, 2e-4 * Math.max(1, Math.abs(last(...rows, f('')).value) / 100));
+  }
+  assert.equal(last('X = die(6)', 'Var(X = 6)').value.toFixed(9), (5 / 36).toFixed(9));
+});
+
+test('no row takes long: samples of any size, sliders at their ends', () => {
+  const t = performance.now(), it = last('D = sample(normal(0, 1), 2000)', 'E(median(D))');
+  assert.match(subject.describe(it, null, { seed: 1, many: 10000 })[0], /умею, 400 опытов/);
+  for (const [name, values, ...rows] of [['r', [-1, 0, 1], 'X = normal(0, 1)', 'W = normal(0, 1)', 'Y = r X + sqrt(1 - r^2) W', 'dots(X, Y)', 'ellipse(X, 0.5 X + Y)', 'corr(X, 2 X + Y)'], ['w', [0, 0.02, 1], 'X = uniform(0, 1)', 'Y = uniform(0, 1)', 'level(X, Y, |X - Y|, w)', 'P(|X - Y| < w)'], ['a', [0.05, 60], 'Q = beta(a, a)', 'bets(binomial(100, 0.5), binomial(100, Q), 60)']])
+    for (const v of values) { const start = performance.now(); for (const it of build(`${name} = ${v}`, ...rows).items) assert.equal(it.error, undefined, `${it.text} ${v}`); assert.ok(performance.now() - start < 250, `${rows.at(-1)} ${name} = ${v}`); }
+  assert.ok(performance.now() - t < 4000);
+});
+
+test('the page in one file computes the same', async () => {
+  const { script } = await import('../bundle.mjs'), code = script(new URL('../', import.meta.url), 'test/glue.js');
+  const items = new Function(`${code}\nreturn m_test_glue_js.run;`)()(['X = exponential(0.5)', 'Y = exponential(1)', 'P(X < Y)', 'E(max(X, Y))', 'hist(X + Y)']);
+  assert.deepEqual(Array.from(items, (it) => it.error), Array(5).fill(undefined)); near(items[2].value, 1 / 3, 1e-9);
+});
+
+test('the keys of a die and a coin', () => {
+  const [[, die], [, coin]] = subject.keys;
+  assert.deepEqual([coin(['']), die(['X = coin(0.5)', 'hist(X)']), die(['X = die(6)', 'Y = X^2'])], [['X = coin(0.5)', 'hist(X)'], ['Y = die(6)'], ['Z = die(6)']]);
+  assert.equal(build(...coin([''])).items.at(-1).error, undefined);
 });
 
 test('quantiles, the gap between buses, strips keep their areas', () => {

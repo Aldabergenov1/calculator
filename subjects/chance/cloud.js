@@ -5,13 +5,13 @@ import { colors } from '../../engine/theme.js';
 import { number, show } from '../../engine/values.js';
 import { fixedMean, joint, lawOf } from './exact.js';
 import { exact, needRandom, thrown } from './hist.js';
-import { inWorld, outcomes, seedOf, shownOf } from './trials.js';
+import { inWorld, outcomes, roughOf, seedOf, shownOf } from './trials.js';
 
 const MOST = 3000, TAKEN = 12000; // points on the plane, more only make a stain; experiments from which a cut is made
 const box = (plane, a, b, y0, y1, fill, alpha) => plane.line([[a, y0], [a, y1], [b, y1], [b, y0]], { closed: true, fill, width: 0, alpha });
 /** The first experiments as points: [{ x, y, marked }], those that satisfy the conditions. */
 function pointsOf({ x, y, event, given = [] }, { options, s }, most = MOST) {
-  const n = Math.min(most, shownOf({ options, s })), seed = seedOf(options), [xs, ys, marks, ...conditions] = [x, y, event ?? 0, ...given].map((v) => outcomes(v, seed, n));
+  const n = Math.min(most, shownOf({ options, s }, x, y, ...given)), seed = seedOf(options), [xs, ys, marks, ...conditions] = [x, y, event ?? 0, ...given].map((v) => outcomes(v, seed, n));
   return xs.map((u, k) => ({ x: u, y: ys[k], marked: marks[k] === 1, live: conditions.every((c) => c[k] === 1) })).filter((p) => p.live);
 }
 const spray = (plane, points, loud = () => true) => {
@@ -74,6 +74,7 @@ export const rects = { // rects(X, Y): rectangles from the center of the cloud t
 
 /** Half of the width of a cut: wide enough to get some points. */
 const halfOf = (law) => 0.12 * (law?.sd < Infinity ? law.sd : 1);
+const takenOf = (x, y) => Math.min(TAKEN, roughOf([x, y]));
 export const cut = { // cut(X, Y, c): the experiments with X near c and the mean of Y among them; the curve is the mean of Y for every X
   args: 3, color: exact,
   make([x, y, c]) {
@@ -84,8 +85,8 @@ export const cut = { // cut(X, Y, c): the experiments with X near c and the mean
     return { x, y, c: number(c), law, half: halfOf(law), road, handles: [{ arg: 2, at: [c, road ? fixedMean(y, x, c) : 0], value: (z) => z[0] }] };
   },
   describe({ x, y, c, half, road }, item, scene, options) {
-    const seed = seedOf(options), xs = outcomes(x, seed, TAKEN), ys = outcomes(y, seed, TAKEN), near = ys.filter((_, k) => Math.abs(xs[k] - c) < half);
-    return [...(road ? [T`среднее Y при X = ${show(c, 4)}: точно ${show(fixedMean(y, x, c), 4)}`] : []), near.length ? T`в опытах рядом ${show(near.reduce((a, b) => a + b, 0) / near.length, 3)}, их ${near.length} из ${TAKEN}` : T`в опытах условие ни разу не выполнилось`];
+    const seed = seedOf(options), taken = takenOf(x, y), xs = outcomes(x, seed, taken), ys = outcomes(y, seed, taken), near = ys.filter((_, k) => Math.abs(xs[k] - c) < half);
+    return [...(road ? [T`среднее Y при X = ${show(c, 4)}: точно ${show(fixedMean(y, x, c), 4)}`] : []), near.length ? T`в опытах рядом ${show(near.reduce((a, b) => a + b, 0) / near.length, 3)}, их ${near.length} из ${taken}` : T`в опытах условие ни разу не выполнилось`];
   },
   draw(plane, { c, half, road }, { options }) {
     const [, , y0, y1] = plane.bounds;
@@ -124,7 +125,7 @@ export const levelPanel = {
   draw(plane, { items, options, s }) {
     const [shape] = ofType(items, 'level');
     if (!shape) return { empty: T`Напиши level(X, Y, X + Y, 1), и здесь появится распределение суммы.` };
-    const xs = outcomes(shape.z, seedOf(options), shownOf({ options, s })), [from, to] = spanOf(shape.law, xs);
+    const xs = outcomes(shape.z, seedOf(options), shownOf({ options, s }, shape.z)), [from, to] = spanOf(shape.law, xs);
     column(plane, xs, shape.law, options, { from, to, line: shape.c });
     return { title: T`Слева от границы ${show(xs.length ? xs.filter((x) => x < shape.c).length / xs.length : 0, 3)} опытов` };
   },
@@ -134,8 +135,8 @@ export const cutPanel = {
   draw(plane, { items, options }) {
     const [shape] = ofType(items, 'cut');
     if (!shape) return { empty: T`Напиши cut(X, Y, 1), и здесь появится распределение Y в разрезе.` };
-    const { x, y, c, half } = shape, seed = seedOf(options), xs = outcomes(x, seed, TAKEN), ys = outcomes(y, seed, TAKEN), near = ys.filter((_, k) => Math.abs(xs[k] - c) < half), sorted = [...ys].sort((a, b) => a - b), mean = near.length ? near.reduce((a, b) => a + b, 0) / near.length : null;
-    column(plane, near, null, options, { from: sorted[Math.floor(0.005 * TAKEN)], to: sorted[Math.floor(0.995 * TAKEN)], line: mean });
+    const { x, y, c, half } = shape, seed = seedOf(options), taken = takenOf(x, y), xs = outcomes(x, seed, taken), ys = outcomes(y, seed, taken), near = ys.filter((_, k) => Math.abs(xs[k] - c) < half), sorted = [...ys].sort((a, b) => a - b), mean = near.length ? near.reduce((a, b) => a + b, 0) / near.length : null;
+    column(plane, near, null, options, { from: sorted[Math.floor(0.005 * taken)], to: sorted[Math.floor(0.995 * taken)], line: mean });
     return { title: mean === null ? T`В разрез не попал ни один опыт` : T`Y в разрезе: среднее ${show(mean, 3)}` };
   },
 };

@@ -45,6 +45,11 @@ const THROWN = ['hist', 'cells', 'mosaic', 'board', 'hats', 'pull', 'stop', 'dot
 /** Figures that need no axes. */
 const BARE = ['intervals', 'credible', 'shrink', 'paths', 'days', 'hats', 'stop'];
 
+/** A key that throws something: a new value under a free name; on an empty scene its columns too, so that there is something to press at once. */
+const throwing = (source) => (texts) => {
+  const taken = new Set(texts.map((t) => /^\s*([\p{L}_][\p{L}\p{Nd}_]*)\s*=/u.exec(t)?.[1])), name = ['X', 'Y', 'Z', 'W', 'V', ...Array.from({ length: 200 }, (_, k) => `X${k + 1}`)].find((n) => !taken.has(n)), row = `${name} = ${source}`;
+  return texts.some((t) => t.trim()) ? [row] : [row, `hist(${name})`];
+};
 export const subject = {
   id: 'chance', label: 'Случай', title: 'События и случайные величины: точный ответ и тысяча опытов', layout: 'under',
   language,
@@ -52,7 +57,7 @@ export const subject = {
   guide: GUIDE,
   sample: 'X = die(6)',
   reservedColors: 2,
-  keys: [['кость', 'die(6)'], ['монета', 'coin(0.5)'], ['P( )', 'P('], ['|', ' | '], ['≤', ' ≤ '], ['≥', ' ≥ '], ['=', ' = ']],
+  keys: [['кость', throwing('die(6)'), 'Новая величина: бросок кости'], ['монета', throwing('coin(0.5)'), 'Новая величина: бросок монеты'], ['P( )', 'P('], ['|', ' | '], ['≤', ' ≤ '], ['≥', ' ≥ '], ['=', ' = ']],
   options: [
     { key: 'seed', label: 'Бросить заново', title: 'Другие опыты с той же сценой', value: 1, next: true, when: random },
     { key: 'many', label: 'Опытов', title: 'Сколько раз повторить опыт', value: 1000, choices: [[100, '100'], [1000, '1000'], [10000, '10000 опытов']], when: random },

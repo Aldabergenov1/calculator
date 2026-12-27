@@ -5,7 +5,7 @@ import { colors } from '../../engine/theme.js';
 import { number, show } from '../../engine/values.js';
 import { lawOf } from './exact.js';
 import { exact, needRandom, thrown } from './hist.js';
-import { hash, manyOf, outcomes, seedOf, shownOf, uniform } from './trials.js';
+import { hash, manyOf, outcomes, seedOf, shownOf, sizeOf, uniform } from './trials.js';
 
 const LONG = 1000, SERIES = 60; // the panel shows 60 series of 1000 experiments each
 const whole = (from, to, x) => { if (!Number.isInteger(number(x)) || x < from || x > to) throw new Error(T`Нужно целое число от ${from} до ${to}`); return x; };
@@ -13,7 +13,7 @@ const box = (plane, a, b, y0, y1, fill, alpha) => plane.line([[a, y0], [a, y1], 
 
 export const funnel = { // funnel(X, n, e): means of n experiments, the band of the half-width e around the exact mean; the panel shows running means
   args: [2, 3], color: thrown,
-  make([value, n, e]) { return { value: needRandom(value), n: whole(1, LONG, n), e: e === undefined ? null : number(e), law: lawOf(value) }; },
+  make([value, n, e]) { if (sizeOf(needRandom(value)) > 20) throw new Error(T`Слишком большая выборка для этой фигуры`); return { value: needRandom(value), n: whole(1, LONG, n), e: e === undefined ? null : number(e), law: lawOf(value) }; },
   /** Means of n experiments in a row, as many series as the experiments give, but not more than most. */
   means({ value, n }, options, most = 1000) {
     const xs = outcomes(value, seedOf(options), SERIES * LONG), out = [];

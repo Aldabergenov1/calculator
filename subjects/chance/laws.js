@@ -1,7 +1,7 @@
 // Laws of random values. Two kinds:
 //   discrete     { values, probs, pick(u) }                    values go up, pick turns a number from 0..1 into a value
 //   continuous   { pdf(x), cdf(x), pick(u, v), range }         v = 1 - u is given apart: near the right end 1 - u has lost its digits;
-//                                                              range is where almost everything lies
+//                                                              range is where almost everything lies; place(u, v) is pick without a table
 // Both have mean and sd; NaN or Infinity if there is none. The greater u, the greater the value: a slider moves the same throws.
 import { T } from '../../engine/i18n.js';
 
@@ -18,25 +18,25 @@ export function lnGamma(x) {
 /** Two parts of the gamma function up to x and after it, divided by the whole: [P, Q]. */
 export function gammaParts(a, x) {
   if (x <= 0) return [0, 1];
-  const front = Math.exp(a * Math.log(x) - x - lnGamma(a));
-  if (x < a + 1) { let term = 1 / a, sum = term; for (let n = 1; n < 1000 && term > 1e-17 * sum; n++) { term *= x / (a + n); sum += term; } return [front * sum, 1 - front * sum]; }
+  const front = Math.exp(a * Math.log(x) - x - lnGamma(a)), most = 1000 + 20 * Math.sqrt(a);
+  if (x < a + 1) { let term = 1 / a, sum = term; for (let n = 1; n < most && term > 1e-17 * sum; n++) { term *= x / (a + n); sum += term; } return [front * sum, 1 - front * sum]; }
   let b = x + 1 - a, c = 1e300, d = 1 / b, h = d;
-  for (let i = 1; i < 1000; i++) { const an = -i * (i - a); b += 2; d = 1 / (an * d + b || 1e-300); c = b + an / c || 1e-300; h *= d * c; if (Math.abs(d * c - 1) < 1e-16) break; }
+  for (let i = 1; i < most; i++) { const an = -i * (i - a); b += 2; d = 1 / (an * d + b || 1e-300); c = b + an / c || 1e-300; h *= d * c; if (Math.abs(d * c - 1) < 1e-16) break; }
   return [1 - front * h, front * h];
 }
-/** Share of the beta function before x. */
-export function betaPart(a, b, x) {
+/** Share of the beta function before x; rest = 1 - x is given apart where it is small. */
+export function betaPart(a, b, x, rest = 1 - x) {
   if (x <= 0) return 0;
-  if (x >= 1) return 1;
-  if (x > (a + 1) / (a + b + 2)) return 1 - betaPart(b, a, 1 - x);
+  if (rest <= 0) return 1;
+  if (x > (a + 1) / (a + b + 2)) return 1 - betaPart(b, a, rest, x);
   let c = 1, d = 1 / (1 - ((a + b) * x) / (a + 1) || 1e-300), h = d;
-  for (let m = 1; m < 1000; m++) {
+  for (let m = 1, most = 1000 + 20 * Math.sqrt(Math.max(a, b)); m < most; m++) {
     const even = (m * (b - m) * x) / ((a + 2 * m - 1) * (a + 2 * m)), odd = (-(a + m) * (a + b + m) * x) / ((a + 2 * m) * (a + 2 * m + 1));
     d = 1 / (1 + even * d || 1e-300); c = 1 + even / c || 1e-300; h *= d * c;
     d = 1 / (1 + odd * d || 1e-300); c = 1 + odd / c || 1e-300; h *= d * c;
     if (Math.abs(d * c - 1) < 1e-16) break;
   }
-  return (Math.exp(lnGamma(a + b) - lnGamma(a) - lnGamma(b) + a * Math.log(x) + b * Math.log1p(-x)) * h) / a;
+  return (Math.exp(lnGamma(a + b) - lnGamma(a) - lnGamma(b) + a * Math.log(x) + b * Math.log(rest)) * h) / a;
 }
 /** Share of the standard normal law to the left of z. */
 export const phi = (z) => (z < 0 ? 0.5 * gammaParts(0.5, (z * z) / 2)[1] : 0.5 + 0.5 * gammaParts(0.5, (z * z) / 2)[0]);
@@ -62,12 +62,13 @@ export function discrete(values, probs) {
   return { values, probs, pick, mean, sd: Math.sqrt(square) };
 }
 /** Counts from first on with probabilities known up to a factor by the ratio of neighbors; the tail below 1e-13 of the largest is cut off. */
-function counts(first, most, mode, ratio) {
+function counts(first, most, mode, ratio, least = 1e-13) {
   const right = [1], left = [];
-  for (let k = mode; k < most && right.at(-1) > 1e-13; k++) right.push(right.at(-1) * ratio(k));
+  for (let k = mode; k < most && right.at(-1) > least && right.length < 20000; k++) right.push(right.at(-1) * ratio(k));
   for (let k = mode, p = 1; k > first && p > 1e-13; k--) { p /= ratio(k - 1); left.unshift(p); }
   const all = [...left, ...right], sum = all.reduce((a, b) => a + b, 0), from = mode - left.length;
-  return discrete(all.map((_, k) => from + k), all.map((p) => p / sum));
+  const law = discrete(all.map((_, k) => from + k), all.map((p) => p / sum));
+  return most === Infinity && least > 1e-300 ? Object.assign(law, { longer: () => counts(first, most, mode, ratio, 1e-300) }) : law; // a mean of a fast growing function needs the far tail
 }
 export const evenLaw = (n) => discrete(Array.from({ length: n }, (_, k) => k + 1), Array(n).fill(1 / n));
 export const coinLaw = (p) => discrete([0, 1], [1 - p, p]);
@@ -83,24 +84,41 @@ export function matchesLaw(n) {
 
 // ---------- continuous ----------
 
-/** A quick inverse of cdf by a table: thousands of draws are needed for one picture. */
-function table(cdf, range) {
-  const N = 1500, xs = Array.from({ length: N + 1 }, (_, k) => range[0] + ((range[1] - range[0]) * k) / N), us = xs.map(cdf);
-  return (u) => {
-    let a = 0, b = N;
-    if (u <= us[0]) return xs[0];
-    if (u >= us[N]) return xs[N];
-    while (b - a > 1) { const m = (a + b) >> 1; if (us[m] <= u) a = m; else b = m; }
-    return xs[a] + ((xs[b] - xs[a]) * (u - us[a])) / (us[b] - us[a] || 1);
+/**
+ * The inverse of a cdf that has no formula. x = at(y), and y is chosen so that the logarithms of both tails are almost straight lines of y:
+ * then Newton's method needs a few steps even where the density goes to infinity. low(y) and high(y) are the shares to the left and to the right,
+ * slope(y) is the density of y. place is exact; pick reads a table, because one picture needs thousands of draws.
+ */
+function inverse({ at, low, high, slope, start }) {
+  const STEP = 0.08, N = 200; // the table goes over t = ln(u/v) from -16 to 16
+  let table = null;
+  const kept = new Map();
+  function solve(u, v, from) {
+    const left = u < v, goal = Math.log(left ? u : v);
+    let y = from, a = -Infinity, b = Infinity, wide = 1;
+    for (let k = 0; k < 90; k++) {
+      const p = left ? low(y) : high(y), miss = left ? Math.log(p) - goal : goal - Math.log(p);
+      if (miss > 0) b = y; else a = y;
+      let next = y - (miss * p) / slope(y);
+      if (!Number.isFinite(next) || next <= a || next >= b) { next = a === -Infinity ? b - wide : b === Infinity ? a + wide : (a + b) / 2; wide *= 2; }
+      if (Math.abs(next - y) <= 1e-13 * Math.max(1, Math.abs(y))) return next;
+      y = next;
+    }
+    return y;
+  }
+  function rows() {
+    table = new Float64Array(2 * N + 1);
+    for (const way of [1, -1]) for (let k = way > 0 ? 0 : 1, y = way > 0 ? start : table[N]; k <= N; k++) { const t = way * k * STEP; y = solve(1 / (1 + Math.exp(-t)), 1 / (1 + Math.exp(t)), y); table[N + way * k] = y; }
+    return table;
+  }
+  function near(u, v) { const list = table ?? rows(), t = Math.max(0, Math.min(2 * N - 1e-9, Math.log(u / v) / STEP + N)), k = Math.floor(t); return list[k] + (t - k) * (list[k + 1] - list[k]); }
+  return {
+    pick: (u, v = 1 - u) => at(u < 1e-7 || v < 1e-7 ? solve(u, v, near(u, v)) : near(u, v)),
+    place(u, v = 1 - u) { const key = u < v ? u : -v; let x = kept.get(key); if (x === undefined) { if (kept.size > 20000) kept.clear(); kept.set(key, x = at(solve(u, v, near(u, v)))); } return x; },
   };
 }
-/** The inverse of the cdf for exact answers: the quick one is improved by Newton's method. */
-export function place(law, u, v) {
-  let x = law.pick(u, v);
-  if (law.values || !law.rough) return x;
-  for (let k = 0; k < 3; k++) { const slope = law.pdf(x), next = x - (law.cdf(x) - u) / slope; if (!(slope > 1e-12) || !Number.isFinite(next) || Math.abs(next - x) > law.sd) break; x = next; }
-  return x;
-}
+/** The inverse of the cdf for exact answers. */
+export const place = (law, u, v) => (law.place ?? law.pick)(u, v);
 /** Exact inverse of a growing cdf on a segment. */
 export function invert(cdf, [a, b], u) { for (let k = 0; k < 80; k++) { const m = (a + b) / 2; if (cdf(m) < u) a = m; else b = m; } return (a + b) / 2; }
 
@@ -109,17 +127,19 @@ export const normalLaw = (m, s) => ({ family: 'normal', m, s, pdf: (x) => Math.e
 export const cauchyLaw = (m, s) => ({ family: 'cauchy', m, s, pdf: (x) => 1 / (Math.PI * s * (1 + ((x - m) / s) ** 2)), cdf: (x) => 0.5 + Math.atan((x - m) / s) / Math.PI, pick: (u, v = 1 - u) => (u < 0.5 ? m - s / Math.tan(Math.PI * u) : m + s / Math.tan(Math.PI * v)), range: [m - 30 * s, m + 30 * s], mean: NaN, sd: NaN });
 export function gammaLaw(a, r) { // the sum of a waiting times with the rate r
   const range = [0, (a + 8 * Math.sqrt(a) + 12) / r], cdf = (x) => gammaParts(a, r * x)[0], front = a * Math.log(r) - lnGamma(a);
-  const pick = a === 1 ? (u, v = 1 - u) => -Math.log(v) / r : table(cdf, range);
-  return { family: 'gamma', a, r, rough: a !== 1, pdf: (x) => (x < 0 || (x === 0 && a > 1) ? 0 : x === 0 ? (a === 1 ? r : Infinity) : Math.exp(front + (a - 1) * Math.log(x) - r * x)), cdf, pick, range, mean: a / r, sd: Math.sqrt(a) / r };
+  const norm = lnGamma(a), back = a === 1 ? { pick: (u, v = 1 - u) => (u < 0.5 ? -Math.log1p(-u) : -Math.log(v)) / r } : inverse({ at: (y) => Math.exp(y) / r, low: (y) => gammaParts(a, Math.exp(y))[0], high: (y) => gammaParts(a, Math.exp(y))[1], slope: (y) => Math.exp(a * y - Math.exp(y) - norm), start: Math.log(a) - 1 / a });
+  return { family: 'gamma', a, r, ...back, pdf: (x) => (x < 0 || (x === 0 && a > 1) ? 0 : x === 0 ? (a === 1 ? r : Infinity) : Math.exp(front + (a - 1) * Math.log(x) - r * x)), cdf, range, mean: a / r, sd: Math.sqrt(a) / r };
 }
 export function betaLaw(a, b) {
   const front = lnGamma(a + b) - lnGamma(a) - lnGamma(b), cdf = (x) => betaPart(a, b, x);
-  return { family: 'beta', a, b, rough: true, pdf: (x) => (x < 0 || x > 1 ? 0 : (x === 0 && a > 1) || (x === 1 && b > 1) ? 0 : Math.exp(front + (a === 1 ? 0 : (a - 1) * Math.log(x)) + (b === 1 ? 0 : (b - 1) * Math.log1p(-x)))), cdf, pick: table(cdf, [0, 1]), range: [0, 1], mean: a / (a + b), sd: Math.sqrt((a * b) / ((a + b) ** 2 * (a + b + 1))) };
+  const rest = (y) => 1 / (1 + Math.exp(y)), at = (y) => 1 / (1 + Math.exp(-y));
+  const back = inverse({ at, low: (y) => betaPart(a, b, at(y), rest(y)), high: (y) => betaPart(b, a, rest(y), at(y)), slope: (y) => Math.exp(front + a * Math.log(at(y)) + b * Math.log(rest(y))), start: Math.log(a / b) });
+  return { family: 'beta', a, b, ...back, pdf: (x) => (x < 0 || x > 1 ? 0 : (x === 0 && a > 1) || (x === 1 && b > 1) ? 0 : Math.exp(front + (a === 1 ? 0 : (a - 1) * Math.log(x)) + (b === 1 ? 0 : (b - 1) * Math.log1p(-x)))), cdf, range: [0, 1], mean: a / (a + b), sd: Math.sqrt((a * b) / ((a + b) ** 2 * (a + b + 1))) };
 }
 export function studentLaw(n) {
-  const front = Math.exp(lnGamma((n + 1) / 2) - lnGamma(n / 2)) / Math.sqrt(n * Math.PI), cdf = (x) => { const tail = 0.5 * betaPart(n / 2, 0.5, n / (n + x * x)); return x < 0 ? tail : 1 - tail; };
-  const wide = invert(cdf, [0, 1e7], 1 - 1e-5), quick = table((s) => cdf(Math.sinh(s)), [-Math.asinh(wide), Math.asinh(wide)]);
-  return { family: 'student', pdf: (x) => front * (1 + (x * x) / n) ** (-(n + 1) / 2), cdf, pick: (u) => Math.sinh(quick(u)), range: [-Math.min(wide, 40), Math.min(wide, 40)], mean: n > 1 ? 0 : NaN, sd: n > 2 ? Math.sqrt(n / (n - 2)) : NaN };
+  const front = Math.exp(lnGamma((n + 1) / 2) - lnGamma(n / 2)) / Math.sqrt(n * Math.PI), tail = (x) => 0.5 * betaPart(n / 2, 0.5, n / (n + x * x), (x * x) / (n + x * x)), cdf = (x) => (x < 0 ? tail(x) : 1 - tail(x)), pdf = (x) => front * (1 + (x * x) / n) ** (-(n + 1) / 2);
+  const back = inverse({ at: Math.sinh, low: (y) => cdf(Math.sinh(y)), high: (y) => cdf(-Math.sinh(y)), slope: (y) => pdf(Math.sinh(y)) * Math.cosh(y), start: 0 }), wide = back.place(1 - 1e-5, 1e-5);
+  return { family: 'student', pdf, cdf, ...back, range: [-Math.min(wide, 40), Math.min(wide, 40)], mean: n > 1 ? 0 : NaN, sd: n > 2 ? Math.sqrt(n / (n - 2)) : NaN };
 }
 /** A law known by the probabilities of equal cells: from the left end x0, cells of the width h. */
 export function cellLaw(x0, h, masses) {
