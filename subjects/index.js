@@ -4,6 +4,7 @@ import { subject as functions } from './functions/subject.js';
 import { subject as matrices } from './matrices/subject.js';
 import { subject as surfaces } from './surfaces/subject.js';
 import { subject as flows } from './flows/subject.js';
+import { subject as chance } from './chance/subject.js';
 
 addTranslations({
   'Чертёж': 'Sketch', 'Режим': 'Mode',
@@ -11,6 +12,7 @@ addTranslations({
   'Матрицы': 'Matrices', 'Векторы и матрицы на плоскости и в пространстве': 'Vectors and matrices in the plane and in space',
   'Поверхности': 'Surfaces', 'Функции двух переменных, поверхности и векторные поля': 'Functions of two variables, surfaces and vector fields',
   'Траектории': 'Trajectories', 'Дифференциальные уравнения: поле и его траектории': 'Differential equations: a field and its trajectories',
+  'Случай': 'Chance', 'События и случайные величины: точный ответ и тысяча опытов': 'Events and random values: the exact answer and a thousand experiments',
 });
 
-export const SUBJECTS = [functions, matrices, surfaces, flows];
+export const SUBJECTS = [functions, matrices, surfaces, flows, chance];
