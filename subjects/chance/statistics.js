@@ -11,11 +11,11 @@ import { normalLaw, phiInverse, studentLaw } from './laws.js';
 import { average, chosen, dataOf, variance } from './samples.js';
 import { experiment, hash, manyOf, outcomes, seedOf, shownOf, uniform } from './trials.js';
 
-const box = (plane, a, b, y0, y1, fill, alpha) => plane.line([[a, y0], [a, y1], [b, y1], [b, y0]], { closed: true, fill, width: 0, alpha });
-const smooth = (value) => { const law = lawOf(needRandom(value)); if (!law || law.points) throw new Error(T`Нужна величина с плотностью, например exponential(1)`); return law; };
-const graph = (plane, f, color, width = 3) => { const [x0, x1] = plane.bounds, n = Math.ceil(plane.w / 1.5); plane.line(Array.from({ length: n + 1 }, (_, k) => { const x = x0 + ((x1 - x0) * k) / n; return [x, f(x)]; }), { color, width }); };
+export const box = (plane, a, b, y0, y1, fill, alpha) => plane.line([[a, y0], [a, y1], [b, y1], [b, y0]], { closed: true, fill, width: 0, alpha });
+export const smooth = (value) => { const law = lawOf(needRandom(value)); if (!law || law.points) throw new Error(T`Нужна величина с плотностью, например exponential(1)`); return law; };
+export const graph = (plane, f, color, width = 3) => { const [x0, x1] = plane.bounds, n = Math.ceil(plane.w / 1.5); plane.line(Array.from({ length: n + 1 }, (_, k) => { const x = x0 + ((x1 - x0) * k) / n; return [x, f(x)]; }), { color, width }); };
 /** The area under a graph from a to b. */
-const area = (plane, f, a, b, fill) => { const [x0, x1] = plane.bounds, from = Math.max(a, x0), to = Math.min(b, x1); if (to > from) plane.line([[from, 0], ...Array.from({ length: 161 }, (_, k) => { const x = from + ((to - from) * k) / 160; return [x, f(x)]; }), [to, 0]], { closed: true, fill, width: 0, alpha: 0.4 }); };
+export const area = (plane, f, a, b, fill) => { const [x0, x1] = plane.bounds, from = Math.max(a, x0), to = Math.min(b, x1); if (to > from) plane.line([[from, 0], ...Array.from({ length: 161 }, (_, k) => { const x = from + ((to - from) * k) / 160; return [x, f(x)]; }), [to, 0]], { closed: true, fill, width: 0, alpha: 0.4 }); };
 
 export const data = { // data(D): the numbers of the last experiment under the axis and their mean
   args: 1, color: thrown,
@@ -83,13 +83,19 @@ export const intervals = { // intervals(X, n, 0.95): sixty samples of n and an i
     for (let k = 0; k < many; k++) { const [m, h] = intervals.one(shape, seed, k); hit += Math.abs(m - shape.law.mean) <= h; }
     return [T`накрыли правду ${show(hit / many, 3)}: ${hit} из ${many}`, T`множитель при ошибке среднего ${show(shape.factor, 4)}`];
   },
-  draw(plane, shape, { options, s, item }) {
-    const [, , y0, y1] = plane.bounds, count = Math.ceil(ROWS * s), step = (0.72 * (y1 - y0)) / ROWS, top = y1 - 0.09 * (y1 - y0);
-    for (let k = 0; k < count; k++) { const [m, h] = intervals.one(shape, seedOf(options), k), y = top - k * step, miss = Math.abs(m - shape.law.mean) > h; plane.line([[m - h, y], [m + h, y]], { color: miss ? colors.series[5] : thrown(), width: miss ? 4 : 2.5 }); plane.dot([m, y], miss ? 4 : 2.5, miss ? colors.series[5] : thrown(), null); }
-    plane.line([[shape.law.mean, y0], [shape.law.mean, y1]], { color: exact(), width: 3 });
-    ticks(plane);
-  },
+  draw(plane, shape, { options, s }) { pile(plane, s, (k) => { const [m, h] = intervals.one(shape, seedOf(options), k); return { from: m - h, to: m + h, middle: m, miss: Math.abs(m - shape.law.mean) > h }; }, shape.law.mean); },
 };
+/** A pile of intervals, one(k) gives { from, to, middle, miss, truth }; truth is one for all, or each has its own. */
+export function pile(plane, s, one, truth) {
+  const [, , y0, y1] = plane.bounds, count = Math.ceil(ROWS * s), step = (0.72 * (y1 - y0)) / ROWS, top = y1 - 0.09 * (y1 - y0);
+  for (let k = 0; k < count; k++) {
+    const it = one(k), y = top - k * step, color = it.miss ? colors.series[5] : thrown();
+    plane.line([[it.from, y], [it.to, y]], { color, width: it.miss ? 4 : 2.5 }); plane.dot([it.middle, y], it.miss ? 4 : 2.5, color, null);
+    if (truth === undefined) plane.dot([it.truth, y], 4, exact(), null);
+  }
+  if (truth !== undefined) plane.line([[truth, y0], [truth, y1]], { color: exact(), width: 3 });
+  ticks(plane);
+}
 function quantileOf(law, q) { let [a, b] = [0, 1]; while (law.cdf(b) < q) b *= 2; for (let k = 0; k < 70; k++) { const m = (a + b) / 2; if (law.cdf(m) < q) a = m; else b = m; } return (a + b) / 2; }
 
 export const errors = { // errors(X, Y, c): X if nothing is going on, Y if there is an effect, the threshold c
@@ -120,21 +126,23 @@ export const groups = { // groups(A, B): both groups and their means; while the 
 const placesOf = (n, w) => Array.from({ length: n }, (_, k) => -w + (2 * w * k) / (n - 1));
 const NOISE = hash('noise');
 /** One set of data around y = k x + b and the line fitted to it. */
-function fitted({ k, b, s, xs }, seed, trial) {
-  const ys = xs.map((x, j) => k * x + b + s * phiInverse(uniform(seed, NOISE + j, trial))), my = average(ys), square = xs.reduce((q, x) => q + x * x, 0), slope = xs.reduce((q, x, j) => q + x * (ys[j] - my), 0) / square;
+function fitted({ k, b, s, xs, fine }, seed, trial) {
+  const ys = xs.map((x, j) => k * x + b + s * phiInverse(uniform(seed, NOISE + j, trial))), my = average(ys), square = xs.reduce((q, x) => q + x * x, 0), slope = xs.reduce((q, x, j) => q + x * (ys[j] - my), 0) / (square + fine);
   return { ys, slope, start: my, noise: Math.sqrt(xs.reduce((q, x, j) => q + (ys[j] - my - slope * x) ** 2, 0) / (xs.length - 2)) };
 }
-export const fan = { // fan(0.5, 1, 1, 10, 3): data around y = 0.5 x + 1 with the noise 1, ten points for x from -3 to 3, and the lines fitted to them
-  args: 5, color: thrown,
-  make([k, b, s, n, w]) {
+export const fan = { // fan(0.5, 1, 1, 10, 3): data around y = 0.5 x + 1 with the noise 1, ten points for x from -3 to 3, and the lines fitted to them; a sixth number is the fine for a steep slope
+  args: [5, 6], color: thrown,
+  make([k, b, s, n, w, fine = 0]) {
     [k, b].forEach(number);
     if (!(number(s) > 0) || !(number(w) > 0)) throw new Error(T`Это число должно быть больше нуля`);
     if (!Number.isInteger(number(n)) || n < 3 || n > 200) throw new Error(T`Нужно целое число от ${3} до ${200}`);
-    const xs = placesOf(n, w);
-    return { k, b, s, xs, sd: s / Math.sqrt(xs.reduce((q, x) => q + x * x, 0)) };
+    if (!(number(fine) >= 0)) throw new Error(T`Штраф не бывает отрицательным`);
+    const xs = placesOf(n, w), square = xs.reduce((q, x) => q + x * x, 0);
+    return { k, b, s, xs, fine, usual: (k * square) / (square + fine), sd: (s * Math.sqrt(square)) / (square + fine) };
   },
   describe(shape, item, scene, options) {
     const many = Math.min(1000, manyOf(options)), seed = seedOf(options), all = Array.from({ length: many }, (_, t) => fitted(shape, seed, t + 1).slope);
+    if (shape.fine) return [T`наклон в среднем ${show(shape.usual, 4)}, отклонение ${show(shape.sd, 4)}`, T`средний квадрат ошибки: точно ${show(shape.sd ** 2 + (shape.usual - shape.k) ** 2, 4)}, в опытах ${show(average(all.map((x) => (x - shape.k) ** 2)), 3)}`];
     return [T`ошибка наклона: точно ${show(shape.sd, 4)}, в опытах ${show(Math.sqrt(variance(all)), 3)}`];
   },
   draw(plane, shape, { options, s }) {
@@ -151,7 +159,7 @@ export const slopePanel = {
     const [shape] = ofType(items, 'fan');
     if (!shape) return { empty: T`Напиши fan(0.5, 1, 1, 10, 3), и здесь появятся наклоны.` };
     const many = Math.min(1000, manyOf(options)), all = Array.from({ length: Math.ceil(many * s) }, (_, t) => fitted(shape, seedOf(options), t + 1).slope);
-    column(plane, all, normalLaw(shape.k, shape.sd), options, { from: Math.min(shape.k - 4 * shape.sd, -0.05), to: Math.max(shape.k + 4 * shape.sd, 0.05), line: shape.k });
+    column(plane, all, normalLaw(shape.usual, shape.sd), options, { from: Math.min(shape.usual - 4 * shape.sd, -0.05), to: Math.max(shape.usual + 4 * shape.sd, shape.k + shape.sd, 0.05), line: shape.k });
     return { title: T`Наклоны ${all.length} прямых, настоящий ${show(shape.k, 3)}` };
   },
 };

@@ -220,6 +220,7 @@ export function lawOf(value, given = []) {
   if (value.law && !given.length) return value.law.values ? pointsOf(value.law.values.map((x, k) => [x, value.law.probs[k]])) : value.law;
   const road = plan([value, ...given]);
   if (!road) return null;
+  if (value.law && !value.law.values && road.wide) { const law = weighed(value, given); if (law) return law; }
   const { steps, scan } = road, known = new Map(), world = { known }, seen = []; // pieces of the law: [from, to, probability]
   const inner = steps.some((s) => !lawIn2(s, known).values), n = inner ? 200 : steps.length ? 800 : 3000;
   const read = () => { const x = inWorld(value, world); if (!isNumber(x)) throw new Error(T`Здесь нужно число`); return given.every((g) => isTrue(inWorld(g, world))) ? x : null; };
@@ -245,7 +246,8 @@ export function lawOf(value, given = []) {
   if (!(whole > 1e-13)) never();
   const sum = new Map();
   for (const [a, b, p] of seen) { if (Math.abs(b - a) > 1e-9 * Math.max(1, Math.abs(a))) { sum.clear(); break; } const key = +a.toPrecision(12); sum.set(key, (sum.get(key) || 0) + p); if (road.wide && sum.size > 3000) break; } // sums of fractions may differ in the last digit
-  if (sum.size && (!road.wide || sum.size < 60)) return pointsOf([...sum].map(([x, p]) => [x, p / whole]));
+  const counted = value.label && lawIn(value, world).values; // a count whose parameter is random: K = binomial(100, Q)
+  if (sum.size && (!road.wide || counted || sum.size < 60)) return pointsOf([...sum].map(([x, p]) => [x, p / whole]));
   // Separate cells: the pieces are spread evenly between their ends.
   seen.sort((p, q) => p[0] - q[0]);
   const end = (share) => { let s = 0; for (const [a, , p] of seen) { s += p; if (s >= share * whole) return a; } return seen.at(-1)[1]; };
@@ -257,6 +259,19 @@ export function lawOf(value, given = []) {
   }
   const used = [...cells.keys()].filter((k) => cells[k] > 1e-9 * whole), first = used[0], last = used.at(-1);
   return cellLaw(x0 + first * h, h, [...cells.slice(first, last + 1)].map((p) => p / whole));
+}
+/** Bayes for a continuous source under conditions: its density times the probability of the conditions for each of its values. Cutting its segment into pieces would leave a comb. */
+function weighed(value, given) {
+  const { pdf, range: [a, b] } = value.law, N = 500, h = (b - a) / N, masses = [];
+  for (let k = 0; k < N; k++) {
+    const x = a + (k + 0.5) * h, yes = (all) => +all.map(isTrue).every(Boolean);
+    const sums = integrate(given, { fixed: new Map([[value.label, x]]), point: (all) => [yes(all)], line(at, fine, places) { let sum = 0; pieces((t) => yes(at(t)), 240, (p, q) => p !== q, (p, q) => p === q, (p, q, s) => { if (s) sum += length(p, q); }, places ?? undefined); return [sum]; } });
+    if (!sums) return null;
+    masses.push(pdf(x) * h * sums[0]);
+  }
+  const all = masses.reduce((p, q) => p + q, 0);
+  if (!(all > 1e-13)) never();
+  return cellLaw(a, h, masses.map((p) => p / all));
 }
 const lawIn2 = (s, known) => { const law = lawIn(s, { known }); known.set(s.label, law.pick(0.5, 0.5)); return law; };
 function pointsOf(list) {

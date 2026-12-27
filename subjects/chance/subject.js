@@ -11,6 +11,7 @@ import { imagePanel, pull, quantile, stop, strips } from './continuous.js';
 import { firstThrows, hist, law, orderPanel, sumPanel } from './hist.js';
 import { cells, mosaic } from './square.js';
 import { funnel, funnelPanel, ruin, walk } from './many.js';
+import { bets, chain, chainPanel, credible, em, emPanel, marks, shrink, update, weigh } from './bayes.js';
 import { SAMPLES } from './samples.js';
 import { data, errors, fan, groups, intervals, likelihood, likelihoodPanel, slopePanel } from './statistics.js';
 import { SOURCES } from './sources.js';
@@ -20,7 +21,7 @@ import { EXAMPLES } from './examples.js';
 import { GUIDE } from './guide.js';
 import './i18n.js';
 
-const shapes = { errors, likelihood, intervals, fan, groups, funnel, walk, ruin, level, cut, dots, rects, ellipse, cells, mosaic, strips, hist, pull, stop, law, balance, board, hats, paths, days, data };
+const shapes = { weigh, update, marks, credible, bets, shrink, em, chain, errors, likelihood, intervals, fan, groups, funnel, walk, ruin, level, cut, dots, rects, ellipse, cells, mosaic, strips, hist, pull, stop, law, balance, board, hats, paths, days, data };
 
 const share = (p) => { if (number(p) < 0 || p > 1) throw new Error(T`Вероятность лежит от 0 до 1`); return p; };
 export const language = {
@@ -40,9 +41,9 @@ export const language = {
 };
 
 /** Figures that change when the experiments are thrown, and the name of their motion. */
-const THROWN = ['hist', 'cells', 'mosaic', 'board', 'hats', 'pull', 'stop', 'dots', 'level', 'rects', 'funnel', 'intervals', 'groups', 'fan'], OTHER_MOTION = { walk: () => T`Идти`, ruin: () => T`Играть`, paths: () => T`Перебрать пути`, days: () => T`Впускать по одному` };
+const THROWN = ['hist', 'cells', 'mosaic', 'board', 'hats', 'pull', 'stop', 'dots', 'level', 'rects', 'funnel', 'intervals', 'credible', 'groups', 'fan'], OTHER_MOTION = { weigh: () => T`Взвесить`, update: () => T`Добавлять данные`, shrink: () => T`Стянуть`, em: () => T`Шагать`, chain: () => T`Идти`, walk: () => T`Идти`, ruin: () => T`Играть`, paths: () => T`Перебрать пути`, days: () => T`Впускать по одному` };
 /** Figures that need no axes. */
-const BARE = ['intervals', 'paths', 'days', 'hats', 'stop'];
+const BARE = ['intervals', 'credible', 'shrink', 'paths', 'days', 'hats', 'stop'];
 
 export const subject = {
   id: 'chance', label: 'Случай', title: 'События и случайные величины: точный ответ и тысяча опытов', layout: 'under',
@@ -55,7 +56,7 @@ export const subject = {
   options: [
     { key: 'seed', label: 'Бросить заново', title: 'Другие опыты с той же сценой', value: 1, next: true, when: random },
     { key: 'many', label: 'Опытов', title: 'Сколько раз повторить опыт', value: 1000, choices: [[100, '100'], [1000, '1000'], [10000, '10000 опытов']], when: random },
-    { key: 'exact', label: 'Точный ответ', title: 'Показать оранжевым, куда должны прийти столбики', value: true, when: (items) => items.some((it) => ['hist', 'pull', 'dots', 'level', 'cut', 'funnel', 'walk', 'fan'].includes(it.shape?.type)) },
+    { key: 'exact', label: 'Точный ответ', title: 'Показать оранжевым, куда должны прийти столбики', value: true, when: (items) => items.some((it) => ['hist', 'pull', 'dots', 'level', 'cut', 'funnel', 'walk', 'fan', 'chain'].includes(it.shape?.type)) },
   ],
 
   draws: (it) => it.kind === 'shape',
@@ -75,7 +76,7 @@ export const subject = {
     return { runs: has(THROWN) ? T`Бросать` : OTHER_MOTION[types.find((type) => OTHER_MOTION[type])]?.() ?? '' };
   },
 
-  panels: { order: orderPanel, sum: sumPanel, image: imagePanel, level: levelPanel, cut: cutPanel, funnel: funnelPanel, likelihood: likelihoodPanel, slopes: slopePanel },
+  panels: { order: orderPanel, sum: sumPanel, image: imagePanel, level: levelPanel, cut: cutPanel, funnel: funnelPanel, likelihood: likelihoodPanel, slopes: slopePanel, em: emPanel, chain: chainPanel },
 };
 
-function random(items) { return items.some((it) => isHidden(it.value) || ['mosaic', 'days', 'stop', 'walk', 'ruin', 'fan'].includes(it.shape?.type)); }
+function random(items) { return items.some((it) => isHidden(it.value) || ['mosaic', 'days', 'stop', 'walk', 'ruin', 'fan', 'credible', 'shrink', 'em', 'chain'].includes(it.shape?.type)); }

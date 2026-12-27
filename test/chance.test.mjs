@@ -159,6 +159,38 @@ test('statistics: samples, exact laws of the mean and the variance, relabeling, 
   near(Number(/опытах ([\d.]+)/.exec(subject.describe(last('fan(0.5, 1, 1, 10, 3)'), null, { seed: 1, many: 1000 })[0])[1]), last('fan(0.5, 1, 1, 10, 3)').shape.sd, 0.01);
 });
 
+test('Bayes: a random parameter, weights, curves of opinion, bets', () => {
+  const Q = 'Q = beta(1, 1)', K = 'K = binomial(10, Q)';
+  for (const [rows, value, eps] of [[[Q, K, 'P(K = 7)'], 1 / 11, 1e-7], [[Q, K, 'E(Q | K = 7)'], 2 / 3, 1e-7], [[Q, K, 'sd(Q | K = 7)'], Math.sqrt(32 / (144 * 13)), 1e-6], [['Q = beta(8, 4)', 'C1 = coin(Q)', 'C2 = coin(Q)', 'P(C2 = 1 | C1 = 1)'], 9 / 13, 1e-7]]) near(last(...rows).value, value, eps);
+  const shape = last('Q = uniform(0, 1)', K, 'hist(Q | K = 7)').shape.law, exactly = L.betaLaw(8, 4); for (const x of [0.2, 0.45, 0.7, 0.9]) near(shape.pdf(x), exactly.pdf(x), 2e-3); // smooth, no comb
+  const level = last('M = normal(500, 20)', 'X = normal(M, 50)', 'hist(M | X > 580)').shape.law; near(level.mean, 514.309, 0.01); near(level.pdf(514), 0.02123077, 1e-4);
+  near(last('weigh((1, 1, 1), (0.1, 0.2, 0.7))').shape.after[2], 0.7, 1e-12);
+  const says = (row) => [subject.describe(last(row), null, { seed: 1, many: 1000, exact: true })].flat().join(' ').replaceAll('−', '-').match(/-?\d+(\.\d+)?/g).map(Number);
+  const curves = says('update(coin(x), (1, 0, 1, 1, 1, 0, 1, 1, 0, 1), beta(1, 1), 0, 1)'); near(curves[0], 2 / 3, 1e-4); near(curves[1], 0.131, 1e-3); near(curves[2], 0.7, 1e-4);
+  assert.deepEqual(says('update(coin(x), (0, 0, 0, 1, 1, 1, 1, 1, 1, 1), beta(1, 1), 0, 1)'), curves); // the order means nothing
+  const [m, s] = says('update(normal(x, 5), (181, 179), normal(170, 10), 100, 250)'), w = 1 / 100 + 2 / 25; near(m, (170 / 100 + 360 / 25) / w, 0.05); near(s, 1 / Math.sqrt(w), 5e-3);
+  const { p, q } = last('bets(binomial(100, 0.5), binomial(100, uniform(0, 1)), 60)').shape; near(q, 1 / 101, 1e-7); near(p, 0.010843866711637987, 1e-12);
+  const [top, middle, mean] = last('marks(beta(3, 9))').shape.places; near(top, 0.2, 1e-6); near(L.betaLaw(3, 9).cdf(middle), 0.5, 1e-9); near(mean, 0.25, 1e-12);
+});
+
+test('Bayes: intervals cover on average over the prior; groups pulled together err less', () => {
+  const says = (row, seed) => [subject.describe(last(row), null, { seed, many: 10000, exact: true })].flat().join(' ').match(/\d+(\.\d+)?/g).map(Number);
+  for (const row of ['credible(20, 0.95, 1, 1)', 'credible(20, 0.95, 3, 9)', 'credible(5, 0.8, 1, 1)']) near(says(row, 2)[0], row.includes('0.8') ? 0.8 : 0.95, 0.025);
+  for (let seed = 1; seed < 6; seed++) { const [, , , raw, near_] = says('shrink(500, 20, 100)', seed); assert.ok(near_ < raw / 2); }
+  const it = last('fan(0.5, 1, 1, 10, 3, 20)').shape, square = 2 * 9 * (1 + 49 / 81 + 25 / 81 + 9 / 81 + 1 / 81); near(it.usual, (0.5 * square) / (square + 20), 1e-9);
+});
+
+test('EM never loses likelihood; the walk of Metropolis comes to the curve', () => {
+  for (const row of ['em((0, 5), (1, 2), 30)', 'em((0, 5, 10), (9, 11, 2), 60)', 'em((0, 3), (3, 3.1), 60)', 'em((0, 5, 10), (4, 6), 40)']) for (let seed = 1; seed <= 25; seed++) {
+    const { shape } = last(row), { road } = subject.language.shapes.em.road(shape, seed); road.slice(1).forEach((r, k) => assert.ok(r.log >= road[k].log - 1e-9, `${row} ${seed} ${k}`));
+    near(road.at(-1).bells.reduce((a, b) => a + b.w, 0), 1, 1e-9);
+  }
+  const { shape } = last('chain(x^7 (1 - x)^3, 0.5, 0.35, 0, 1)'), all = []; near(shape.mean, 8 / 12, 1e-9); near(shape.sd, Math.sqrt(32 / (144 * 13)), 1e-9);
+  for (let seed = 1; seed <= 20; seed++) all.push(...subject.language.shapes.chain.road(shape, seed, 10000).places.slice(100));
+  const law = L.betaLaw(8, 4), m = all.reduce((a, b) => a + b) / all.length; near(m, 8 / 12, 2e-3); near(all.reduce((a, x) => a + (x - m) ** 2, 0) / all.length, 32 / (144 * 13), 4e-4);
+  for (const x of [0.4, 0.55, 0.7, 0.85]) near(all.filter((v) => v < x).length / all.length, law.cdf(x), 6e-3);
+});
+
 test('laws of computed values: their cdf and density', () => {
   const law = (...rows) => lawOf(last(...rows).value), Z = 'Z = normal(0, 1)', U = 'U = uniform(0, 1)', V = 'V = uniform(0, 1)';
   const square = law(U, 'U^2'), sum = law(U, V, 'U + V'), two = law(Z, 'W = normal(0, 1)', 'Z + 2 W');
