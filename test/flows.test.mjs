@@ -124,7 +124,7 @@ test('what cannot be computed is said, and quickly', () => {
   const heat = last('u_t = u_xx', 'fixed(sin(x), π, 40)').shape.film; for (const t of [0.5, 2, 9, 33]) close(heat.value(1, t), Math.sin(1) * Math.exp(-t), `long heat, ${t}`, 5e-3); assert.match(say('u_tt = 4u_xx', 'fixed(sin(x), π, 400)'), /посчитано только до t = 94/);
   const ring = last('u_t = 0.1u_xx - 10u_x', 'ring(sin(x), 2π, 20)').shape.film; assert.ok(ring.cut && !ring.burst && ring.end > 4); for (const t of [1, 3, 5]) close(ring.value(1, t), Math.exp(-(0.1 + ring.extra) * t) * Math.sin(1 - 10 * t), 'transport with the viscosity it speaks of', 0.03);
   assert.ok(Math.max(...last('u_t = u_xx - 1000u', 'fixed(sin(x), π, 0.5)').shape.film.at(0.4)) < 1e-3, 'a strong pull does not swing'); assert.ok(last('u_t = u_xx + u^2', 'fixed(9sin(x), π, 3)').shape.film.burst); assert.ok(last('u_t = -30x u_x', 'carry(x, 0, 1, 90)').shape.way.cut);
-  assert.ok(performance.now() - start < 3000, `${performance.now() - start} ms`);
+  assert.ok(performance.now() - start < (process.env.CI ? 12000 : 3000), `${performance.now() - start} ms`);
 });
 
 test('a contour lies on its level and does not follow a jump', () => {

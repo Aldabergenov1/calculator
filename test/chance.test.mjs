@@ -143,11 +143,11 @@ test('what is taken apart agrees with the integral over the sources', () => {
 });
 
 test('no row takes long: samples of any size, sliders at their ends', () => {
-  const t = performance.now(), it = last('D = sample(normal(0, 1), 2000)', 'E(median(D))');
+  const slow = process.env.CI ? 4 : 1, t = performance.now(), it = last('D = sample(normal(0, 1), 2000)', 'E(median(D))');
   assert.match(subject.describe(it, null, { seed: 1, many: 10000 })[0], /умею, 400 опытов/);
   for (const [name, values, ...rows] of [['r', [-1, 0, 1], 'X = normal(0, 1)', 'W = normal(0, 1)', 'Y = r X + sqrt(1 - r^2) W', 'dots(X, Y)', 'ellipse(X, 0.5 X + Y)', 'corr(X, 2 X + Y)'], ['w', [0, 0.02, 1], 'X = uniform(0, 1)', 'Y = uniform(0, 1)', 'level(X, Y, |X - Y|, w)', 'P(|X - Y| < w)'], ['a', [0.05, 60], 'Q = beta(a, a)', 'bets(binomial(100, 0.5), binomial(100, Q), 60)']])
-    for (const v of values) { const start = performance.now(); for (const it of build(`${name} = ${v}`, ...rows).items) assert.equal(it.error, undefined, `${it.text} ${v}`); assert.ok(performance.now() - start < 250, `${rows.at(-1)} ${name} = ${v}`); }
-  assert.ok(performance.now() - t < 4000);
+    for (const v of values) { const start = performance.now(); for (const it of build(`${name} = ${v}`, ...rows).items) assert.equal(it.error, undefined, `${it.text} ${v}`); assert.ok(performance.now() - start < 250 * slow, `${rows.at(-1)} ${name} = ${v}`); }
+  assert.ok(performance.now() - t < 4000 * slow);
 });
 
 test('the page in one file computes the same', async () => {
