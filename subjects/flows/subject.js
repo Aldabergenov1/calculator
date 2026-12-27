@@ -8,10 +8,12 @@ import { PARAMETER, diagramPanel, hillPanel } from './axis.js';
 import { graph, rate, shared } from './base.js';
 import { CHAOS, sectionPanel, spreadPanel, treePanel } from './chaos.js';
 import { bodiesPanel } from './coupled.js';
+import { FLUID } from './fluid.js';
 import { FIELD, areasPanel, changePanel, errorsPanel, gapPanel, slopePanel } from './line.js';
 import { LINEARITY, tracePanel } from './linearity.js';
 import { NONLINEAR, lensPanel, pendulumPanel } from './nonlinear.js';
 import { PLANE, kicksPanel, responsePanel, rootsPanel, springPanel } from './planar.js';
+import { RODS, sinesPanel, stripPanel } from './rod.js';
 import { equations } from './systems.js';
 import { timePanel } from './time.js';
 import { EXAMPLES } from './examples.js';
@@ -19,11 +21,11 @@ import { GUIDE } from './guide.js';
 import './i18n.js';
 
 const shapes = { // in the order of drawing
-  ...CHAOS.shapes, ...NONLINEAR.shapes, ...LINEARITY.shapes, ...FIELD, ...PARAMETER, ...PLANE,
+  ...FLUID.shapes, ...RODS.shapes, ...CHAOS.shapes, ...NONLINEAR.shapes, ...LINEARITY.shapes, ...FIELD, ...PARAMETER, ...PLANE,
   picard: shared('picard', [2, 3], { color: undefined }), orbit: shared('orbit', [1, 3]),
 };
 const functions = {
-  ...LINEARITY.functions, ...NONLINEAR.functions, ...CHAOS.functions,
+  ...LINEARITY.functions, ...NONLINEAR.functions, ...CHAOS.functions, ...RODS.functions, ...FLUID.functions,
   flow: { args: 2, field: true, f: (system, p, t) => system.flow(p, t) },
 };
 export const language = { shapes, equations, graph: { name: 'y', of: ['x'] }, functions };
@@ -37,7 +39,7 @@ export const subject = {
   guide: GUIDE,
   sample: "y' = x - y",
   reservedColors: 2,
-  keys: [["y'", "y' = "], ["x'", "x' = "], ["x''", "x'' = "], ['x²', '^2'], ['√', 'sqrt('], ['π', 'π'], ['θ', 'θ'], ['eˣ', 'exp('], ['( , )', '(0, 1)']],
+  keys: [["y'", "y' = "], ["x'", "x' = "], ["x''", "x'' = "], ['uₜ', 'u_t = '], ['uₓₓ', 'u_xx'], ['x²', '^2'], ['√', 'sqrt('], ['π', 'π'], ['θ', 'θ'], ['eˣ', 'exp('], ['( , )', '(0, 1)']],
   options: [{ key: 'space', label: '3D', title: 'Показать пространство, поворачивается мышкой', value: false, when: (items) => items.some((it) => it.kind === 'rate' && it.name === "z'") }],
   solid: ({ space }) => space,
   turn: { yaw: 0.6, tilt: 0.25 },
@@ -54,7 +56,7 @@ export const subject = {
     return { runs: runs === 'along' ? T`Провести` : runs ? T`Пустить` : '' };
   },
 
-  panels: { slope: slopePanel, time: timePanel, change: changePanel, areas: areasPanel, gap: gapPanel, errors: errorsPanel, diagram: diagramPanel, hill: hillPanel, spring: springPanel, roots: rootsPanel, trace: tracePanel, bodies: bodiesPanel, lens: lensPanel, pendulum: pendulumPanel, spread: spreadPanel, section: sectionPanel, tree: treePanel, response: responsePanel, kicks: kicksPanel },
+  panels: { slope: slopePanel, time: timePanel, change: changePanel, areas: areasPanel, gap: gapPanel, errors: errorsPanel, diagram: diagramPanel, hill: hillPanel, spring: springPanel, roots: rootsPanel, trace: tracePanel, bodies: bodiesPanel, lens: lensPanel, pendulum: pendulumPanel, spread: spreadPanel, section: sectionPanel, tree: treePanel, strip: stripPanel, sines: sinesPanel, response: responsePanel, kicks: kicksPanel },
   draws: (it) => (it.kind !== 'func' || isGraph(it)) && !isMatrix(it.value), // a matrix is a number for other rows
   colorOf: (it) => (it.kind === 'rate' ? rate() : undefined),
   readout: (z, { scene }) => scene.system?.readout?.(z) ?? '',

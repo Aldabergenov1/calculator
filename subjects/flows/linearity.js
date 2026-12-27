@@ -14,12 +14,20 @@ function linearOf({ still, moving }) {
   return fits ? J.map((row) => row.map((x) => (Math.abs(x - Math.round(x)) < 1e-8 ? Math.round(x) : x))) : null;
 }
 /** Where the flow brings points in the time t: a function of a point. */
+/** One step of Runge and Kutta from the state p at the moment s. */
+const rungeStep = (F, s, p, h) => { const a = F(s, p), go = (d, c) => [p[0] + c * d[0], p[1] + c * d[1]], b = F(s + h / 2, go(a, h / 2)), c = F(s + h / 2, go(b, h / 2)), d = F(s + h, go(c, h)); return [p[0] + (h / 6) * (a[0] + 2 * b[0] + 2 * c[0] + d[0]), p[1] + (h / 6) * (a[1] + 2 * b[1] + 2 * c[1] + d[1])]; };
+/** Many points that go together for the time long: a function of time. The way is computed once, a moment between two steps costs one more step. */
+function crowd(system, points, long) {
+  if (linearOf(system)) return (t) => points.map(flowMap(system, t));
+  const n = Math.max(1, Math.min(90, Math.ceil(Math.abs(long) * 14))), h = long / n || 1, all = [points]; for (let k = 0; k < n; k++) all.push(all[k].map((p) => { const q = rungeStep(system.F, k * h, p, h); return q.every((x) => Math.abs(x) < 1e6) ? q : [NaN, NaN]; }));
+  return (t) => { const k = Math.max(0, Math.min(n, Math.floor(t / h + 1e-9))), rest = t - k * h; return Math.abs(rest) < 1e-9 ? all[k] : all[k].map((p) => rungeStep(system.F, k * h, p, rest)); };
+}
 export function flowMap(system, t) {
   const A = linearOf(system);
   if (A) { const M = expm(scaled(A, t)); return (p) => apply(M, p); }
   const n = Math.max(1, Math.min(90, Math.ceil(Math.abs(t) * 14))), h = t / n, { F } = system;
   return (p) => {
-    for (let k = 0; k < n; k++) { const s = k * h, a = F(s, p), go = (d, c) => [p[0] + c * d[0], p[1] + c * d[1]], b = F(s + h / 2, go(a, h / 2)), c = F(s + h / 2, go(b, h / 2)), d = F(s + h, go(c, h)); p = [0, 1].map((i) => p[i] + (h / 6) * (a[i] + 2 * b[i] + 2 * c[i] + d[i])); if (!p.every((x) => Math.abs(x) < 1e6)) return [NaN, NaN]; }
+    for (let k = 0; k < n; k++) { p = rungeStep(F, k * h, p, h); if (!p.every((x) => Math.abs(x) < 1e6)) return [NaN, NaN]; }
     return p;
   };
 }
@@ -58,7 +66,7 @@ export const LINEARITY = {
     }),
     drop: only('plane', { // a drop with the center p and the radius r
       args: 3, color: body,
-      make([p, r, time], system) { const c = pair(p), R = number(r), long = number(time), rim = Array.from({ length: 90 }, (_, k) => [c[0] + R * Math.cos((2 * Math.PI * k) / 90), c[1] + R * Math.sin((2 * Math.PI * k) / 90)]), at = (t) => rim.map(flowMap(system, t)); return { rim, at, long, runs: true, area: (t) => areaInside(at(t)) }; },
+      make([p, r, time], system) { const c = pair(p), R = number(r), long = number(time), rim = Array.from({ length: 90 }, (_, k) => [c[0] + R * Math.cos((2 * Math.PI * k) / 90), c[1] + R * Math.sin((2 * Math.PI * k) / 90)]), at = crowd(system, rim, long); return { rim, at, long, runs: true, area: (t) => areaInside(at(t)) }; },
       describe: ({ area, long }) => T`площадь капли: сначала ${show(area(0), 4)}, при t = ${show(long, 3)} уже ${show(area(long), 4)}`,
       draw(plane, { rim, at, long }, { s }) { plane.line(rim, { closed: true, color: colors.label, width: 1.4, dash: [4, 5] }); plane.line(at(long * s), { closed: true, fill: body(), color: body(), width: 2, alpha: 0.5 }); },
     }),

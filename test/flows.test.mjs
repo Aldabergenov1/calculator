@@ -7,6 +7,7 @@ import { attracts, zeros } from '../subjects/flows/base.js';
 import { eigenvector, expm, roots2 } from '../subjects/flows/linear.js';
 import { equilibria } from '../subjects/flows/planar.js';
 import { sectionPoints, stable3 } from '../subjects/flows/chaos.js';
+import { chain, characteristics, diffuse, onPlate, pipeOf, plain, plateOf, sineSeries, vibrate } from '../subjects/flows/pde.js';
 import { harness } from './harness.mjs';
 
 const { close, last, scene } = harness('flows');
@@ -92,6 +93,26 @@ test('chaos: Lorenz, twins, a section, a map', () => {
   const { shape } = last(...lorenz, 'twins((1, 1, 20), 0.000001, 25)'); assert.ok(shape.far(0) < 1.1e-6 && Math.max(...[20, 21, 22, 23, 24, 25].map(shape.far)) > 1); const J = (r) => [[-10, 10, 0], [1, -1, -Math.sqrt((8 / 3) * (r - 1))], [Math.sqrt((8 / 3) * (r - 1)), Math.sqrt((8 / 3) * (r - 1)), -8 / 3]]; assert.ok(stable3(J(24.7)) && !stable3(J(24.8)));
   const twice = sectionPoints(last("x'' = -x - 0.3x' + cos(2t)", 'section((1, 0), π, 20)').shape); close(twice[0], twice.at(-1), 'one point for a period of the force', 1e-3); assert.ok(scene(["x'' = -x", 'section((1, 0), π, 20)']).items[1].error);
   const two = last('r = 3.2', 'ladder(r x (1 - x), 0.2, 300)').shape.all; close([...two.slice(-2)].sort(), [0.5130445, 0.7994555], 'a cycle of two', 1e-6);
+});
+
+test('heat, waves and steep walls against exact answers', () => {
+  const heat = (u, p, q) => q, two = (x, t) => Math.exp(-t) * Math.sin(x) + Math.exp(-9 * t) * Math.sin(3 * x), rod = diffuse(heat, (x) => two(x, 0), Math.PI, 1, 'fixed'); for (const t of [0.05, 0.3, 1]) close(rod.value(1, t), two(1, t), `a rod, ${t}`, 3e-4);
+  const closed = diffuse(heat, (x) => (x > 1 && x < 2 ? 1 : 0), Math.PI, 1, 'free'); close(closed.total(1), closed.total(0), 'nothing is lost', 1e-9); assert.ok(closed.at(0.01).every((v) => v > -1e-3 && v < 1.001)); close(diffuse(heat, Math.sin, 2 * Math.PI, 1, 'ring').value(1, 1), Math.exp(-1) * Math.sin(1), 'a ring', 1e-4);
+  close(diffuse((u, p, q) => q + 2, () => 0, 1, 3, 'fixed').value(0.5, 3), 0.25, 'a channel comes to a parabola', 1e-6); assert.throws(() => diffuse((u, p, q) => -q, Math.sin, 1, 1, 'fixed'), /отрицательный/); assert.ok(diffuse((u) => u * u, () => 1, 1, 3, 'free').burst);
+  const nu = 0.05, burgers = diffuse((u, p, q) => nu * q - u * p, Math.sin, 2 * Math.PI, 3, 'ring'), exact = (x, t) => { let a = 0, b = 0; for (let k = -4000; k <= 4000; k++) { const e = k * 0.004, w = Math.exp(-(e * e) / (4 * nu * t) + (Math.cos(x - e) - 1) / (2 * nu)); a += (e / t) * w; b += w; } return a / b; }; for (const x of [1, 2.5, 3]) close(burgers.value(x, 2), exact(x, 2), `Burgers, ${x}`, 3e-3);
+  const wall = diffuse((u, p, q) => 0.03 * q - u * p, (x) => 1 - Math.tanh((x - 2) / 0.06), 8, 3, 'fixed'), place = (t) => wall.at(t).findIndex((v) => v < 1) * wall.dx; close((place(3) - place(1)) / 2, 1, 'the speed of a wall from 2 to 0', 0.03); const thin = diffuse((u, p) => -u * p, Math.sin, 2 * Math.PI, 3, 'ring'); assert.ok(thin.extra > 0 && thin.at(3).every((v) => Math.abs(v) < 1.01), 'a wall without viscosity does not break the picture');
+  const h = (x) => Math.exp(-20 * (x - 1.5) ** 2), string = vibrate((u, p, q) => q, h, () => 0, Math.PI, 2 * Math.PI, 'fixed'); close(string.value(1, 0.5), (h(1.5) + h(0.5)) / 2, 'd’Alembert', 2e-3); close(string.value(Math.PI - 1.5, Math.PI), -1, 'upside down', 2e-3); close(string.value(1.5, 2 * Math.PI), 1, 'back again', 2e-3); close(vibrate((u, p, q) => 4 * q, () => 0, Math.sin, Math.PI, 3, 'fixed').value(1, 1), Math.sin(1) * Math.sin(2) / 2, 'a blow', 1e-4);
+});
+
+test('beads, characteristics, sines, a plate, a pipe', () => {
+  const burgers = (u, p, q) => 0.1 * q - u * p + 2, uneven = (u, p, q, x) => (1 + x) * q, cubic = (u, p, q) => q + u - u ** 3; assert.notEqual(plain(burgers), burgers); close(plain(burgers)(2, 3, 4, 1, 1), burgers(2, 3, 4), 'without the tree'); assert.equal(plain(uneven), uneven); assert.equal(plain(cubic), cubic); assert.ok(plain((u, p, q, x, t) => q * Math.cos(t))(0, 0, 1, 0, 2) < 0);
+  const heat = (u, p, q) => q, tame = chain(heat, Math.sin, Math.PI, 9, 0.04, 2, true), wild = chain(heat, (x) => Math.max(0, 1 - Math.abs(x - 1.5)), Math.PI, 9, 0.08, 6, true); assert.ok(tame.number < 0.5 && Math.abs(tame.us.at(-1)[5]) < 1); assert.ok(wild.number > 0.5 && Math.max(...wild.us.at(-1).map(Math.abs)) > 1e3); assert.ok(Math.max(...chain(heat, Math.sin, Math.PI, 9, 5, 50, false).us.at(-1)) < 0.01, 'implicit steps are stable');
+  close(characteristics((u, p) => -u * p, Math.sin, 0, 2 * Math.PI, 2).fold, 1, 'the wave folds', 1e-3); const far = characteristics((u, p, q, x) => -x * p, (x) => x, 0, 1, 1); close(far.at(1).at(-1), [Math.E, 1], 'a changing speed', 1e-6); assert.equal(far.fold, null); assert.throws(() => characteristics((u, p) => p * p, Math.sin, 0, 1, 1), /carry/);
+  close(sineSeries((x) => x, Math.PI, 4), [2, -1, 2 / 3, -1 / 2], 'x in sines', 1e-6); close(last('coef(x (π - x), π, 3)').value, 8 / (27 * Math.PI), 'a parabola', 1e-6); const { shape } = last('u_t = 2u_xx - u', 'sines(sin(x) + 3sin(2x), π, 3, 1)'); close(shape.now(0.5).slice(0, 2), [Math.exp(-1.5), 3 * Math.exp(-4.5)], 'each fades in its own way', 1e-6); close(last('u_tt = 4u_xx', 'sines(sin(3x), π, 3, 1)').shape.now(0.2)[2], Math.cos(1.2), 'and swings', 1e-6);
+  const plate = plateOf((x, y) => Math.sin(x) * Math.sin(y), Math.PI, 1, 1, 0); close(onPlate(plate.at(0.5), plate.h, [1, 1]), Math.exp(-1) * Math.sin(1) ** 2, 'a plate', 1e-3); for (const [q, t] of [[[1, 1.3], 0.2], [[0.01, 3.1], 0.7]]) close(plate.probe(q)(t), onPlate(plate.at(t), plate.h, q), 'one point', 1e-9); const calm = last('u_t = u_xx + u_yy', 'plate(x^2 - y^2 + 3sin(π x) sin(π y), 1, 3, (0.5, 0.3))').shape; close(calm.value([0.5, 0.25], 3), 0.1875, 'a harmonic function', 1e-6); close(calm.around(3), calm.value(calm.at, 3), 'the mean', 1e-3);
+  const own = pipeOf(4, 0.5, 1, 8); close(own.at(8)[0], 2, 'Poiseuille on the axis', 1e-5); close(own.at(8)[30], 1.5, 'halfway', 1e-5); close(own.flux(8), Math.PI, 'the flow rate', 1e-3);
+  assert.equal(last("x' = sin(x) cos(y)", "y' = -cos(x) sin(y)", 'curl((π/2, π/2))').value, 2); const cube = last("x' = x", "y' = -y", 'parcel((1, 2), 1)').shape; close(cube.push(0, [1, 2]), [1, 2], 'a steady flow still accelerates', 1e-5); close(cube.way.at(-1), [Math.E, 2 / Math.E], 'the way', 1e-5);
+  assert.match(scene(['u_t = u_xx + x', 'plate(x + y, 1, 1, (0.5, 0.5))']).items[1].error, /u_yy/); assert.match(scene(['u_t = u_xx', "x' = 1"]).items[0].error, /вместе/); assert.match(scene(['u_t = x u_xx', 'sines(x, 1, 3, 1)']).items[1].error, /постоянными/);
 });
 
 test('a contour lies on its level and does not follow a jump', () => {
