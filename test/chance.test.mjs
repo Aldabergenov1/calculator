@@ -112,6 +112,7 @@ test('continuous values: one and two sources, conditions, means, tails', () => {
     [[Z, 'E(Z | Z > 1)'], Math.exp(-0.5) / Math.sqrt(2 * Math.PI) / phi(-1), 1e-4], [[Z, 'Var(3 Z + 1)'], 9, 1e-6], [[U, 'Var(U)'], 1 / 12, 1e-12], [[U, 'E(U^2)'], 1 / 3, 1e-6], [[U, 'E(U > 0.3)'], 0.7, 1e-6],
     [['T = exponential(2)', 'P(T > 1)'], Math.exp(-2), 1e-9], [['T = exponential(2)', 'P(T > 1.5 | T > 0.5)'], Math.exp(-2), 1e-9], [[U, 'P(-ln(U) > 1)'], Math.exp(-1), 1e-9],
     [[U, V, 'P(U + V < 0.5)'], 0.125, 1e-6], [[U, V, 'P(|U - V| < 0.25)'], 7 / 16, 1e-6], [[U, V, 'E(max(U, V))'], 2 / 3, 1e-4], [[Z, W, 'P(Z + W > 1)'], phi(-Math.SQRT1_2), 1e-6], [[Z, W, 'P(Z > 0, W > 0)'], 0.25, 1e-6], [[Z, W, 'corr(Z, 0.6 Z + 0.8 W)'], 0.6, 1e-6], [[Z, W, 'P(Z > 0 | W > Z)'], 0.25, 1e-6],
+    [[U, V, 'P(max(U, V) > 0.5, min(U, V) < 0.5, |U - V| < 0.5)'], 0.25, 2e-5], [[Z, W, 'E(0.6 Z + 0.8 W | 1.99 < Z < 2.01)'], 1.2, 1e-4], [[W, Z, 'E(0.6 Z + 0.8 W | 1.99 < Z < 2.01)'], 1.2, 1e-4],
     [[U, V, 'Cov(U, U V)'], 1 / 24, 1e-6], [['X = die(6)', U, 'P(X + U > 6.5)'], 1 / 12, 1e-7], [['p = beta(1, 1)', 'K = binomial(10, p)', 'P(K = 7)'], 1 / 11, 1e-6], [['p = beta(1, 1)', 'K = binomial(10, p)', 'E(p | K = 7)'], 8 / 12, 1e-5], [['p = beta(1, 1)', 'K = binomial(10, p)', 'E(K)'], 5, 1e-5],
   ]) { const it = last(...rows); near(it.value, value, eps); }
   const error = (...rows) => build(...rows).items.at(-1).error;
@@ -123,6 +124,14 @@ test('quantiles, the gap between buses, strips keep their areas', () => {
   const lines = subject.describe(last('stop(0.5)'), null, { seed: 1, many: 10000 }), [gap, wait] = [/опытах ([\d.]+)/.exec(lines[0])[1], /опытах ([\d.]+)/.exec(lines[1])[1]].map(Number);
   near(gap, 4, 0.15); near(wait, 2, 0.1);
   for (const { ends, tall, p } of last('strips(x^2, uniform(0, 1), 12, 0.4)').shape.list) { near((ends[1] - ends[0]) * tall, p, 1e-12); near(p, 1 / 12, 1e-12); }
+});
+
+test('two values: the mean under X = x, the long axis of a cloud', () => {
+  const X = 'X = normal(0, 1)', E = 'E1 = normal(0, 1)', it = last(X, E, 'cut(X, X^2 + E1, 1.5)').shape;
+  for (const [x, m] of it.road) near(m, x * x, 1e-6);
+  near(last('X = uniform(0, 1)', 'Y = uniform(0, 1)', 'cut(X, max(X, Y), 0.5)').shape.handles[0].at[1], (1 + 0.25) / 2, 1e-4);
+  const { turn, long, short } = last(X, E, 'ellipse(X, 0.6 X + 0.8 E1)').shape;
+  near(turn, Math.PI / 4, 1e-6); near(long ** 2, 1.6, 1e-6); near(short ** 2, 0.4, 1e-6);
 });
 
 test('laws of computed values: their cdf and density', () => {

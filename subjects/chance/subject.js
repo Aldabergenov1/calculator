@@ -4,6 +4,7 @@
 import { T } from '../../engine/i18n.js';
 import { paint } from '../../engine/figures.js';
 import { isHidden, number } from '../../engine/values.js';
+import { cut, cutPanel, dots, ellipse, level, levelPanel, rects } from './cloud.js';
 import { balance, board, hats } from './steps.js';
 import { days, paths } from './count.js';
 import { imagePanel, pull, quantile, stop, strips } from './continuous.js';
@@ -16,7 +17,7 @@ import { EXAMPLES } from './examples.js';
 import { GUIDE } from './guide.js';
 import './i18n.js';
 
-const shapes = { cells, mosaic, strips, hist, pull, stop, law, balance, board, hats, paths, days };
+const shapes = { level, cut, dots, rects, ellipse, cells, mosaic, strips, hist, pull, stop, law, balance, board, hats, paths, days };
 
 const share = (p) => { if (number(p) < 0 || p > 1) throw new Error(T`Вероятность лежит от 0 до 1`); return p; };
 export const language = {
@@ -36,7 +37,7 @@ export const language = {
 };
 
 /** Figures that change when the experiments are thrown, and the name of their motion. */
-const THROWN = ['hist', 'cells', 'mosaic', 'board', 'hats', 'pull', 'stop'], OTHER_MOTION = { paths: () => T`Перебрать пути`, days: () => T`Впускать по одному` };
+const THROWN = ['hist', 'cells', 'mosaic', 'board', 'hats', 'pull', 'stop', 'dots', 'level', 'rects'], OTHER_MOTION = { paths: () => T`Перебрать пути`, days: () => T`Впускать по одному` };
 /** Figures that need no axes. */
 const BARE = ['paths', 'days', 'hats', 'stop'];
 
@@ -51,7 +52,7 @@ export const subject = {
   options: [
     { key: 'seed', label: 'Бросить заново', title: 'Другие опыты с той же сценой', value: 1, next: true, when: random },
     { key: 'many', label: 'Опытов', title: 'Сколько раз повторить опыт', value: 1000, choices: [[100, '100'], [1000, '1000'], [10000, '10000 опытов']], when: random },
-    { key: 'exact', label: 'Точный ответ', title: 'Показать оранжевым, куда должны прийти столбики', value: true, when: (items) => items.some((it) => ['hist', 'pull'].includes(it.shape?.type)) },
+    { key: 'exact', label: 'Точный ответ', title: 'Показать оранжевым, куда должны прийти столбики', value: true, when: (items) => items.some((it) => ['hist', 'pull', 'dots', 'level', 'cut'].includes(it.shape?.type)) },
   ],
 
   draws: (it) => it.kind === 'shape',
@@ -71,7 +72,7 @@ export const subject = {
     return { runs: has(THROWN) ? T`Бросать` : OTHER_MOTION[types.find((type) => OTHER_MOTION[type])]?.() ?? '' };
   },
 
-  panels: { order: orderPanel, sum: sumPanel, image: imagePanel },
+  panels: { order: orderPanel, sum: sumPanel, image: imagePanel, level: levelPanel, cut: cutPanel },
 };
 
 function random(items) { return items.some((it) => isHidden(it.value) || ['mosaic', 'days', 'stop'].includes(it.shape?.type)); }
