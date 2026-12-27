@@ -2,11 +2,12 @@
 
 **[Open the site](https://aldabergenov1.github.io/calculator/)**
 
-A calculator that draws what you type. One program, three modes:
+A calculator that draws what you type. One program, several modes:
 
 - **Functions**: graphs, tangents, areas, series, differential equations. The picture under the graph shares its x axis, so the slope of one is the height of the other.
 - **Matrices**: a matrix moves the plane or space; kernels, eigenvectors, least squares, singular values.
 - **Surfaces**: a map with level lines beside the same land in space; gradients, multiple integrals, vector fields.
+- **Trajectories**: differential equations typed as they are written, `y' = x - y`: the field of slopes, a solution through a point that can be dragged, and what happens after a change of the unknown.
 
 Points can be dragged, every scene is a link, any step can be undone. In Russian and English, on a computer and on a phone.
 

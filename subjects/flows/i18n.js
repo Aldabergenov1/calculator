@@ -1,0 +1,39 @@
+// Translations of everything the subject writes. The Russian string is the key, substitutions are written as {}.
+// Strings of the workbench itself are in engine/i18n.js.
+import { addTranslations } from '../../engine/i18n.js';
+export const EN = addTranslations({
+  // errors
+  'Так уравнения вместе не решаются. Напиши одно: y\' = x - y': 'These equations cannot be solved together. Write one: y\' = x - y',
+  'Нужно уравнение: напиши строку y\' = x - y': 'An equation is needed: write a row y\' = x - y',
+  'Решение слишком быстро растёт': 'The solution grows too fast',
+  'Решение туда не доходит: оно кончается у {}': 'The solution does not get there: it ends near {}',
+  'Уравнение другое: нужно y\' = f(x) h(y)': 'The equation is different: it has to be y\' = f(x) h(y)',
+  // lines under the rows
+  'живёт при {} < x < {}': 'lives for {} < x < {}', 'живёт при x > {}': 'lives for x > {}', 'живёт при x < {}': 'lives for x < {}',
+  'последняя точка {}': 'the last point is {}', 'на линии F = {}': 'on the line F = {}',
+  'разность: при x = {} она {}, при x = {} уже {}': 'the difference: at x = {} it is {}, at x = {} already {}',
+  'не решение: при x = {} наклон кривой {}, а поля {}': 'not a solution: at x = {} the slope of the curve is {}, of the field {}',
+  'решение: наклон везде как у поля': 'a solution: the slope is that of the field everywhere',
+  // panels and motion
+  'Пустить': 'Let it go', 'Провести': 'Move along',
+  'После замены': 'After the change', 'То же поле, но по высоте отложена новая неизвестная': 'The same field with the new unknown as the height',
+  'Напиши change(u), и здесь появится поле для u.': 'Write change(u), and the field for u will appear here.', 'По высоте отложена новая неизвестная u': 'The height is the new unknown u',
+  'Две площади': 'Two areas', 'Площадь под f(x) и площадь под 1/h(y) всё время равны': 'The area under f(x) and the area under 1/h(y) are always equal',
+  'Напиши areas(f, h, p, b), и здесь появятся две площади.': 'Write areas(f, h, p, b), and two areas will appear here.', 'Сюда решение не доходит.': 'The solution does not get here.', 'Обе площади равны {}': 'Both areas are {}',
+  'Разность': 'Difference', 'Разность двух решений': 'The difference of two solutions', 'Напиши gap(p, q), и здесь появится разность двух решений.': 'Write gap(p, q), and the difference of two solutions will appear here.',
+  '{}  наклон {}': '{}  slope {}',
+  // guide
+  'уравнение: поле наклонов': 'an equation: a field of slopes', 'решение через точку, точку можно тащить': 'the solution through a point, the point can be dragged',
+  'число: высота этого решения при x = 2': 'a number: the height of this solution at x = 2', 'слайдер': 'slider', 'график, чтобы сравнить с полем': 'a graph to compare with the field',
+  'идёт ли график f по полю': 'does the graph of f go along the field', 'где наклон поля равен 1': 'where the slope of the field is 1', 'два решения и расстояние между ними': 'two solutions and the distance between them',
+  'для y\' = u(x) h(y): две равные площади от точки p до x = b': 'for y\' = u(x) h(y): two equal areas from the point p to x = b', 'поле, если вместо y взять новую неизвестную x y': 'the field if the new unknown x y is taken instead of y',
+  'линия уровня функции F(x, y) через точку p': 'the level line of the function F(x, y) through the point p', 'третье приближение Пикара': 'the third approximation of Picard',
+  '8 шагов длины b: методы Эйлера, Хойна, Рунге–Кутты': '8 steps of length b: the methods of Euler, Heun, Runge and Kutta', 'точка, таскается мышкой': 'a point, drag it',
+  'Оранжевое — скорость: чёрточки поля. Синее — решение.': 'Orange is a rate: the marks of the field. Blue is a solution.',
+  // examples
+  'Брось точку в поле': 'Drop a point into the field', 'Тащи точку: решение само находит дорогу по чёрточкам. Кнопка внизу пускает точку вперёд.': 'Drag the point: the solution finds its way along the marks. The button below lets the point go.',
+  'Проверка подстановкой': 'A check by substitution', 'Оранжевые отрезки показывают, какой наклон требует поле. При любом C кривая идёт по ним.': 'The orange segments show the slope that the field asks for. For any C the curve goes along them.',
+  'Две равные площади': 'Two equal areas', 'Нажми «Провести». Площадь под f(x) и площадь под 1/h(y) растут вместе.': 'Press “Move along”. The area under f(x) and the area under 1/h(y) grow together.',
+  'Разность тает': 'The difference melts', 'Тащи обе точки: решения всегда сбегаются, справа видно, как быстро.': 'Drag both points: the solutions always come together, and the panel shows how fast.',
+  'Кривое поле стало простым': 'A curved field has become simple', 'Справа вместо y стоит 1/y: логистические кривые превратились в экспоненты.': 'The panel has 1/y instead of y: the logistic curves have turned into exponentials.',
+});
