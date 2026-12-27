@@ -6,6 +6,7 @@ import { paint } from '../../engine/figures.js';
 import { isMatrix, isVector } from '../../engine/values.js';
 import { PARAMETER, diagramPanel, hillPanel } from './axis.js';
 import { graph, rate, shared } from './base.js';
+import { CHAOS, sectionPanel, spreadPanel, treePanel } from './chaos.js';
 import { bodiesPanel } from './coupled.js';
 import { FIELD, areasPanel, changePanel, errorsPanel, gapPanel, slopePanel } from './line.js';
 import { LINEARITY, tracePanel } from './linearity.js';
@@ -18,11 +19,11 @@ import { GUIDE } from './guide.js';
 import './i18n.js';
 
 const shapes = { // in the order of drawing
-  ...NONLINEAR.shapes, ...LINEARITY.shapes, ...FIELD, ...PARAMETER, ...PLANE,
+  ...CHAOS.shapes, ...NONLINEAR.shapes, ...LINEARITY.shapes, ...FIELD, ...PARAMETER, ...PLANE,
   picard: shared('picard', [2, 3], { color: undefined }), orbit: shared('orbit', [1, 3]),
 };
 const functions = {
-  ...LINEARITY.functions, ...NONLINEAR.functions,
+  ...LINEARITY.functions, ...NONLINEAR.functions, ...CHAOS.functions,
   flow: { args: 2, field: true, f: (system, p, t) => system.flow(p, t) },
 };
 export const language = { shapes, equations, graph: { name: 'y', of: ['x'] }, functions };
@@ -37,9 +38,12 @@ export const subject = {
   sample: "y' = x - y",
   reservedColors: 2,
   keys: [["y'", "y' = "], ["x'", "x' = "], ["x''", "x'' = "], ['x²', '^2'], ['√', 'sqrt('], ['π', 'π'], ['θ', 'θ'], ['eˣ', 'exp('], ['( , )', '(0, 1)']],
-  options: [],
+  options: [{ key: 'space', label: '3D', title: 'Показать пространство, поворачивается мышкой', value: false, when: (items) => items.some((it) => it.kind === 'rate' && it.name === "z'") }],
+  solid: ({ space }) => space,
+  turn: { yaw: 0.6, tilt: 0.25 },
 
   draw(plane, now) {
+    if (now.options.space && !now.items.some((it) => it.name === "z'")) now.options.space = false; // the third equation is gone, and the switch with it
     const { items, scene: { system } } = now, equation = items.find((it) => it.kind === 'rate');
     if (equation && system) { plane.fade = equation.fade; system.draw(plane, now); plane.fade = 1; } else plane.axes();
     for (const it of items) if (isGraph(it)) { plane.fade = it.fade; plane.line(graph(plane, it.fn), { color: it.color }); }
@@ -50,7 +54,7 @@ export const subject = {
     return { runs: runs === 'along' ? T`Провести` : runs ? T`Пустить` : '' };
   },
 
-  panels: { slope: slopePanel, time: timePanel, change: changePanel, areas: areasPanel, gap: gapPanel, errors: errorsPanel, diagram: diagramPanel, hill: hillPanel, spring: springPanel, roots: rootsPanel, trace: tracePanel, bodies: bodiesPanel, lens: lensPanel, pendulum: pendulumPanel, response: responsePanel, kicks: kicksPanel },
+  panels: { slope: slopePanel, time: timePanel, change: changePanel, areas: areasPanel, gap: gapPanel, errors: errorsPanel, diagram: diagramPanel, hill: hillPanel, spring: springPanel, roots: rootsPanel, trace: tracePanel, bodies: bodiesPanel, lens: lensPanel, pendulum: pendulumPanel, spread: spreadPanel, section: sectionPanel, tree: treePanel, response: responsePanel, kicks: kicksPanel },
   draws: (it) => (it.kind !== 'func' || isGraph(it)) && !isMatrix(it.value), // a matrix is a number for other rows
   colorOf: (it) => (it.kind === 'rate' ? rate() : undefined),
   readout: (z, { scene }) => scene.system?.readout?.(z) ?? '',
