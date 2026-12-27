@@ -8,7 +8,9 @@ import { paintSurface } from './surface.js';
 
 /** f(x, y) with a number for a value; a map, a field or a surface r(u, v) gives several. */
 export const isLand = (it) => it.kind === 'func' && it.vars.length === 2 && (it.land ??= (() => { try { return isNumber(it.fn(0.37, 0.61)); } catch { return true; } })());
-export const landOf = (items) => items.find(isLand)?.fn;
+/** The row that is the land: the first f(x, y) that is not just the condition of a region. */
+export const landRow = (items) => items.find((it) => isLand(it) && !items.some((one) => one.shape?.type === 'region' && one.shape.G === it.fn));
+export const landOf = (items) => landRow(items)?.fn;
 
 const flooded = () => blend(colors.paper, colors.label, 0.45);
 const shade = (t) => blend(colors.paper, colors.series[1], 0.05 + 0.62 * Math.max(0, Math.min(1, t)));
@@ -16,11 +18,11 @@ const shade = (t) => blend(colors.paper, colors.series[1], 0.05 + 0.62 * Math.ma
 // The land is dear to draw and stays the same while a point is dragged, so a ready picture of it is kept. The rows are compiled anew
 // at every move, and a function is recognized by its values at a few points in general position.
 const PROBES = Array.from({ length: 14 }, (_, k) => [(0.137 + 0.618034 * k) % 1, (0.291 + 0.754878 * k) % 1]);
-const fingerprint = (f, [x0, x1, y0, y1]) => PROBES.map(([a, b]) => String(f(x0 + a * (x1 - x0), y0 + b * (y1 - y0))));
+export const fingerprint = (f, [x0, x1, y0, y1]) => PROBES.map(([a, b]) => String(f(x0 + a * (x1 - x0), y0 + b * (y1 - y0))));
 const kept = {}; // name -> { plane, key, result }
 const SMALL_PATHS = { willReadFrequently: true }; // keeps the canvas off the GPU: a thousand small faces are painted there twice as slowly
 /** Draws a layer or takes the ready one; key: everything it depends on besides the plane and the theme. Returns what paint has returned. */
-function layer(name, plane, key, paint) {
+export function layer(name, plane, key, paint) {
   const old = kept[name] ??= { plane: new Plane(document.createElement('canvas'), SMALL_PATHS), key: '' }, { width, height } = plane.canvas;
   const full = JSON.stringify([key, Boolean(plane.rough), width, height, plane.view, colors.paper, document.fonts.check('14px "CMU Serif"')]);
   if (old.key !== full) {
