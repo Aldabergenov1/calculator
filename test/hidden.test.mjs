@@ -27,6 +27,8 @@ test('a bar divides an event from its condition and still opens a modulus', () =
   const call = build(['X = roll(6)', 'A = X = 3', 'ask(A, |X| > 2 | X > 1, X < 5)']).at(-1);
   assert.deepEqual([call.value, call.call.args.length, call.call.given.length], [22, 2, 2]);
   assert.match(build(['sin(1 | 2)'])[0].error, /Черта/);
+  assert.match(build(['X = roll(6)', 'ask(2|X| > 2)']).at(-1).error, /звёздочку/);
+  assert.equal(build(['X = roll(6)', 'ask(2*|X| > 2)']).at(-1).value, 1);
   assert.ok(build(['f(x) = x', 'f(1 | 2)']).at(-1).error);
 });
 

@@ -109,6 +109,7 @@ export function parse(text, { events = false } = {}) {
     bars = 0; condition = events; i++;
     const args = items(')', false);
     if (condition && is('|')) { i++; given.push(...items(')', false)); }
+    if (condition && is('|')) throw new Error(T`Черта в этих скобках отделяет условие. Перед модулем поставь звёздочку: 2*|X|`);
     take(')', T`Не закрыта скобка`);
     [bars, condition] = outer;
     return place({ k: 'call', name: t.v, args, given }, t.from);

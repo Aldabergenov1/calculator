@@ -11,28 +11,29 @@ const [ACROSS, UP] = [hash('across'), hash('up')];
 /** A place inside a cell or in the unit square for the experiment number k; it depends on nothing else. */
 const spot = (seed, k) => [uniform(seed, ACROSS, k), uniform(seed, UP, k)];
 
-export const cells = { // cells(X + Y) writes the value in every cell, cells(X + Y = 7) fills the event, cells(X + Y, A) does both
-  args: [1, 2], color: exact,
-  make(values) {
-    const sources = sourcesOf(values), [a, b] = sources;
+export const cells = { // cells(X + Y) writes the value in every cell, cells(X + Y = 7) fills the event, cells(X + Y, A) does both; cells(X + Y, A | B) keeps only B
+  args: [1, 2], given: true, color: exact,
+  make(values, _, given) {
+    const sources = sourcesOf([...values, ...given]), [a, b] = sources;
     if (sources.length !== 2 || sources.some(({ law }) => law.values.length > 12 || law.probs.some((p) => p !== law.probs[0]))) throw new Error(T`Таблица строится для двух бросков кости`);
     const table = [];
-    everyOutcome([a, b, ...values], (_, [x, y, first, second]) => table.push({ x, y, first, second }));
+    everyOutcome([a, b, values[0], values[1] ?? 0, ...given], (_, [x, y, first, second, ...conditions]) => table.push({ x, y, first, second, live: conditions.every((c) => c === 1) }));
     const event = values.length === 2 || table.every(({ first }) => first === 0 || first === 1);
     for (const c of table) { c.inside = event && Boolean(values.length === 2 ? c.second : c.first); c.text = values.length === 2 || !event ? c.first : null; }
-    return { a, b, table, event, count: table.filter((c) => c.inside).length };
+    if (!table.some((c) => c.live)) throw new Error(T`Условие никогда не выполняется`);
+    return { a, b, table, event, given, left: table.filter((c) => c.live).length, count: table.filter((c) => c.inside && c.live).length };
   },
-  describe: ({ event, count, table }) => (event ? T`закрашено клеток: ${count} из ${table.length}` : []),
-  draw(plane, { a, b, table }, { options, s }) {
-    for (const { x, y, inside } of table) plane.line(box(x - 0.5, x + 0.5, y - 0.5, y + 0.5), { closed: true, color: colors.axis, width: 1, ...(inside && { fill: exact() + '55' }) });
-    const n = shownOf({ options, s }), seed = seedOf(options), xs = outcomes(a, seed, n), ys = outcomes(b, seed, n);
+  describe: ({ event, given, count, left }) => (!event ? [] : given.length ? T`закрашено клеток: ${count} из ${left} оставшихся` : T`закрашено клеток: ${count} из ${left}`),
+  draw(plane, { a, b, table, given }, { options, s }) {
+    for (const { x, y, inside, live } of table) if (live) plane.line(box(x - 0.5, x + 0.5, y - 0.5, y + 0.5), { closed: true, color: colors.axis, width: 1, ...(inside && { fill: exact() + '55' }) });
+    const n = shownOf({ options, s }), seed = seedOf(options), xs = outcomes(a, seed, n), ys = outcomes(b, seed, n), conditions = given.map((g) => outcomes(g, seed, n));
     const cell = 1 / plane.view.scale, r = Math.max(1, Math.min(2.2, 0.045 * cell)); // on a phone the numbers must stay readable
     plane.fade = n > 2000 || cell < 35 ? 0.4 : 0.7;
-    for (let k = 0; k < Math.min(n, 3000); k++) { const [u, v] = spot(seed, k + 1); plane.dot([xs[k] + 0.86 * (u - 0.5), ys[k] + 0.86 * (v - 0.5)], r, thrown(), null); }
+    for (let k = 0; k < Math.min(n, 3000); k++) if (conditions.every((c) => c[k])) { const [u, v] = spot(seed, k + 1); plane.dot([xs[k] + 0.86 * (u - 0.5), ys[k] + 0.86 * (v - 0.5)], r, thrown(), null); }
     plane.fade = 1;
     if (cell < 20) return;
     plane.ctx.textAlign = 'center'; plane.ctx.textBaseline = 'middle';
-    for (const { x, y, text } of table) if (text !== null) plane.write(show(text, 3), ...plane.px([x, y]), colors.ink, '18px "CMU Serif", "Cambria Math", Cambria, Georgia, serif');
+    for (const { x, y, text, live } of table) if (live && text !== null) plane.write(show(text, 3), ...plane.px([x, y]), colors.ink, '18px "CMU Serif", "Cambria Math", Cambria, Georgia, serif');
   },
 };
 

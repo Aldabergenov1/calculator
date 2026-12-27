@@ -54,6 +54,7 @@ const EN = {
   'Строки матрицы разной длины': 'The rows of the matrix have different lengths',
   'Сравнивать можно только числа': 'Only numbers can be compared',
   'Черта с условием здесь не нужна': 'No condition after a bar is needed here',
+  'Черта в этих скобках отделяет условие. Перед модулем поставь звёздочку: 2*|X|': 'The bar in these brackets divides off a condition. Put an asterisk before a modulus: 2*|X|',
   'Непонятно: {}': 'Not clear: {}',
   'Пустая формула': 'Empty formula',
   'Лишняя скобка': 'An extra bracket',
