@@ -160,8 +160,8 @@ function together(events, given) {
       const runs = []; // neighbouring pieces with one state, so that the exact cdf is asked only at the ends of the event
       pieces(at, 2400, (a, b) => a !== b, (x, a) => x === a, (a, b, s) => { const run = runs.at(-1); if (run?.s === s) run.b = b; else runs.push({ a, b, s }); });
       const share = (t) => (!law.sharp || t <= -END || t >= END ? left(t) : law.sharp(place(law, left(t), right(t))));
-      for (const { a, b, s } of runs) { if (b - a < 1e-6) continue; // X = 3: a comparison forgives the last digits, so the event has a tiny width
-        const w = law.sharp ? share(b) - share(a) : length(a, b); if (s === 2) out[0] += w; if (s) out[1] += w; }
+      for (const { a, b, s } of runs) { if (!s || b - a < 1e-6) continue; // X = 3: a comparison forgives the last digits, so the event has a tiny width
+        const w = law.sharp ? share(b) - share(a) : length(a, b); if (s === 2) out[0] += w; out[1] += w; }
       return out;
     }), true);
   }

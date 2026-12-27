@@ -149,3 +149,10 @@ test('a function as an argument: an expression, a name, a built-in one', () => {
   assert.equal(both.length, 1); assert.equal(moved(rows[1], both[0], [3, 0.5], 1), 'v = (3, 0.5, h)'); // two components of a vector, the third is a formula
   assert.deepEqual([moved('a = -2', g[0], [1.5, 7], 1), moved('mark(f, 3)', g[1], [-1, 7], 1)], ['a = 1.5', 'mark(f, -1)']);
 });
+
+test('parts of a sum that do not depend on x are computed once and change nothing', () => {
+  close(last('T(x) = sum((-1)^n x^(2n+1)/factorial(2n+1), 0, 12)').fn(1.3), Math.sin(1.3), 'sine', 1e-12);
+  close(value('sum(sum(n k, 1, 3), 1, 4)'.replace('k', '2')), 4 * 12, 'a sum in a sum'); close(value('a = 2', 'f(n) = a n', 'sum(f(n), 1, 3)'), 12, 'through a function');
+  close(value('g(x) = sum(n^2 x, 1, 3)', 'sum(g(n) + n^2, 1, 2)'), 14 * 3 + 5, 'the inner variable is another one'); close(value('n = 5', 'sum(1, 1, n) + n'), 10, 'a row called n');
+  const before = scene(['k = 1', 'S(x) = sum(k n x, 1, 3)']); close(buildScene([{ id: 0, text: 'k = 2' }, { id: 1, text: 'S(x) = sum(k n x, 1, 3)' }], before.language, before).items[1].fn(1), 12, 'a slider in the term');
+});

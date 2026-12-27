@@ -73,7 +73,8 @@ function inPieces(read, at, count, state, { jumps, near }) {
   const list = [];
   for (let k = 1; k < ends.length; k++) { const [a, b] = [ends[k - 1], ends[k]], n = Math.max(1, Math.ceil((b - a) / 2)); for (let j = 0; j < n; j++) list.push(rule(a + ((b - a) * j) / n, a + ((b - a) * (j + 1)) / n)); }
   const total = (i) => list.reduce((s, p) => s + p.sums[i], 0), size = Array.from({ length: count }, (_, i) => list.reduce((s, p) => s + Math.abs(p.sums[i]), 0) || 1);
-  const worst = () => { let best = null, most = 0; for (const p of list) if (p.b - p.a > 1e-13) { const m = Math.max(...p.miss.map((v, i) => (Number.isFinite(v) ? v / size[i] : 1e9))); if (m > most) { most = m; best = p; } } return [best, most]; };
+  const wrong = (p) => (p.wrong ??= p.b - p.a > 1e-13 ? Math.max(...p.miss.map((v, i) => (Number.isFinite(v) ? v / size[i] : 1e9))) : 0); // asked for all the parts at every step
+  const worst = () => { let best = null, most = 0; for (const p of list) if (wrong(p) > most) { most = p.wrong; best = p; } return [best, most]; };
   let [part, most] = worst();
   for (let k = 0; k < 1500 && part && most > 1e-12; k++) { const m = (part.a + part.b) / 2; list.splice(list.indexOf(part), 1, rule(part.a, m), rule(m, part.b)); [part, most] = worst(); }
   // Where the parts have become very short, the function has a jump or a pole. Near a pole 1/d the product with the distance d stays.

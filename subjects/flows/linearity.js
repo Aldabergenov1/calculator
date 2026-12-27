@@ -96,14 +96,15 @@ export const LINEARITY = {
 
 /** Lines of the flow for a background: a new one starts where there is room and stops when it comes close to another. */
 export function streams(plane, F, room) {
-  const taken = new Map(), out = [], key = (a, b) => 10000 * Math.floor(a / room) + Math.floor(b / room), near = 0.55 * room, limit = 3.2;
+  const taken = new Map(), out = [], key = (a, b) => 10000 * Math.floor(a / room) + Math.floor(b / room), near = 0.55 * room, limit = plane.rough ? 6 : 3.2;
   const crowded = ([a, b], own) => { for (let i = -1; i <= 1; i++) for (let j = -1; j <= 1; j++) for (const [x, y, id] of taken.get(key(a + i * room, b + j * room)) || []) if (id !== own && Math.hypot(a - x, b - y) < near) return true; return false; };
   const speed = (z) => { const [u, v] = F(plane.at(...z)), a = u / plane.view.scale, b = -v / plane.scaleY, n = Math.hypot(a, b); return n > 1e-9 && Number.isFinite(n) ? [a / n, b / n] : null; };
   for (let j = room / 2; j < plane.h; j += room) for (let i = room / 2; i < plane.w; i += room) {
     if (crowded([i, j], -1)) continue;
     const id = out.length, arm = (way) => { const line = []; let z = [i, j]; for (let k = 0; k < 420; k++) { const a = speed(z); if (!a) break; const b = speed([z[0] + (way * limit * a[0]) / 2, z[1] + (way * limit * a[1]) / 2]); if (!b) break; z = [z[0] + way * limit * b[0], z[1] + way * limit * b[1]]; if (z[0] < -6 || z[1] < -6 || z[0] > plane.w + 6 || z[1] > plane.h + 6 || crowded(z, id)) break; line.push(z); if (k > 24 && Math.hypot(z[0] - i, z[1] - j) < limit) break; } return line; };
     const line = [...arm(-1).reverse(), [i, j], ...arm(1)];
-    for (const [a, b] of line) { const k = key(a, b); if (!taken.has(k)) taken.set(k, []); taken.get(k).push([a, b, id]); }
+    // The points stand closer than it matters: every third one is remembered.
+    for (const [i, [a, b]] of line.entries()) { if (i % 3) continue; const k = key(a, b); if (!taken.has(k)) taken.set(k, []); taken.get(k).push([a, b, id]); }
     if (line.length > 8) out.push(line);
   }
   return out.flatMap((line) => [...line.map(([a, b]) => plane.at(a, b)), null]);

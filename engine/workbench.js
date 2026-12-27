@@ -91,7 +91,9 @@ export function start(subjects, home = subjects[0].id) {
   /** quiet: the script moves the rows, not the reader, so there is nothing to undo or save. */
   function recompute(quiet = false) {
     stale = false;
+    const from = performance.now();
     scene = buildScene(state.rows, mode.language, scene);
+    heavy = performance.now() - from > 60;
     const nth = {};
     handles = grips(scene, solid() ? 3 : 2).map((g) => { nth[g.id] = (nth[g.id] ?? -1) + 1; return { ...g, key: `${g.id}/${nth[g.id]}` }; });
     let k = 0;
@@ -122,6 +124,13 @@ export function start(subjects, home = subjects[0].id) {
     requestAnimationFrame(() => { try { if (stale) recompute(); } finally { queued = false; } draw(); });
   }
   /** For a hand that moves: a mouse tells of itself several times in a frame, and one scene for a frame is enough. */
+  let heavy = false, typing = 0; // heavy: the rows take so long to compute that the scene waits for a pause between the keys
+  function recomputeTyped() {
+    clearTimeout(typing);
+    if (!heavy) { recompute(); return; }
+    stale = true;
+    typing = setTimeout(requestDraw, 220);
+  }
   function recomputeSoon() { stale = true; hurry(); requestDraw(); }
 
   const LONG = 12; // ms; a picture that takes longer is drawn roughly until the hand stops
@@ -175,7 +184,7 @@ export function start(subjects, home = subjects[0].id) {
   // ---------- rows ----------
 
   const rows = createRows($('rows'), {
-    type(row, text) { hold(); row.text = text; recompute(); },
+    type(row, text) { hold(); row.text = text; recomputeTyped(); },
     slide(row, value) { hold(); row.text = `${row.text.slice(0, itemOf(row.id).start)} ${value}`; recomputeSoon(); },
     bound(row, name, value) { if (Number.isFinite(value)) row[name] = value; recompute(); },
     toggle(row) { if (!drawable(itemOf(row.id))) return; hold(); if (!state.off.delete(row.id)) state.off.add(row.id); recompute(); },

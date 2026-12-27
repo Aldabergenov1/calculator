@@ -41,6 +41,7 @@ const literal = (n) => (n.k === 'num' ? n.v : n.k === 'neg' && n.a.k === 'num' ?
  *   a value for other rows, and an expression without a name stays a value.
  *   A drawable with fixed: true has no handles at the points typed in its arguments: they are not places on the picture.
  *   shapes: name -> { args: count or [min, max], bind?: name of the variable in the first argument, make(args) -> anything drawable }.
+ *   repeats: true says that the function in the first argument is called many times with the same few values, as the term of a sum.
  *   With functions: 2 the first two arguments are functions, by default only one. bind: ['x', 'y'] makes a function of two variables.
  *   Such an argument of a rule with bind is an expression or the name of a function: area(x^2, 0, 1), area(f, 0, 1).
  *   equations: { vars(names), build(rates), names? }: the subject understands rows "x' = …" and those called as in names, such as "u_t = …". names are the left sides that are present, such as ["x'", "y'"];
@@ -112,15 +113,17 @@ export function buildScene(rows, language = {}, before = null) {
 
   const busy = new Set();
   let owner = '', sources = 0; // the row being computed and how many sources it has already made
+  let steady = -1; // place of the variable of the innermost sum, see kept()
   let seen = null; // places of the outer variables met by compile, while uses() asks
   function settle(it) {
     if (it.ready || it.error || it.kind === 'empty') { if (it.error) throw new Error(it.error); return; }
     if (busy.has(it)) throw new Error(T`Строки ссылаются друг на друга по кругу`);
     busy.add(it);
     const outer = seen, row = [owner, sources];
-    seen = null; // variables of this row are its own business
+    const sum = steady;
+    seen = null; steady = -1; // variables of this row are its own business
     owner = it.name || it.text.trim(); sources = 0;
-    try { evaluate(it); it.ready = true; } catch (e) { it.error = e.message; throw e; } finally { busy.delete(it); seen = outer; [owner, sources] = row; }
+    try { evaluate(it); it.ready = true; } catch (e) { it.error = e.message; throw e; } finally { busy.delete(it); seen = outer; steady = sum; [owner, sources] = row; }
   }
 
   function evaluate(it) {
@@ -193,8 +196,21 @@ export function buildScene(rows, language = {}, before = null) {
   /** Is name( a call of a function? Otherwise the bracket is multiplied by the value of the name. */
   const called = (name) => Boolean(byName.get(name.replace(/'$/, ''))?.params || functions[name] || shapes[name]);
 
+  /**
+   * In sum((-1)^n x^n/factorial(n), 0, 20) the parts (-1)^n and factorial(n) are the same at every x: a part of the term that depends on nothing
+   * but n is computed once for every n.
+   */
+  function kept(n, params) {
+    const outer = seen, own = seen = new Set();
+    let f;
+    try { f = translate(n, params); } finally { seen = outer; own.forEach((k) => outer?.add(k)); }
+    if (own.size !== 1 || !own.has(steady)) return f;
+    const place = steady, known = new Map();
+    return (env) => { const k = env[place]; let x = known.get(k); if (x === undefined) known.set(k, x = f(env)); return x; };
+  }
   /** Tree -> function of the list of values of params. It runs tens of thousands of times for one picture, so nothing is looked up by name there. */
-  function compile(n, params) {
+  const compile = (n, params) => (steady >= 0 && (n.k === 'op' || n.k === 'call' || n.k === 'neg') ? kept(n, params) : translate(n, params));
+  function translate(n, params) {
     const base = n.k === 'op' && n.op === '^' ? n.a : n, parts = base.k === 'name' || base.k === 'call' ? pieces(base.name, params) : null;
     if (parts) { const last = { ...base, name: parts.last }; return compile(parts.whole(base === n ? last : { ...n, a: last }), params); }
     switch (n.k) {
@@ -217,15 +233,18 @@ export function buildScene(rows, language = {}, before = null) {
     }
   }
   /** A function argument of a rule with bind -> function of the environment that returns a function of the variables. */
-  function bound(n, bind, params) {
-    const names = [bind].flat();
+  function bound(n, bind, params, repeats = false) {
+    const names = [bind].flat(), outside = steady;
     if (n.k === 'name' && !names.includes(n.name) && !params.includes(n.name)) {
       const it = byName.get(n.name), own = functions[n.name];
       if (it && graph && it.name === graph.name) settle(it); // only then it is clear whether it is a graph
       if ((it?.vars ?? it?.params)?.length <= names.length) { settle(it); return () => it.fn; } // a function of x alone will do for (x, y)
       if (!it && own?.args === 1) return () => own.f;
     }
-    const f = compile(n, [...params, ...names]), from = params.length;
+    const from = params.length;
+    let f;
+    steady = repeats ? from : -1;
+    try { f = compile(n, [...params, ...names]); } finally { steady = outside; }
     return (env) => { const inner = env.slice(0, from); return (...values) => { for (let k = 0; k < names.length; k++) inner[from + k] = values[k]; return f(inner); }; };
   }
   const need = (x) => { if (!V.isNumber(x)) throw new Error(T`Внутри вектора и матрицы нужны числа`); return x; };
@@ -248,7 +267,7 @@ export function buildScene(rows, language = {}, before = null) {
   }
 
   function call(n, params) {
-    const rule = functions[n.name], args = n.args.map((a, k) => (takes(rule, k) ? bound(a, rule.bind, params) : compile(a, params))), base = n.name.replace(/'$/, ''), it = byName.get(base);
+    const rule = functions[n.name], args = n.args.map((a, k) => (takes(rule, k) ? bound(a, rule.bind, params, rule.repeats) : compile(a, params))), base = n.name.replace(/'$/, ''), it = byName.get(base);
     if (it?.params) {
       conditions(n, null, params);
       settle(it);

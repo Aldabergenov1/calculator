@@ -33,6 +33,7 @@ export function torn(f, x0, y0, x1, y1) {
     const m = (x0 + x1) / 2, y = f(m);
     if (!Number.isFinite(y)) return true;
     if (Math.abs(y - y0) > Math.abs(y1 - y)) { x1 = m; y1 = y; } else { x0 = m; y0 = y; }
+    if (Math.abs(y1 - y0) < change / 8) return false; // a jump would have stayed
   }
   return Math.abs(y1 - y0) > change / 2;
 }

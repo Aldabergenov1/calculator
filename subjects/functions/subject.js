@@ -27,7 +27,7 @@ export const language = {
   functions: {
     integral: { args: 3, bind: 'x', f: (f, a, b) => { numbers(a, b); return integral(f, a, b); } }, // integral(f, 0, 1)
     sum: { // sum(1/n^2, 1, 50)
-      args: 3, bind: 'n', f: (f, from, to) => {
+      args: 3, bind: 'n', repeats: true, f: (f, from, to) => {
         numbers(from, to);
         if (to - from > 1e5) throw new Error(T`Слишком много слагаемых`);
         let s = 0;
