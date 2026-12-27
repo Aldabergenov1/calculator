@@ -214,5 +214,13 @@ export const EN = addTranslations({
   'Пути в треугольнике': 'Paths in the triangle',
   'В каждом кружке число путей к нему сверху. Нажми «Перебрать пути».': 'Each circle holds the number of paths to it from the top. Press “Go through the paths”.',
   'Дни рождения': 'Birthdays',
+  'Две зависимые величины': 'Two dependent variables',
+  'Каждая точка — один опыт. Двигай r: облако вытягивается, а распределения по краям те же.': 'Every dot is one experiment. Move r: the cloud stretches, and the distributions at the edges stay the same.',
+  'Стопка интервалов': 'A pile of intervals',
+  'Каждый интервал посчитан по своей выборке. Красные не накрыли правду, их около одного из двадцати.': 'Every interval comes from its own sample. The red ones have missed the truth, about one in twenty.',
+  'Мнение о монете': 'An opinion about a coin',
+  'Нажми «Добавлять данные»: оранжевая кривая сужается с каждым броском.': 'Press “Add the data”: the orange curve narrows with every toss.',
+  'Прогулка Метрополиса': 'A walk of Metropolis',
+  'Точка бродит по кривой, и под ней вырастает гистограмма. Попробуй w = 0.02 и w = 3.': 'A point wanders over a curve, and a histogram grows under it. Try w = 0.02 and w = 3.',
   'В группе из 23 человек. Нажми «Бросить заново» несколько раз и считай группы с совпадением.': 'In a group of 23 people. Press “New throws” a few times and count the groups with a match.',
 });
