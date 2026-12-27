@@ -450,9 +450,9 @@ export function start(subjects, home = subjects[0].id) {
     if (!code) return false;
     try { load(decode(code)); return true; } catch (e) { console.warn('Could not read the scene', e); return false; }
   }
-  function open(id) { saveNow(); restore(id); }
+  function open(id) { saveNow(); openOwn(id); }
   /** Opens a mode where the reader left it. */
-  function restore(id) {
+  function openOwn(id) {
     const known = modes.has(id) ? id : home;
     if (!openCode(setting(`scene-${known}`))) load({ ...modes.get(known).examples[0], mode: known });
   }
@@ -460,7 +460,7 @@ export function start(subjects, home = subjects[0].id) {
   function openLink(code) {
     if (!linked || encode(snapshot()) !== linked) { linked = null; saveNow(); } // the scene of the previous link is not the reader's own
     linked = null;
-    restore(setting('mode'));
+    openOwn(setting('mode'));
     const own = encode(snapshot());
     forgetPast();
     if (!openCode(code)) return;
