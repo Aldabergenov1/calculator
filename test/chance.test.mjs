@@ -6,6 +6,7 @@ import { subject } from '../subjects/chance/subject.js';
 import { lawOf, probability } from '../subjects/chance/exact.js';
 import * as L from '../subjects/chance/laws.js';
 import { choose, sharedDay } from '../subjects/chance/count.js';
+import { reach } from '../subjects/chance/many.js';
 import { hash, outcomes, shownOf, uniform } from '../subjects/chance/trials.js';
 import { buildScene } from '../engine/scene.js';
 
@@ -132,6 +133,17 @@ test('two values: the mean under X = x, the long axis of a cloud', () => {
   near(last('X = uniform(0, 1)', 'Y = uniform(0, 1)', 'cut(X, max(X, Y), 0.5)').shape.handles[0].at[1], (1 + 0.25) / 2, 1e-4);
   const { turn, long, short } = last(X, E, 'ellipse(X, 0.6 X + 0.8 E1)').shape;
   near(turn, Math.PI / 4, 1e-6); near(long ** 2, 1.6, 1e-6); near(short ** 2, 0.4, 1e-6);
+});
+
+test('walks and ruin: the formula against a system of equations', () => {
+  for (const [p, a, b] of [[0.5, 3, 10], [18 / 37, 20, 40], [0.6, 2, 9]]) { // h(k) = p h(k + 1) + q h(k - 1), solved by going over it many times
+    let h = Array.from({ length: b + 1 }, (_, k) => k / b);
+    for (let j = 0; j < 20000; j++) for (let k = 1; k < b; k++) h[k] = p * h[k + 1] + (1 - p) * h[k - 1];
+    near(reach(p, a, b), h[a], 1e-9);
+  }
+  near(reach(18 / 37, 100, 200), 1 / (1 + (19 / 18) ** 100), 1e-12);
+  const [, tried] = subject.describe(last('ruin(0.5, 3, 10)'), null, { seed: 1, many: 1000 }); near(Number(/опытах ([\d.]+)/.exec(tried)[1]), 0.3, 0.05);
+  const [, band] = subject.describe(last('funnel(normal(0, 1), 100, 0.2)'), null, { seed: 1, many: 1000 }); near(Number(/опытах ([\d.]+)/.exec(band)[1]), 0.0455, 0.03);
 });
 
 test('laws of computed values: their cdf and density', () => {

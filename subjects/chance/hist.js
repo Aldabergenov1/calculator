@@ -35,19 +35,24 @@ export const hist = { // hist(X), hist(X, A) with an event marked, hist(X, 0.5) 
     return { value, event, width, given, law: lawOf(value, given) };
   },
   draw(plane, shape, { options, s }) {
-    const trials = trialsOf(shape, options, shownOf({ options, s })), n = trials.length, { law, event, value } = shape, few = law ? Boolean(law.points) : new Set(trials.slice(0, 400).map((t) => t.x)).size < 41;
+    const trials = trialsOf(shape, options, shownOf({ options, s })), n = trials.length, { law, event, value } = shape, few = shape.width !== undefined ? false : law ? Boolean(law.points) : new Set(trials.slice(0, 400).map((t) => t.x)).size < 41;
     const box = (a, b, from, to, alpha, fill = thrown()) => plane.line([[a, from], [a, to], [b, to], [b, from]], { closed: true, fill, width: 0, alpha });
     const columns = new Map(), wide = few ? 0 : shape.width ?? nice((6 * (law?.sd < Infinity ? law.sd : 1)) / 28);
     for (const { x, marked } of trials) { const key = few ? +x.toPrecision(12) : Math.floor(x / wide + 1e-9), c = columns.get(key) || { all: 0, marked: 0 }; c.all++; c.marked += marked; columns.set(key, c); }
     if (!few) {
       const [x0, x1] = plane.bounds, unit = n * wide, gap = Math.min(1, 0.06 * (wide / plane.view.scale)) * plane.view.scale;
-      const curve = law && options.exact ? Array.from({ length: Math.ceil(plane.w / 1.5) + 1 }, (_, k) => { const x = x0 + ((x1 - x0) * k) / Math.ceil(plane.w / 1.5); return [x, law.pdf(x)]; }) : [], inside = eventAt(event, value);
+      const curve = law && !law.points && options.exact ? Array.from({ length: Math.ceil(plane.w / 1.5) + 1 }, (_, k) => { const x = x0 + ((x1 - x0) * k) / Math.ceil(plane.w / 1.5); return [x, law.pdf(x)]; }) : [], inside = eventAt(event, value);
       if (inside && curve.length) for (let k = 1, run = []; k < curve.length; k++) { // the exact area of the event
         const on = inside(curve[k][0]);
         if (on) run.push(curve[k]);
         if (run.length && (!on || k === curve.length - 1)) { plane.line([[run[0][0], 0], ...run, [run.at(-1)[0], 0]], { closed: true, fill: exact(), width: 0, alpha: 0.3 }); run = []; }
       }
       for (const [k, { all, marked }] of columns) { const [a, b] = [k * wide + gap, (k + 1) * wide - gap]; if (b < x0 || a > x1) continue; box(a, b, 0, marked / unit, 0.7); box(a, b, marked / unit, all / unit, event ? 0.25 : 0.5); }
+      if (law?.points && options.exact) { // separate values gathered into wide columns
+        const cells = new Map();
+        for (const { x, p } of law.points) { const k = Math.floor(x / wide + 1e-9); cells.set(k, (cells.get(k) || 0) + p); }
+        for (const [k, p] of cells) if (p > 1e-6) plane.line([[k * wide + gap, p / wide], [(k + 1) * wide - gap, p / wide]], { color: exact(), width: 3 });
+      }
       if (curve.length) plane.line(curve.map(([x, y]) => [x, y < 1e6 ? y : null]), { color: exact(), width: 3 });
       return;
     }

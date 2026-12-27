@@ -69,12 +69,12 @@ function simpson(f, places, size) {
   const add = (x, y, k) => x.map((v, i) => v + k * y[i]), rule = (h, x, y, z) => x.map((v, i) => (h / 6) * (v + 4 * y[i] + z[i]));
   const go = (l, r, fl, fm, fr, whole, depth) => {
     const m = (l + r) / 2, x = f((l + m) / 2), y = f((m + r) / 2), one = rule(m - l, fl, x, fm), two = rule(r - m, fm, y, fr), both = add(one, two, 1), gap = Math.max(...both.map((v, i) => Math.abs(v - whole[i]) / size));
-    if (depth <= 0 || gap < 1e-8) return both.map((v, i) => v + (v - whole[i]) / 15);
+    if (depth <= 0 || gap < 1e-7) return both.map((v, i) => v + (v - whole[i]) / 15);
     return add(go(l, m, fl, x, fm, one, depth - 1), go(m, r, fm, y, fr, two, depth - 1), 1);
   };
-  let sum = null, l = places[0], x = f(l);
-  for (const r of places.slice(1)) { const y = f((l + r) / 2), z = f(r), part = go(l, r, x, y, z, rule(r - l, x, y, z), 20); sum = sum ? add(sum, part, 1) : part; l = r; x = z; }
-  return sum;
+  const ends = places.map(f), middles = places.slice(1).map((r, k) => f((places[k] + r) / 2)), rough = middles.map((y, k) => rule(places[k + 1] - places[k], ends[k], y, ends[k + 1]));
+  size = Math.max(size, ...ends[0].map((_, i) => rough.reduce((s, part) => s + Math.abs(part[i]), 0))); // the precision is relative to the answer
+  return rough.map((whole, k) => go(places[k], places[k + 1], ends[k], middles[k], ends[k + 1], whole, 20)).reduce((a, b) => add(a, b, 1));
 }
 
 /**
@@ -208,7 +208,8 @@ export function joint(a, b, given = []) {
 /** Variance. */
 export function variance(a, given = []) {
   if (a.law && !given.length) { if (!Number.isFinite(a.law.sd)) throw new Error(T`У этой величины нет дисперсии: хвосты слишком тяжёлые`); return { value: a.law.sd ** 2, exact: true }; }
-  const p = mean(a, given), { value: [v], exact } = means([a], given, (x) => [(x - p.value) ** 2]);
+  if (!bounded(a, given)) noMean();
+  const p = Number.isFinite(a.law?.mean) ? a.law.mean : 0, { value: [m, square], exact } = means([a], given, (x) => [x - p, (x - p) ** 2]), v = square - m * m;
   return { value: v, exact };
 }
 
