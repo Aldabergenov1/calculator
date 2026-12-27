@@ -10,6 +10,12 @@ export const EN = addTranslations({
   'Решение слишком быстро растёт': 'The solution grows too fast',
   'Решение туда не доходит: оно кончается у {}': 'The solution does not get there: it ends near {}',
   'Уравнение другое: нужно y\' = f(x) h(y)': 'The equation is different: it has to be y\' = f(x) h(y)',
+  'Нужна матрица 2 на 2': 'A 2 by 2 matrix is needed', 'Нужны два уравнения: x\' = … и y\' = ….': 'Two equations are needed: x\' = … and y\' = ….', 'Напиши x\'\' = … и y\'\' = …, потом orbit((1, 0)).': 'Write x\'\' = … and y\'\' = …, then orbit((1, 0)).',
+  // portraits
+  'седло': 'saddle', 'узел': 'node', 'фокус': 'spiral', 'центр': 'center', 'целая прямая равновесий': 'a whole line of equilibria', 'граница узла и фокуса, устойчив': 'the border of nodes and spirals, stable', 'граница узла и фокуса, неустойчив': 'the border of nodes and spirals, unstable',
+  'устойчивый узел': 'stable node', 'неустойчивый узел': 'unstable node', 'устойчивый фокус': 'stable spiral', 'неустойчивый фокус': 'unstable spiral',
+  'След и определитель': 'Trace and determinant', 'Все портреты линейных систем на одной карте': 'All portraits of linear systems on one map', 'след {}, определитель {}: {}': 'trace {}, determinant {}: {}', 'Два тела': 'Two bodies', 'Два маятника, связанные пружиной': 'Two pendulums joined by a spring', 'x = {}, y = {}': 'x = {}, y = {}',
+  'площадь меняется в {} раза': 'areas are multiplied by {}', 'площадь капли: сначала {}, при t = {} уже {}': 'the area of the drop: {} at first, at t = {} already {}', 'прямых нет: λ = {} ± {}i': 'no straight lines: λ = {} ± {}i', 'λ = {}, прямая каждая': 'λ = {}, every line is straight', 'λ = {} дважды, прямая одна: {}': 'λ = {} twice, a single line: {}', 'λ = {}, направление {}': 'λ = {}, direction {}',
   // lines under the rows
   'живёт при {} < x < {}': 'lives for {} < x < {}', 'живёт при x > {}': 'lives for x > {}', 'живёт при x < {}': 'lives for x < {}',
   'последняя точка {}': 'the last point is {}', 'на линии F = {}': 'on the line F = {}',
@@ -50,7 +56,11 @@ export const EN = addTranslations({
   'второй порядок: плоскость (x, x\')': 'the second order: the plane (x, x\')', 'движение из положения 1 со скоростью 0; второе число — сколько времени': 'the motion from the position 1 with the velocity 0; the second number is the time', 'положение и скорость в момент 2': 'the position and the velocity at the moment 2',
   'параллелограмм двух решений за время 3, его площадь — вронскиан': 'the parallelogram of two solutions for the time 3, its area is the Wronskian', 'амплитуда колебаний, если частота силы 2': 'the amplitude of oscillations if the frequency of the force is 2', 'сила cos(t) как 12 толчков за время 10': 'the force cos(t) as 12 kicks in the time 10',
   'второй порядок, решения — графики над x': 'the second order, solutions are graphs over x', 'решение через точку с наклоном 0 и его четвёртое приближение': 'the solution through a point with the slope 0 and its fourth approximation',
+  'система: две строки, поле стрелок': 'a system: two rows, a field of arrows', 'движение из точки (1, 0) за время 5': 'the motion from the point (1, 0) in the time 5', 'прямые траектории и собственные числа': 'straight trajectories and eigenvalues', 'линии всего поля; чем больше число, тем гуще': 'lines of the whole field; the larger the number, the denser',
+  'лист с сеткой, который поток нёс время 1': 'a sheet with a grid carried by the flow for the time 1', 'капля радиуса 0.4 и её площадь через время 1': 'a drop of the radius 0.4 and its area after the time 1', 'матричная экспонента и первые члены её ряда': 'the matrix exponential and the first terms of its series', 'лист после матрицы A': 'the sheet after the matrix A', 'вместе с x\'\' = -2x + y: два связанных тела': 'together with x\'\' = -2x + y: two coupled bodies',
   // examples
+  'Карта портретов': 'A map of portraits', 'Двигай след T и определитель D: точка едет по карте, а портрет меняется.': 'Move the trace T and the determinant D: the point travels on the map, and the portrait changes.',
+  'Поток несёт лист': 'A flow carries a sheet', 'Нажми «Пустить»: вся плоскость сдвигается за время t, это и есть матричная экспонента.': 'Press “Let it go”: the whole plane is carried for the time t, and that is the matrix exponential.',
   'Груз на пружине': 'A weight on a spring', 'Тащи точку: по горизонтали положение, по вертикали скорость. Добавь трение.': 'Drag the point: the position is horizontal, the velocity vertical. Add friction.',
   'Резонанс': 'Resonance', 'Веди w к единице: амплитуда на второй плоскости вырастает в пик.': 'Move w towards one: the amplitude on the second plane rises to a peak.',
   'Движение по прямой': 'Motion along a line', 'Высота графика — скорость. Тащи точку и смотри, к какому кружку она придёт.': 'The height of the graph is the velocity. Drag the point and see to which circle it comes.',

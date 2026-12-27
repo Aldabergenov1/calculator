@@ -70,6 +70,14 @@ test('a force: the response and the kicks', () => {
   close(last("y'' = x y", 'flow((0, 1, 0), 1)').value, 1 + 1 / 6 + 1 / 180 + 1 / 12960 + 1 / 1710720, 'the series of Airy', 1e-7);
 });
 
+test('the whole plane: the exponential, straight lines, a drop, two bodies', () => {
+  const v = (...rows) => last(...rows).value; close(v('expm([0, 1; 0, 0]) expm([0, 0; -1, 0])'), v('[0, 1; -1, 1]'), 'two shears'); close(v('expm([0, 1; -1, 0])'), { m: [[Math.cos(1), Math.sin(1)], [-Math.sin(1), Math.cos(1)]] }, 'a rotation');
+  close(v('partial([1, 2; 2, 1], 30)'), v('expm([1, 2; 2, 1])'), 'the series', 1e-6); close(v("x' = x + 2y", "y' = 2x + y", 'flow((3, 1), 0.7)'), v('expm(0.7[1, 2; 2, 1]) (3, 1)'), 'the flow', 1e-6);
+  const e = last("x' = x + 2y", "y' = 2x + y", 'eigen((0, 0))').shape; close(e.lines.map(({ m, v: [x, y] }) => m * 10 + y / x), [31, -11], 'eigenlines', 1e-5); assert.ok(last("x' = -x", "y' = -y", 'eigen((0, 0))').shape.star && last("x' = -x + y", "y' = -y", 'eigen((0, 0))').shape.twice);
+  const { shape } = last("x' = -0.3x + y", "y' = -x", 'drop((1, 0), 0.4, 2)'); close(shape.area(2) / shape.area(0), Math.exp(-0.6), 'the area', 1e-6); const swirl = last("x' = y", "y' = -sin(x)", 'drop((1, 0), 0.4, 3)').shape; close(swirl.area(3) / swirl.area(0), 1, 'a nonlinear flow without friction', 2e-3);
+  close(v("x'' = -5x + 4y", "y'' = 4x - 5y", 'flow((1, 1), 2)'), [Math.cos(2), Math.cos(2)], 'the slow mode', 1e-6); close(v("x'' = -5x + 4y", "y'' = 4x - 5y", 'flow((1, -1), 2)'), [Math.cos(6), -Math.cos(6)], 'the fast mode', 1e-6);
+});
+
 test('a contour lies on its level and does not follow a jump', () => {
   const plane = { w: 300, h: 300, at: (i, j) => [(i - 150) / 50, (150 - j) / 50] }, line = contour(plane, (x, y) => x * x + y * y, 4).filter(Boolean);
   assert.ok(line.length > 60 && line.every(([x, y]) => Math.abs(Math.hypot(x, y) - 2) < 0.01)); assert.equal(contour(plane, (x, y) => 1 / (x - 0.013), 0).filter(Boolean).length, 0);
