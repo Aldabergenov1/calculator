@@ -27,7 +27,7 @@ const PLAIN = { min: -5, max: 5, step: 0 }; // slider of a new row
  * Starts the calculator. subjects: the modes of the switch in the header, each one a language with its own way of drawing.
  *   id, label, title         name of the mode in links and in the browser storage; what the button says
  *   layout                   where the second plane is: 'beside', 'under' (the same x as above) or 'equal' (beside, of the same size)
- *   language                 { functions, constants, shapes } for buildScene, see scene.js. A shape may also tell how it looks:
+ *   language                 { functions, constants, shapes, equations } for buildScene, see scene.js. A shape may also tell how it looks:
  *                              color()                       own color, if the color has a meaning; without it rows take the colors of the theme in turn
  *                              describe(shape, item, scene)  a line under the row or a list of lines
  *   guide                    { rows: [[[formulas], meaning]], note }: "What you can write"
@@ -57,10 +57,10 @@ const PLAIN = { min: -5, max: 5, step: 0 }; // slider of a new row
  * home: id of the mode for scenes that do not name one, by default the first; a page of lessons has its own.
  */
 export function start(subjects, home = subjects[0].id) {
-  const plotter = subjects.find((s) => s.language.graph?.of.length === 1);
+  const plotter = subjects.find((s) => s.language.graph?.of.length === 1), solver = subjects.find((s) => s.language.equations);
   const modes = new Map(subjects.map((subject) => [subject.id, {
     ...subject, panels: subject.panels || {}, options: subject.options || [], turn: { yaw: -0.5, tilt: 0.35, ...subject.turn },
-    language: { ...subject.language, foreign: (name) => { const other = subjects.find((s) => s !== subject && (name in (s.language.functions || {}) || name in (s.language.shapes || {}))); return other && tr(other.label); }, get plotter() { return plotter && tr(plotter.label); } },
+    language: { ...subject.language, foreign: (name) => { const other = subjects.find((s) => s !== subject && (name in (s.language.functions || {}) || name in (s.language.shapes || {}))); return other && tr(other.label); }, get plotter() { return plotter && tr(plotter.label); }, get solver() { return solver && tr(solver.label); } },
   }]));
   let mode = modes.get(home); // the subject of the open scene
   const lessons = createChecker(mode.language);

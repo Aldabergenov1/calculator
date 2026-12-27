@@ -41,12 +41,16 @@ const literal = (n) => (n.k === 'num' ? n.v : n.k === 'neg' && n.a.k === 'num' ?
  *   shapes: name -> { args: count or [min, max], bind?: name of the variable in the first argument, make(args) -> anything drawable }.
  *   With functions: 2 the first two arguments are functions, by default only one. bind: ['x', 'y'] makes a function of two variables.
  *   Such an argument of a rule with bind is an expression or the name of a function: area(x^2, 0, 1), area(f, 0, 1).
+ *   equations: { vars(names), build(rates) }: the subject understands rows "x' = …". names are the left sides that are present, such as ["x'", "y'"];
+ *   vars gives the variables of all right sides or throws a message if such equations do not go together; build takes { name: function of vars }
+ *   and makes the system out of them. A rule with field: true gets this system without naming it: make(args, system), f(system, …args).
+ *   solver, like plotter, is the mode that understands equations, for the others.
  *   A drawable may have handles: [{ arg, part?, at: [x, y], value(z) }], points that change the argument number arg when dragged, or the
  *   component number part of this argument if it is a typed vector, see grips(). With parts: [0, 1] two components at once, value(z) gives both.
  * before: the scene built from the previous state of the same rows. Its results are taken for rows that depend on nothing that has changed: while
  *   a slider moves, an integral in another row is not computed at every step.
- * Returns { items, byName }. Item: { id, text, name, kind, value, fn, params, shape, ast, start, error }.
- *   kind: 'empty', 'slider' (a = 2), 'point' (p = (1, 2)), 'matrix' (typed numbers), 'value' (computed), 'func', 'shape'.
+ * Returns { items, byName, system }, system is null without equations. Item: { id, text, name, kind, value, fn, params, shape, ast, start, error }.
+ *   kind: 'empty', 'slider' (a = 2), 'point' (p = (1, 2)), 'matrix' (typed numbers), 'value' (computed), 'func', 'shape', 'rate' (an equation, fn and vars as in a function).
  *   A function has vars, the names of its arguments, whether it was written as f(x) = … or as a graph; params are only in the first case.
  */
 export function buildScene(rows, language = {}, before = null) {
@@ -66,6 +70,20 @@ export function buildScene(rows, language = {}, before = null) {
     else byName.set(it.name, it);
   }
 
+  const { equations } = language, rates = items.filter((it) => it.order && !it.error), ratesOf = (list) => list.map((it) => it.name).sort().join();
+  let system; // built when it is first asked for
+  /** Variables of the right sides of all equations. */
+  function rateVars() {
+    if (!equations) throw new Error(language.solver ? T`Уравнения решает режим «${language.solver}»` : T`Уравнений здесь нет`);
+    return equations.vars(rates.map((it) => it.name));
+  }
+  function solve() {
+    if (system) return system;
+    if (!equations) rateVars();
+    rates.forEach(settle);
+    return (system = sameSystem() ? old.system : equations.build(Object.fromEntries(rates.map((it) => [it.name, it.fn]))));
+  }
+
   const old = before?.language === language && before.lang === getLang() ? before : null, oldById = new Map(old?.items.map((it) => [it.id, it])), checked = new Map();
   /** Do the row and everything it refers to read the same as in the previous scene? */
   function same(it, was) {
@@ -73,11 +91,17 @@ export function buildScene(rows, language = {}, before = null) {
     if (checked.has(it)) return checked.get(it);
     checked.set(it, false); // for rows that refer to each other in a circle
     const names = mentions(it.ast);
+    if (it.order && !sameNames) return false;
+    if ([...names].some((name) => (functions[name] || shapes[name])?.field) && !sameSystem()) return false;
     for (const name of graph?.of || ['x']) names.add(name);
     const answer = [...names].every((name) => { const [a, b] = [byName.get(name), old.byName.get(name)]; return a === it ? b === was : a ? same(a, b) : !b; });
     checked.set(it, answer);
     return answer;
   }
+
+  const sameNames = old && ratesOf(rates) === ratesOf(old.items.filter((it) => it.order && !it.error));
+  /** Do all equations read the same as before? */
+  function sameSystem() { return Boolean(old?.system && sameNames && rates.every((it) => same(it, oldById.get(it.id)))); }
 
   const busy = new Set();
   let seen = null; // places of the outer variables met by compile, while uses() asks
@@ -94,12 +118,13 @@ export function buildScene(rows, language = {}, before = null) {
     const was = oldById.get(it.id);
     if (old && same(it, was)) { for (const key of RESULT) if (key in was) it[key] = was[key]; return; }
     const n = it.ast, numbers = n.k === 'vec' ? n.items.map(literal) : n.k === 'mat' ? n.rows.flat().map(literal) : [literal(n)];
+    if (it.order) { it.kind = 'rate'; it.vars = rateVars(); const f = compile(n, it.vars); it.fn = (...args) => f(args); return; }
     if (it.params) { it.kind = 'func'; it.vars = it.params; const f = compile(n, it.params); it.fn = (...args) => f(args); return; }
     if (n.k === 'call' && shapes[n.name]) {
       const rule = shapes[n.name], [min, max] = [rule.args].flat().length === 2 ? rule.args : [rule.args, rule.args];
       if (n.args.length < min || n.args.length > max) throw new Error(T`У ${n.name} другое число аргументов`);
       it.kind = 'shape';
-      it.shape = { type: n.name, ...rule.make(n.args.map((a, k) => (takes(rule, k) ? bound(a, rule.bind, []) : compile(a, []))([]))) };
+      it.shape = { type: n.name, ...rule.make(n.args.map((a, k) => (takes(rule, k) ? bound(a, rule.bind, []) : compile(a, []))([])), rule.field && solve()) };
       return;
     }
     if (graph && (!it.name || it.name === graph.name) && plot(it)) return;
@@ -209,6 +234,7 @@ export function buildScene(rows, language = {}, before = null) {
       const [one, two] = args, { fn } = it;
       return args.length === 1 ? (env) => fn(one(env)) : args.length === 2 ? (env) => fn(one(env), two(env)) : (env) => fn(...args.map((f) => f(env)));
     }
+    if (rule?.field) { count(rule.args); const field = solve(); return (env) => rule.f(field, ...args.map((f) => f(env))); }
     if (rule) { count(rule.args); const [one] = args; return args.length === 1 ? (env) => rule.f(one(env)) : (env) => rule.f(...args.map((f) => f(env))); }
     if (shapes[n.name]) throw new Error(T`${n.name} пишется отдельной строкой`);
     const left = variable(n.name, params), right = args.length === 1 ? args[0] : (env) => args.map((f) => need(f(env))); // a(b+c), A(1, 2)
@@ -216,7 +242,8 @@ export function buildScene(rows, language = {}, before = null) {
   }
 
   for (const it of items) { try { settle(it); } catch { /* the message is in the item */ } }
-  return { items, byName, language, lang: getLang() };
+  try { if (rates.length) solve(); } catch { system = null; } // an equation says itself what is wrong with it
+  return { items, byName, system: system ?? null, language, lang: getLang() };
 }
 
 /** Central difference of the fourth order. */

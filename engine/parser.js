@@ -2,10 +2,11 @@
 //   2x, A v, (a+b)(c+d)   products; between names a space is needed
 //   f(x), det(A)          a call: the bracket follows the name at once
 //   (1, 2)  [1, 2; 3, 4]  vector and matrix;  |v| length;  f'(x) derivative
+//   x' = …  x'' = …       a row with a derivative on the left is an equation, see scene.js
 // What people write by hand is read too: x², 5!, 2,5, sin x, cos^2(x), sin 2x cos x, (1; 2), х and у typed in the Russian layout.
 import { T } from './i18n.js';
 
-const TOKEN = /\s*(?:(\d+(?:\.\d+)?(?:e[+-]?\d+)?|\.\d+)|([\p{L}_][\p{L}\p{Nd}_]*'?)|([⁰¹²³⁴-⁹⁻]+)|(.))/uy;
+const TOKEN = /\s*(?:(\d+(?:\.\d+)?(?:e[+-]?\d+)?|\.\d+)|([\p{L}_][\p{L}\p{Nd}_]*['’′]?)|([⁰¹²³⁴-⁹⁻]+)|(.))/uy;
 const DECIMAL = /\s*(\d+),(\d+)/y; // 2,5 outside brackets, where a comma cannot divide anything
 const SAME = { '−': '-', '–': '-', '·': '*', '×': '*', '⋅': '*', '÷': '/' };
 const RAISED = '⁰¹²³⁴⁵⁶⁷⁸⁹⁻';
@@ -37,7 +38,7 @@ function tokens(text) {
     const glued = m[2] && GLUED.exec(latin(raw))?.[1];
     if (glued) { out.push({ k: 'name', v: glued, from, to: from + glued.length }); TOKEN.lastIndex = from + glued.length; continue; }
     if (raw === '(' || raw === '[') depth++; else if (raw === ')' || raw === ']') depth--;
-    out.push({ k: m[1] ? 'num' : m[2] ? 'name' : 'sign', v: m[2] ? latin(raw) : SAME[raw] || raw, from, to });
+    out.push({ k: m[1] ? 'num' : m[2] ? 'name' : 'sign', v: m[2] ? latin(raw.replace(/[’′]$/, "'")) : SAME[raw] || raw, from, to });
   }
   return out;
 }
@@ -132,9 +133,12 @@ export function parse(text) {
   return tree;
 }
 
-/** Row -> { name?, params?, ast, start }: start is where the right side begins. "a = …" and "f(x, y) = …" are definitions. */
+/**
+ * Row -> { name?, params?, order?, ast, start }: start is where the right side begins. "a = …" and "f(x, y) = …" are definitions.
+ * "x' = …" and "x'' = …" are equations: order is 1 or 2, and the name keeps its primes.
+ */
 export function parseRow(text) {
-  const m = /^\s*([\p{L}_][\p{L}\p{N}_]*)(?:\(([^()]*)\))?\s*=(?!=)/u.exec(text), start = m ? m[0].length : 0;
+  const m = /^\s*([\p{L}_][\p{L}\p{N}_]*)(?:(['’′]{1,2}|["”″])|\(([^()]*)\))?\s*=(?!=)/u.exec(text), start = m ? m[0].length : 0, order = m?.[2] && (/["”″]/.test(m[2]) ? 2 : m[2].length);
   const move = (n) => { // positions in the right side -> positions in the row
     if (!n || typeof n !== 'object') return;
     if (Number.isInteger(n.from)) { n.from += start; n.to += start; }
@@ -142,7 +146,7 @@ export function parseRow(text) {
   };
   const ast = parse(text.slice(start));
   move(ast);
-  const params = m?.[2]?.split(',').map((p) => latin(p.trim()));
+  const params = m?.[3]?.split(',').map((p) => latin(p.trim()));
   if (params?.some((p) => !/^[\p{L}_][\p{L}\p{N}_]*$/u.test(p))) throw new Error(T`Аргументы функции: имена через запятую`);
-  return { name: m && latin(m[1]), params, ast, start };
+  return { name: m && latin(m[1]) + "'".repeat(order || 0), params, order, ast, start };
 }

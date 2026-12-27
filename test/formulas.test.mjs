@@ -65,6 +65,24 @@ test('y = x^2 and x^2 are graphs, also several of them', () => {
   assert.ok(harness('matrices').scene(['y = 2x + 1']).items[0].error);
 });
 
+test('a row with a derivative on the left is an equation', () => {
+  const equations = { vars: (names) => { if (names.length > 2) throw new Error('too many'); return names.includes("x''") ? ['x', "x'", 't'] : ['x', 'y', 't']; }, build: (rates) => ({ rates }) };
+  const language = { equations, functions: { rate: { args: 1, field: true, f: ({ rates }, p) => Object.values(rates).map((f) => f(...p, 0)) } }, shapes: { orbit: { args: 1, field: true, make: ([p], system) => ({ p, system }) } } };
+  const build = (rows, old) => buildScene(rows.map((text, id) => ({ id, text })), language, old), at = (rows, p = '(2, 3)') => build([...rows, `rate(${p})`]).items.at(-1);
+  close(at(["x' = y", "y' = -x - b y", 'b = 2']).value, [3, -8], 'a system'); close(at(["x'' = -x - 0.5x' + t"]).value, [-3.5], 'the second order');
+  for (const row of ["x″ = -x - 0.5x′", 'x" = -x - 0.5x’', "х'' = -х - 0.5х'"]) close(at([row]).value, [-3.5], row);
+  close(at(["y' = x y", 'x = 7']).value, [6], 'a variable of the equation hides a slider');
+  const kinds = build(["x' = q", 'rate((1, 1))', 'orbit((1, 1))', 'k = 1']).items; assert.ok(kinds.slice(0, 3).every((it) => it.error?.includes('q')) && !kinds[3].error, 'an error in an equation is told by everything that needs it');
+  assert.ok(build(["x' = 1", "y' = 1", "z' = 1"]).items.every((it) => it.error === 'too many')); assert.ok(build(["x' = 1", "x' = 2"]).items[1].error);
+  assert.match(error("x' = y"), /Уравнен/); assert.match(scene(["x' = 1"]).items[0].error, /Уравнен/); assert.equal(scene(["x' = 1"]).system, null);
+
+  // While an unrelated slider moves, the orbit is not computed again; when any equation changes, it is.
+  const rows = ["x' = y", "y' = -b x", 'b = 1', 'c = 1', 'orbit((1, 0))', 'rate((1, 0))'], a = build(rows), shape = (s) => s.items[4].shape, put = (k, text) => rows.map((r, i) => (i === k ? text : r));
+  const other = build(put(3, 'c = 2'), a); assert.equal(shape(other), shape(a)); assert.equal(other.system, a.system);
+  const moved = build(put(2, 'b = 4'), a); assert.notEqual(shape(moved), shape(a)); close(moved.items[5].value, [0, -4], 'the new equation');
+  const less = build(put(0, ''), a); assert.notEqual(shape(less), shape(a)); assert.equal(less.items[5].value.length, 1);
+});
+
 test('a scene takes over what has not changed, and only that', () => {
   const { language } = harness('surfaces').subject, build = (rows, old) => buildScene(rows.map((text, id) => ({ id, text })), language, old);
   const rows = ['h = 1', 'f(x, y) = x^2 + h y', 'g(x, y) = x y', 'q = volume(g, 0, 1, 0, 1)', 'z = h x', 'k = q + 1', 'w = p1'], a = build(rows), moved = ['h = 2', ...rows.slice(1)], b = build(moved, a), fresh = build(moved);

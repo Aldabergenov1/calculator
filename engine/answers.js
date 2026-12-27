@@ -40,7 +40,7 @@ const tidy = (text) => text.trim().replace(/^[^=]*=/, '');
 
 /** Checker for a subject; language is the one of buildScene. */
 export function createChecker(language) {
-  const plain = { ...language, graph: undefined, plotter: undefined }; // here x + 1 is an answer, right or wrong, and never a graph
+  const plain = { ...language, graph: undefined, plotter: undefined, equations: undefined, solver: undefined }; // here x + 1 is an answer, right or wrong, and never a graph
   /** own: typed by the reader, not by the author. */
   function read(text, variable, own = false) {
     const body = tidy(text);

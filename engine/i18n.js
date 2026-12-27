@@ -42,7 +42,7 @@ const EN = {
   'Степень матрицы': 'A power of a matrix',
   'Точки двигают и клавиатурой: меняй числа в строках.': 'Points can be moved from the keyboard too: change the numbers in the rows.',
   'Автор: Махамбет Алдабергенов': 'By Makhambet Aldabergenov',
-  'Графики строит режим «{}»': 'Graphs are drawn in the mode “{}”',
+  'Графики строит режим «{}»': 'Graphs are drawn in the mode “{}”', 'Уравнения решает режим «{}»': 'Equations are solved in the mode “{}”', 'Уравнений здесь нет': 'There are no equations here',
   'Нужно значение, а не фигура': 'A value is needed, not a figure',
   'Ответ другого вида: ожидается {}': 'The answer is of another kind: {} is expected',
   'число': 'a number',
