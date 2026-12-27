@@ -51,7 +51,7 @@ export const subject = {
   keys: [['кость', 'die(6)'], ['монета', 'coin(0.5)'], ['P( )', 'P('], ['|', ' | '], ['≤', ' ≤ '], ['≥', ' ≥ '], ['=', ' = ']],
   options: [
     { key: 'seed', label: 'Бросить заново', title: 'Другие опыты с той же сценой', value: 1, next: true, when: random },
-    { key: 'many', label: 'Опытов', title: 'Сколько раз повторить опыт', value: 1000, choices: [[100, '100'], [1000, '1000'], [10000, '10000']], when: random },
+    { key: 'many', label: 'Опытов', title: 'Сколько раз повторить опыт', value: 1000, choices: [[100, '100'], [1000, '1000'], [10000, '10000 опытов']], when: random },
     { key: 'exact', label: 'Точный ответ', title: 'Показать оранжевым, куда должны прийти столбики', value: true, when: (items) => items.some((it) => it.shape?.type === 'hist') },
   ],
 

@@ -26,10 +26,11 @@ export const cells = { // cells(X + Y) writes the value in every cell, cells(X +
   draw(plane, { a, b, table }, { options, s }) {
     for (const { x, y, inside } of table) plane.line(box(x - 0.5, x + 0.5, y - 0.5, y + 0.5), { closed: true, color: colors.axis, width: 1, ...(inside && { fill: exact() + '55' }) });
     const n = shownOf({ options, s }), seed = seedOf(options), xs = outcomes(a, seed, n), ys = outcomes(b, seed, n);
-    plane.fade = n > 2000 ? 0.35 : 0.7;
-    for (let k = 0; k < Math.min(n, 3000); k++) { const [u, v] = spot(seed, k + 1); plane.dot([xs[k] + 0.86 * (u - 0.5), ys[k] + 0.86 * (v - 0.5)], 2.2, thrown(), null); }
+    const cell = 1 / plane.view.scale, r = Math.max(1, Math.min(2.2, 0.045 * cell)); // on a phone the numbers must stay readable
+    plane.fade = n > 2000 || cell < 35 ? 0.4 : 0.7;
+    for (let k = 0; k < Math.min(n, 3000); k++) { const [u, v] = spot(seed, k + 1); plane.dot([xs[k] + 0.86 * (u - 0.5), ys[k] + 0.86 * (v - 0.5)], r, thrown(), null); }
     plane.fade = 1;
-    if (1 / plane.view.scale < 20) return;
+    if (cell < 20) return;
     plane.ctx.textAlign = 'center'; plane.ctx.textBaseline = 'middle';
     for (const { x, y, text } of table) if (text !== null) plane.write(show(text, 3), ...plane.px([x, y]), colors.ink, '18px "CMU Serif", "Cambria Math", Cambria, Georgia, serif');
   },

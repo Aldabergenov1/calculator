@@ -31,7 +31,7 @@ export const EN = addTranslations({
   'кость': 'die', 'монета': 'coin',
   'Бросить заново': 'New throws',
   'Другие опыты с той же сценой': 'Other experiments with the same scene',
-  'Опытов': 'Experiments',
+  'Опытов': 'Experiments', '10000 опытов': '10000 experiments',
   'Сколько раз повторить опыт': 'How many times to repeat the experiment',
   'Точный ответ': 'Exact answer',
   'Показать оранжевым, куда должны прийти столбики': 'Show in orange where the columns must come',
