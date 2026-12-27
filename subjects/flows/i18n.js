@@ -137,7 +137,7 @@ export const EN = addTranslations({
   'кубик жидкости, его скорость и ускорение': 'a small cube of liquid, its velocity and acceleration',
   'вихрь поля в точке': 'the curl of the field at a point',
   'Тепло растекается': 'Heat spreads',
-  'Нажми «Пустить»: острое исчезает первым. На полосе видна вся история.': 'Press “Let go”: what is sharp disappears first. The strip shows the whole history.',
+  'Нажми «Пустить»: острое исчезает первым. На полосе видна вся история.': 'Press “Let it go”: what is sharp disappears first. The strip shows the whole history.',
   'Струна': 'A string',
   'Горб распадается на два, они отражаются от концов вниз головой.': 'The bump splits into two, and they come back from the ends upside down.',
   'Волна опрокидывается': 'A wave breaks',
