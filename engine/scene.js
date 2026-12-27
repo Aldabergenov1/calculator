@@ -1,5 +1,5 @@
 // Rows of the calculator -> items with values. A row may use names defined in any other row.
-import { parseRow } from './parser.js';
+import { children, parseRow } from './parser.js';
 import * as V from './values.js';
 import { T, getLang } from './i18n.js';
 
@@ -22,14 +22,16 @@ const NUMERIC = { '+': (a, b) => a + b, '-': (a, b) => a - b, '*': (a, b) => a *
 function mentions(n, out = new Set()) {
   if (!n || typeof n !== 'object') return out;
   if (n.name) { const name = n.name.replace(/'$/, ''); out.add(name); for (const c of name) out.add(c); }
-  for (const child of [n.a, n.b, ...(n.args || []), ...(n.items || []), ...(n.rows || []).flat()]) mentions(child, out);
+  for (const child of children(n)) mentions(child, out);
   return out;
 }
 /** What evaluate() writes into an item. */
-const RESULT = ['kind', 'value', 'fn', 'vars', 'shape'];
+const RESULT = ['kind', 'value', 'fn', 'vars', 'shape', 'call'];
 
 /** Is the argument number k of a rule a function? */
 const takes = (rule, k) => Boolean(rule?.bind) && k < (rule.functions ?? 1);
+/** Does the rule allow this number of arguments? args is a number or [min, max]. */
+const allows = (rule, n) => { const [min, max = min] = [rule.args].flat(); return n >= min && n <= max; };
 const literal = (n) => (n.k === 'num' ? n.v : n.k === 'neg' && n.a.k === 'num' ? -n.a.v : null);
 
 /**
@@ -47,6 +49,11 @@ const literal = (n) => (n.k === 'num' ? n.v : n.k === 'neg' && n.a.k === 'num' ?
  *   solver, like plotter, is the mode that understands equations, for the others.
  *   A drawable may have handles: [{ arg, part?, at: [x, y], value(z) }], points that change the argument number arg when dragged, or the
  *   component number part of this argument if it is a typed vector, see grips(). With parts: [0, 1] two components at once, value(z) gives both.
+ * events: true lets rows compare: X > 2 is 1 or 0, and P(A | B) has a condition, see parser.js.
+ *   Some values may be hidden, see values.js; arithmetic and ordinary functions pass them on. A function of the language may have
+ *   whole: true   f(args, given) gets the hidden values themselves, given is what stands after the bar; a row that is such a call keeps it in item.call
+ *   source: true  f(args, label) makes a hidden value; label is the name of the row and the number of the source in it, the same in every build
+ *   given: true   the bar is allowed; the same in shapes, where make(args, system, given) gets it.
  * before: the scene built from the previous state of the same rows. Its results are taken for rows that depend on nothing that has changed: while
  *   a slider moves, an integral in another row is not computed at every step.
  * Returns { items, byName, system }, system is null without equations. Item: { id, text, name, kind, value, fn, params, shape, ast, start, error }.
@@ -58,7 +65,7 @@ export function buildScene(rows, language = {}, before = null) {
   const items = rows.map(({ id, text }) => {
     const item = { id, text, kind: 'empty' };
     if (!text.trim()) return item;
-    try { Object.assign(item, parseRow(text)); item.kind = 'value'; } catch (e) { item.error = e.message; item.kind = 'value'; }
+    try { Object.assign(item, parseRow(text, language)); item.kind = 'value'; } catch (e) { item.error = e.message; item.kind = 'value'; }
     return item;
   });
   const byName = new Map();
@@ -104,14 +111,16 @@ export function buildScene(rows, language = {}, before = null) {
   function sameSystem() { return Boolean(old?.system && sameNames && rates.every((it) => same(it, oldById.get(it.id)))); }
 
   const busy = new Set();
+  let owner = '', sources = 0; // the row being computed and how many sources it has already made
   let seen = null; // places of the outer variables met by compile, while uses() asks
   function settle(it) {
     if (it.ready || it.error || it.kind === 'empty') { if (it.error) throw new Error(it.error); return; }
     if (busy.has(it)) throw new Error(T`Строки ссылаются друг на друга по кругу`);
     busy.add(it);
-    const outer = seen;
+    const outer = seen, row = [owner, sources];
     seen = null; // variables of this row are its own business
-    try { evaluate(it); it.ready = true; } catch (e) { it.error = e.message; throw e; } finally { busy.delete(it); seen = outer; }
+    owner = it.name || it.text.trim(); sources = 0;
+    try { evaluate(it); it.ready = true; } catch (e) { it.error = e.message; throw e; } finally { busy.delete(it); seen = outer; [owner, sources] = row; }
   }
 
   function evaluate(it) {
@@ -121,18 +130,31 @@ export function buildScene(rows, language = {}, before = null) {
     if (it.order) { it.kind = 'rate'; it.vars = rateVars(); const f = compile(n, it.vars); it.fn = (...args) => f(args); return; }
     if (it.params) { it.kind = 'func'; it.vars = it.params; const f = compile(n, it.params); it.fn = (...args) => f(args); return; }
     if (n.k === 'call' && shapes[n.name]) {
-      const rule = shapes[n.name], [min, max] = [rule.args].flat().length === 2 ? rule.args : [rule.args, rule.args];
-      if (n.args.length < min || n.args.length > max) throw new Error(T`У ${n.name} другое число аргументов`);
+      const rule = shapes[n.name], given = conditions(n, rule, []);
+      if (!allows(rule, n.args.length)) throw new Error(T`У ${n.name} другое число аргументов`);
       it.kind = 'shape';
-      it.shape = { type: n.name, ...rule.make(n.args.map((a, k) => (takes(rule, k) ? bound(a, rule.bind, []) : compile(a, []))([])), rule.field && solve()) };
+      it.shape = { type: n.name, ...rule.make(n.args.map((a, k) => (takes(rule, k) ? bound(a, rule.bind, []) : compile(a, []))([])), rule.field && solve(), given([])) };
       return;
     }
     if (graph && (!it.name || it.name === graph.name) && plot(it)) return;
     if (it.twin) throw new Error(T`Имя ${it.name} уже занято`);
     if (it.name === 'y' && !graph && language.plotter && !byName.has('x') && uses(n, ['x']).names.length) throw new Error(T`Графики строит режим «${language.plotter}»`);
-    it.value = compile(n, [])([]);
+    if (n.k === 'call' && functions[n.name]?.whole) {
+      const rule = functions[n.name], given = conditions(n, rule, []);
+      count(n, rule);
+      it.call = { name: n.name, args: n.args.map((a) => compile(a, [])([])), given: given([]) };
+      it.value = rule.f(it.call.args, it.call.given);
+    } else it.value = compile(n, [])([]);
     if (!V.finite(it.value)) throw new Error(T`Значение не определено`);
     if (it.name && numbers.every((x) => x !== null)) it.kind = V.isNumber(it.value) ? 'slider' : V.isVector(it.value) ? 'point' : 'matrix';
+  }
+
+  const count = (n, rule) => { if (!allows(rule, n.args.length)) throw new Error(T`У ${n.name} аргументов должно быть ${[rule.args].flat().join('–')}`); };
+  /** What stands after the bar in a call, as a function of the environment. */
+  function conditions(n, rule, params) {
+    const list = (n.given || []).map((a) => compile(a, params));
+    if (list.length && !rule?.given) throw new Error(T`Черта с условием здесь не нужна`);
+    return (env) => list.map((f) => f(env));
   }
 
   /** Compiles the tree as a function of vars: { f, names: those of vars that it depends on }. */
@@ -177,17 +199,18 @@ export function buildScene(rows, language = {}, before = null) {
     if (parts) { const last = { ...base, name: parts.last }; return compile(parts.whole(base === n ? last : { ...n, a: last }), params); }
     switch (n.k) {
       case 'num': return () => n.v;
-      case 'neg': { const a = compile(n.a, params); return (env) => V.neg(a(env)); }
-      case 'abs': { const a = compile(n.a, params); return (env) => V.length(a(env)); }
+      case 'neg': { const a = compile(n.a, params); return (env) => V.lift(V.neg, [a(env)]); }
+      case 'abs': { const a = compile(n.a, params); return (env) => V.lift(V.length, [a(env)]); }
       case 'op': {
         if (n.op === '^' && n.a.k === 'call' && !called(n.a.name)) { // x(x + 1)^2 is x times a square, while f(x + 1)^2 is a square of f
           const { name, args } = n.a, inside = args.length === 1 ? args[0] : { k: 'vec', items: args };
           return compile({ k: 'op', op: '*', a: { k: 'name', name }, b: { ...n, a: inside } }, params);
         }
         const a = compile(n.a, params), b = compile(n.b, params), op = OPS[n.op], plain = NUMERIC[n.op];
-        return (env) => { const x = a(env), y = b(env); return typeof x === 'number' && typeof y === 'number' ? plain(x, y) : op(x, y); };
+        return (env) => { const x = a(env), y = b(env); return typeof x === 'number' && typeof y === 'number' ? plain(x, y) : V.lift(op, [x, y]); };
       }
-      case 'vec': { const all = n.items.map((x) => compile(x, params)); return (env) => all.map((f) => need(f(env))); }
+      case 'vec': { const all = n.items.map((x) => compile(x, params)); return (env) => V.lift((...xs) => xs.map(need), all.map((f) => f(env))); }
+      case 'compare': { const all = n.list.map((x) => compile(x, params)), check = (...xs) => +n.ops.every((op, k) => V.compare(op, xs[k], xs[k + 1])); return (env) => V.lift(check, all.map((f) => f(env))); }
       case 'mat': { const all = n.rows.map((r) => r.map((x) => compile(x, params))); return (env) => V.matrix(all.map((r) => r.map((f) => need(f(env))))); }
       case 'name': return variable(n.name, params);
       default: return call(n, params);
@@ -226,19 +249,27 @@ export function buildScene(rows, language = {}, before = null) {
 
   function call(n, params) {
     const rule = functions[n.name], args = n.args.map((a, k) => (takes(rule, k) ? bound(a, rule.bind, params) : compile(a, params))), base = n.name.replace(/'$/, ''), it = byName.get(base);
-    const count = (want) => { if (args.length !== want) throw new Error(T`У ${n.name} аргументов должно быть ${want}`); };
     if (it?.params) {
+      conditions(n, null, params);
       settle(it);
-      if (base !== n.name) { count(1); if (it.params.length !== 1) throw new Error(T`Производная берётся у функции одной переменной`); return (env) => derivative(it.fn, args[0](env)); }
-      count(it.params.length);
+      if (base !== n.name) { count(n, { args: 1 }); if (it.params.length !== 1) throw new Error(T`Производная берётся у функции одной переменной`); return (env) => derivative(it.fn, args[0](env)); }
+      count(n, { args: it.params.length });
       const [one, two] = args, { fn } = it;
       return args.length === 1 ? (env) => fn(one(env)) : args.length === 2 ? (env) => fn(one(env), two(env)) : (env) => fn(...args.map((f) => f(env)));
     }
-    if (rule?.field) { count(rule.args); const field = solve(); return (env) => rule.f(field, ...args.map((f) => f(env))); }
-    if (rule) { count(rule.args); const [one] = args; return args.length === 1 ? (env) => rule.f(one(env)) : (env) => rule.f(...args.map((f) => f(env))); }
+    if (rule?.field) { count(n, rule); const field = solve(); return (env) => rule.f(field, ...args.map((f) => f(env))); }
+    if (rule) {
+      const [one] = args, given = conditions(n, rule, params);
+      count(n, rule);
+      if (rule.source) { const label = `${owner}/${sources++}`; return (env) => rule.f(args.map((f) => f(env)), label); }
+      if (rule.whole) return (env) => rule.f(args.map((f) => f(env)), given(env));
+      if (args.length === 1) return (env) => { const x = one(env); return typeof x === 'number' ? rule.f(x) : V.lift(rule.f, [x]); };
+      return (env) => V.lift(rule.f, args.map((f) => f(env)));
+    }
     if (shapes[n.name]) throw new Error(T`${n.name} пишется отдельной строкой`);
     const left = variable(n.name, params), right = args.length === 1 ? args[0] : (env) => args.map((f) => need(f(env))); // a(b+c), A(1, 2)
-    return (env) => V.mul(left(env), right(env));
+    conditions(n, null, params);
+    return (env) => V.lift(V.mul, [left(env), right(env)]);
   }
 
   for (const it of items) { try { settle(it); } catch { /* the message is in the item */ } }

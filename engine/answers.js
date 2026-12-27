@@ -1,6 +1,6 @@
 // Checks answers and calculator tasks with the same engine that evaluates the rows.
 import { NOTATION, buildScene } from './scene.js';
-import { same, shapeOf, show } from './values.js';
+import { isHidden, same, shapeOf, show } from './values.js';
 import { T } from './i18n.js';
 
 /**
@@ -38,6 +38,13 @@ const SAMPLES = [0.37, 1.43, -0.71, 2.19, -1.31]; // points for comparing functi
 /** "x = 2" is understood too. */
 const tidy = (text) => text.trim().replace(/^[^=]*=/, '');
 
+/** The two sides of a check: the last sign = outside brackets divides them, P(X = 3) = 1/6. */
+export function sidesOf(check) {
+  let depth = 0, at = -1;
+  [...check].forEach((c, k) => { if ('(['.includes(c)) depth++; else if (')]'.includes(c)) depth--; else if (c === '=' && !depth) at = k; });
+  return [check.slice(0, at), check.slice(at + 1)];
+}
+
 /** Checker for a subject; language is the one of buildScene. */
 export function createChecker(language) {
   const plain = { ...language, graph: undefined, plotter: undefined, equations: undefined, solver: undefined }; // here x + 1 is an answer, right or wrong, and never a graph
@@ -49,6 +56,7 @@ export function createChecker(language) {
     if (own && it.ast) refuseWork(it.ast, language);
     if (it.error) throw new Error(it.error);
     if (!variable && it.value === undefined) throw new Error(T`Нужно значение, а не фигура`);
+    if (isHidden(it.value)) throw new Error(T`Нужно значение, а не фигура`);
     return variable ? (x) => it.fn(...variable.split(',').map((_, k) => x + 0.6 * k)) : it.value;
   }
   const equal = (given, expected, variable) => (variable ? SAMPLES.every((x) => same(given(x), expected(x), 1e-6)) : same(given, expected, 2e-3));
@@ -77,7 +85,7 @@ export function createChecker(language) {
     checkScene(rows, checks, keep = []) {
       if (changedRows(rows, keep).length) return false;
       return checks.every((check) => {
-        const sides = check.split('=').map((text, k) => ({ id: `check${k}`, text }));
+        const sides = sidesOf(check).map((text, k) => ({ id: `check${k}`, text }));
         const [a, b] = buildScene([...rows.map((text, id) => ({ id, text })), ...sides], language).items.slice(-2);
         return !a.error && !b.error && a.value !== undefined && b.value !== undefined && same(a.value, b.value, 0.02);
       });

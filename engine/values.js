@@ -9,10 +9,29 @@ export const columns = (a) => a.m[0].map((_, j) => a.m.map((row) => row[j]));
 export const fromColumns = (cols) => matrix(cols[0].map((_, i) => cols.map((c) => c[i])));
 export const identity = (n) => matrix(Array.from({ length: n }, (_, i) => Array.from({ length: n }, (__, j) => +(i === j))));
 
+/**
+ * A value that depends on something the scene does not fix, such as the outcome of an experiment: at(w) is the usual value for w.
+ * What w is, only the subject knows. of: the values it is computed from, so that the subject can find where it begins.
+ */
+export class Hidden { constructor(at, of = []) { this.at = at; this.of = of; } }
+export const isHidden = (v) => v instanceof Hidden;
+/** f(...args), or if some of them are hidden, the hidden value of f. */
+export function lift(f, args) {
+  if (!args.some(isHidden)) return f(...args);
+  if (args.length === 1) { const [a] = args; return new Hidden((w) => f(a.at(w)), args); }
+  return new Hidden((w) => f(...args.map((a) => (isHidden(a) ? a.at(w) : a))), args.filter(isHidden));
+}
+/** 1 if the comparison is true, otherwise 0: an event is a number too. */
+export function compare(op, a, b) {
+  if (!isNumber(a) || !isNumber(b)) throw new Error(T`Сравнивать можно только числа`);
+  const near = Math.abs(a - b) <= 1e-9 * Math.max(1, Math.abs(a), Math.abs(b)); // 0.1 + 0.2 is 0.3 for the reader
+  return +(op === '=' ? near : op === '!=' ? !near : op === '<' ? a < b && !near : op === '>' ? a > b && !near : op === '<=' ? a < b || near : a > b || near);
+}
+
 /** All numbers of a value in one list, to compare and to check that they are finite. */
-export const flat = (v) => (isNumber(v) ? [v] : isMatrix(v) ? v.m.flat() : v);
+export const flat = (v) => (isHidden(v) ? [] : isNumber(v) ? [v] : isMatrix(v) ? v.m.flat() : v);
 export const finite = (v) => flat(v).every(Number.isFinite);
-export const shapeOf = (v) => (isNumber(v) ? 'number' : isMatrix(v) ? `${v.m.length}x${v.m[0].length}` : `vector ${v.length}`);
+export const shapeOf = (v) => (isHidden(v) ? 'hidden' : isNumber(v) ? 'number' : isMatrix(v) ? `${v.m.length}x${v.m[0].length}` : `vector ${v.length}`);
 
 // Checks of arguments: they return the value or throw a message for the reader.
 export const number = (v) => { if (!isNumber(v)) throw new Error(T`Здесь нужно число`); return v; };

@@ -3,6 +3,7 @@
 //   f(x), det(A)          a call: the bracket follows the name at once
 //   (1, 2)  [1, 2; 3, 4]  vector and matrix;  |v| length;  f'(x) derivative
 //   x' = …  x'' = …       a row with a derivative on the left is an equation, see scene.js
+//   X > 2, 1 < X < 3, X = 3   comparisons, and P(A | B) with a condition: only with { events: true }, other subjects keep = for definitions
 // What people write by hand is read too: x², 5!, 2,5, sin x, cos^2(x), sin 2x cos x, (1; 2), х and у typed in the Russian layout.
 import { T } from './i18n.js';
 
@@ -43,15 +44,30 @@ function tokens(text) {
   return out;
 }
 
+/** Everything a node consists of. */
+export const children = (n) => [n.a, n.b, ...(n.args || []), ...(n.given || []), ...(n.list || []), ...(n.items || []), ...(n.rows || []).flat()].filter(Boolean);
+
+const COMPARE = { '<': '<', '>': '>', '=': '=', '≤': '<=', '≥': '>=', '≠': '!=' };
+
 /** Expression as a tree; throws an Error with a message for the reader. */
-export function parse(text) {
+export function parse(text, { events = false } = {}) {
   const list = tokens(text);
-  let i = 0, bars = 0;
+  let i = 0, bars = 0, condition = false; // condition: a bar here divides an event from its condition, it does not open a modulus
   const peek = () => list[i], is = (v) => list[i]?.k === 'sign' && list[i].v === v;
   const take = (v, message) => { if (!is(v)) throw new Error(message); return list[i++]; };
   const place = (node, from) => Object.assign(node, { from, to: list[i - 1].to });
-  const starts = () => { const t = peek(); return t && (t.k !== 'sign' || t.v === '(' || t.v === '[' || t.v === '√' || (t.v === '|' && !bars)); };
+  const starts = () => { const t = peek(); return t && (t.k !== 'sign' || t.v === '(' || t.v === '[' || t.v === '√' || (t.v === '|' && !bars && !condition)); };
 
+  /** A sum or a comparison of several: 1 < X < 3. */
+  function relation() {
+    const from = peek()?.from, parts = [sum()], ops = [];
+    while (events && peek()?.k === 'sign' && COMPARE[peek().v]) {
+      let op = COMPARE[list[i++].v];
+      if ((op === '<' || op === '>') && is('=')) { i++; op += '='; }
+      ops.push(op); parts.push(sum());
+    }
+    return ops.length ? place({ k: 'compare', list: parts, ops }, from) : parts[0];
+  }
   function sum() {
     const from = peek()?.from;
     let a = product();
@@ -81,11 +97,21 @@ export function parse(text) {
     i++;
     return place({ k: 'op', op: '^', a, b: sign() }, from);
   }
-  function items(close) {
-    const out = [sum()];
-    while (is(',') || (close && is(';'))) { i++; out.push(sum()); }
-    if (close) take(close, T`Не закрыта скобка`);
+  function items(close, end = Boolean(close)) {
+    const out = [relation()];
+    while (is(',') || (close && is(';'))) { i++; out.push(relation()); }
+    if (end) take(close, T`Не закрыта скобка`);
     return out;
+  }
+  /** Arguments of a call and what stands after the bar: P(A, B | C). */
+  function call(t) {
+    const outer = [bars, condition], given = [];
+    bars = 0; condition = events; i++;
+    const args = items(')', false);
+    if (condition && is('|')) { i++; given.push(...items(')', false)); }
+    take(')', T`Не закрыта скобка`);
+    [bars, condition] = outer;
+    return place({ k: 'call', name: t.v, args, given }, t.from);
   }
   /** sin x, sin 2x, cos^2(x): the argument goes on to the next sign or the next such function. */
   function bare(t) {
@@ -108,13 +134,13 @@ export function parse(text) {
     i++;
     if (t.k === 'num') return place({ k: 'num', v: +t.v }, t.from);
     if (t.k === 'name') {
-      if (is('(') && peek().from === t.to) { const outer = bars; bars = 0; i++; const args = items(')'); bars = outer; return place({ k: 'call', name: t.v, args }, t.from); }
+      if (is('(') && peek().from === t.to) return call(t);
       if (PLAIN.test(t.v)) return bare(t);
       return place({ k: 'name', name: t.v }, t.from);
     }
-    const outer = bars;
+    const outer = bars, before = condition;
     if (t.v === '√') return place({ k: 'call', name: 'sqrt', args: [atom()] }, t.from);
-    if (t.v === '(') { bars = 0; const all = items(')'); bars = outer; return all.length === 1 ? all[0] : place({ k: 'vec', items: all }, t.from); }
+    if (t.v === '(') { bars = 0; condition = false; const all = items(')'); bars = outer; condition = before; return all.length === 1 ? all[0] : place({ k: 'vec', items: all }, t.from); }
     if (t.v === '[') {
       bars = 0;
       const rows = [items()];
@@ -128,7 +154,7 @@ export function parse(text) {
   }
 
   if (!list.length) throw new Error(T`Пустая формула`);
-  const tree = sum();
+  const tree = relation();
   if (i < list.length) throw new Error(list[i].v === ')' || list[i].v === ']' ? T`Лишняя скобка` : T`Непонятно: ${list[i].v}`);
   return tree;
 }
@@ -137,14 +163,14 @@ export function parse(text) {
  * Row -> { name?, params?, order?, ast, start }: start is where the right side begins. "a = …" and "f(x, y) = …" are definitions.
  * "x' = …" and "x'' = …" are equations: order is 1 or 2, and the name keeps its primes.
  */
-export function parseRow(text) {
+export function parseRow(text, options) {
   const m = /^\s*([\p{L}_][\p{L}\p{N}_]*)(?:(['’′]{1,2}|["”″])|\(([^()]*)\))?\s*=(?!=)/u.exec(text), start = m ? m[0].length : 0, order = m?.[2] && (/["”″]/.test(m[2]) ? 2 : m[2].length);
   const move = (n) => { // positions in the right side -> positions in the row
     if (!n || typeof n !== 'object') return;
     if (Number.isInteger(n.from)) { n.from += start; n.to += start; }
-    for (const child of [n.a, n.b, ...(n.args || []), ...(n.items || []), ...(n.rows || []).flat()]) move(child);
+    children(n).forEach(move);
   };
-  const ast = parse(text.slice(start));
+  const ast = parse(text.slice(start), options);
   move(ast);
   const params = m?.[3]?.split(',').map((p) => latin(p.trim()));
   if (params?.some((p) => !/^[\p{L}_][\p{L}\p{N}_]*$/u.test(p))) throw new Error(T`Аргументы функции: имена через запятую`);

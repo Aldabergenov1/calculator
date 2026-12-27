@@ -38,7 +38,7 @@ const PLAIN = { min: -5, max: 5, step: 0 }; // slider of a new row
  *   solid?(options)          is the main plane showing space now (space.js)? Then dragging turns it, and points have three coordinates
  *   turn?                    { yaw, tilt } of a scene that does not say it itself
  *   options                  [{ key, label, title, value, choices?: [[value, label]], when?(items) }], switches over the plane; without choices
- *                            it is on/off, `when` hides a switch that has nothing to do in this scene
+ *                            it is on/off, with next: true each press adds one to the value and plays the motion again; `when` hides a switch that has nothing to do in this scene
  *   draw(plane, now)         paints the main plane, its axes too: plane.axes()
  *   panels                   { name: { label, title, turns?, when?(items), draw(plane, now) } }, tabs of the second plane; {} if one plane is enough.
  *                            `when` hides a tab that has nothing to show, unless it is open. turns: a body rotated by dragging, see now.turn
@@ -241,8 +241,9 @@ export function start(subjects, home = subjects[0].id) {
   $('more').onclick = () => toggleTools(!page.classList.contains('tools-open'));
 
   function renderOptions() {
-    $('options').replaceChildren(...mode.options.map(({ key, label, title, choices }) => {
+    $('options').replaceChildren(...mode.options.map(({ key, label, title, choices, next }) => {
       const set = (value) => { state.options[key] = value; renderOptions(); recompute(); };
+      if (next) return el('div', { className: 'tools' }, button(label, title, () => { set((+state.options[key] || 0) + 1); if (motion) { stop(); setS(0); play(); } }));
       if (!choices) {
         const b = button(label, title, () => set(!state.options[key]));
         b.setAttribute('role', 'switch'); b.setAttribute('aria-checked', Boolean(state.options[key]));

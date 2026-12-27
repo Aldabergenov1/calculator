@@ -52,6 +52,8 @@ const EN = {
   'Не закрыт модуль': 'The modulus is not closed',
   'Формула оборвана': 'The formula breaks off',
   'Строки матрицы разной длины': 'The rows of the matrix have different lengths',
+  'Сравнивать можно только числа': 'Only numbers can be compared',
+  'Черта с условием здесь не нужна': 'No condition after a bar is needed here',
   'Непонятно: {}': 'Not clear: {}',
   'Пустая формула': 'Empty formula',
   'Лишняя скобка': 'An extra bracket',
