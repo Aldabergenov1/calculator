@@ -4,6 +4,7 @@ import assert from 'node:assert/strict';
 import { harness } from './harness.mjs';
 import { subject } from '../subjects/chance/subject.js';
 import { lawOf, probability } from '../subjects/chance/exact.js';
+import * as L from '../subjects/chance/laws.js';
 import { choose, sharedDay } from '../subjects/chance/count.js';
 import { hash, outcomes, shownOf, uniform } from '../subjects/chance/trials.js';
 import { buildScene } from '../engine/scene.js';
@@ -69,7 +70,7 @@ test('too many outcomes: the answer is an estimate and is called so', () => {
 });
 
 test('laws, counting and the calendar', () => {
-  const law = lawOf(last(...DICE, 'X + Y').value);
+  const law = lawOf(last(...DICE, 'X + Y').value).points;
   assert.deepEqual(law.map(({ x }) => x), [2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12]);
   near(law.reduce((s, { p }) => s + p, 0), 1);
   assert.deepEqual([choose(5, 2), choose(10, 0), choose(10, 11), choose(40, 20)], [10, 1, 0, 137846528820]);
@@ -78,12 +79,62 @@ test('laws, counting and the calendar', () => {
   assert.deepEqual([0, 0.01, 1].map((s) => shownOf({ options: {}, s })), [0, 1, 1000]);
 });
 
+test('special functions and laws against numbers known in advance', () => {
+  near(L.phi(1.959963984540054), 0.975, 1e-12); near(L.phi(-5), 2.866515718791939e-7, 1e-18); near(L.phi(1) - L.phi(-1), 0.6826894921370859, 1e-12);
+  for (const u of [1e-6, 0.01, 0.3, 0.5, 0.9, 0.999]) near(L.phi(L.phiInverse(u)), u, 3e-9);
+  near(L.betaPart(8, 4, 0.5), 0.11328125, 1e-12); // 232/2048: at least 8 heads in 11 tosses
+  near(L.gammaParts(3, 2)[0], 1 - 5 * Math.exp(-2), 1e-13); near(L.studentLaw(4).cdf(2.7764451051977987), 0.975, 1e-10); near(L.studentLaw(1).cdf(1), 0.75, 1e-12);
+  for (const law of [L.normalLaw(1, 2), L.gammaLaw(2.5, 1.5), L.betaLaw(2, 5), L.uniformLaw(-1, 3), L.studentLaw(5), L.cauchyLaw(0, 1)]) {
+    for (const u of [0.02, 0.3, 0.5, 0.8, 0.99]) near(law.cdf(law.pick(u, 1 - u)), u, 2e-4);
+    const x = law.pick(0.4, 0.6), h = 1e-5; near((law.cdf(x + h) - law.cdf(x - h)) / (2 * h), law.pdf(x), 1e-5); // the density is the slope of the cdf
+  }
+  const total = (law) => law.probs.reduce((a, b) => a + b, 0);
+  for (const [law, mean, variance] of [[L.binomialLaw(10, 0.3), 3, 2.1], [L.binomialLaw(1000, 0.001), 1, 0.999], [L.geometricLaw(0.2), 5, 20], [L.poissonLaw(3.7), 3.7, 3.7], [L.matchesLaw(12), 1, 1], [L.matchesLaw(1), 1, 0]]) { near(total(law), 1, 1e-10); near(law.mean, mean, 1e-8); near(law.sd ** 2, variance, 1e-7); }
+});
+
+test('sums of independent copies', () => {
+  const dice = L.sumLaw(L.evenLaw(6), 10), direct = L.sumLaw(L.evenLaw(6), 100);
+  near(dice.mean, 35, 1e-9); near(dice.sd ** 2, (10 * 35) / 12, 1e-8); near(dice.probs[0], 6 ** -10, 1e-14); near(direct.mean, 350, 1e-6); near(direct.sd ** 2, 3500 / 12, 1e-5);
+  const two = L.sumLaw(L.uniformLaw(0, 1), 2), twelve = L.sumLaw(L.uniformLaw(0, 1), 12);
+  near(two.cdf(1), 0.5, 1e-6); near(two.cdf(0.5), 0.125, 1e-5); near(two.pdf(1), 1, 2e-3); near(twelve.mean, 6, 1e-9); near(twelve.sd, 1, 1e-5);
+  near(L.sumLaw(L.normalLaw(1, 2), 9).sd, 6); near(L.sumLaw(L.gammaLaw(1, 2), 5).cdf(2), L.gammaParts(5, 4)[0], 1e-12);
+});
+
+test('E, Var, Cov of discrete values', () => {
+  for (const [row, value] of [['E(X)', 3.5], ['Var(X)', 35 / 12], ['E(X + Y)', 7], ['Var(X + Y)', 35 / 6], ['Var(X + X)', 35 / 3], ['E(X Y)', 12.25], ['E(max(X, Y))', 161 / 36], ['E(X | X > 3)', 5], ['Cov(X, X + Y)', 35 / 12], ['corr(X, X + Y)', Math.SQRT1_2], ['Cov(X + Y, X - Y)', 0], ['E(X = 6)', 1 / 6], ['sd(X)^2', 35 / 12],
+    ['E(sum(X, 10))', 35], ['E(collect(6))', 14.7], ['E(geometric(0.25))', 4], ['P(geometric(0.5) > 3)', 1 / 8], ['P(poisson(1) = 0)', Math.exp(-1)], ['P(matches(5) = 0)', 44 / 120], ['E(values([0, 10; 0.9, 0.1]))', 1], ['P(binomial(10, 0.25) ≥ 5)', 0.07812690734863281], ['E(3)', 3]]) near(last(...DICE, row).value, value, 1e-8);
+});
+
+test('continuous values: one and two sources, conditions, means, tails', () => {
+  const Z = 'Z = normal(0, 1)', W = 'W = normal(0, 1)', U = 'U = uniform(0, 1)', V = 'V = uniform(0, 1)', phi = (x) => L.phi(x);
+  for (const [rows, value, eps] of [
+    [[Z, 'P(Z^2 > 2)'], 2 * phi(-Math.SQRT2), 1e-9], [[Z, 'P(-1 < Z < 1)'], phi(1) - phi(-1), 1e-9], [[Z, 'E(Z^2)'], 1, 1e-8], [[Z, 'E(Z^4)'], 3, 1e-6], [[Z, 'E(|Z|)'], Math.sqrt(2 / Math.PI), 1e-4], [[Z, 'P(Z > 1 | Z > 0)'], 2 * phi(-1), 1e-9],
+    [[Z, 'E(Z | Z > 1)'], Math.exp(-0.5) / Math.sqrt(2 * Math.PI) / phi(-1), 1e-4], [[Z, 'Var(3 Z + 1)'], 9, 1e-6], [[U, 'Var(U)'], 1 / 12, 1e-12], [[U, 'E(U^2)'], 1 / 3, 1e-6], [[U, 'E(U > 0.3)'], 0.7, 1e-6],
+    [['T = exponential(2)', 'P(T > 1)'], Math.exp(-2), 1e-9], [['T = exponential(2)', 'P(T > 1.5 | T > 0.5)'], Math.exp(-2), 1e-9], [[U, 'P(-ln(U) > 1)'], Math.exp(-1), 1e-9],
+    [[U, V, 'P(U + V < 0.5)'], 0.125, 1e-6], [[U, V, 'P(|U - V| < 0.25)'], 7 / 16, 1e-6], [[U, V, 'E(max(U, V))'], 2 / 3, 1e-4], [[Z, W, 'P(Z + W > 1)'], phi(-Math.SQRT1_2), 1e-6], [[Z, W, 'P(Z > 0, W > 0)'], 0.25, 1e-6], [[Z, W, 'corr(Z, 0.6 Z + 0.8 W)'], 0.6, 1e-6], [[Z, W, 'P(Z > 0 | W > Z)'], 0.25, 1e-6],
+    [[U, V, 'Cov(U, U V)'], 1 / 24, 1e-6], [['X = die(6)', U, 'P(X + U > 6.5)'], 1 / 12, 1e-7], [['p = beta(1, 1)', 'K = binomial(10, p)', 'P(K = 7)'], 1 / 11, 1e-6], [['p = beta(1, 1)', 'K = binomial(10, p)', 'E(p | K = 7)'], 8 / 12, 1e-5], [['p = beta(1, 1)', 'K = binomial(10, p)', 'E(K)'], 5, 1e-5],
+  ]) { const it = last(...rows); near(it.value, value, eps); }
+  const error = (...rows) => build(...rows).items.at(-1).error;
+  assert.match(error('X = cauchy(0, 1)', 'E(X)'), /нет среднего/); assert.match(error('X = cauchy(0, 1)', 'E(2 X + 1)'), /нет среднего/); assert.match(error('X = student(2)', 'Var(X)'), /нет дисперсии/);
+});
+
+test('laws of computed values: their cdf and density', () => {
+  const law = (...rows) => lawOf(last(...rows).value), Z = 'Z = normal(0, 1)', U = 'U = uniform(0, 1)', V = 'V = uniform(0, 1)';
+  const square = law(U, 'U^2'), sum = law(U, V, 'U + V'), two = law(Z, 'W = normal(0, 1)', 'Z + 2 W');
+  for (const x of [0.1, 0.5, 0.8]) { near(square.cdf(x), Math.sqrt(x), 3e-3); near(sum.cdf(x), (x * x) / 2, 4e-3); near(two.cdf(x), L.phi(x / Math.sqrt(5)), 4e-3); }
+  near(square.pdf(0.25), 1, 0.02); near(sum.pdf(1), 1, 0.02); near(two.pdf(0), 1 / Math.sqrt(10 * Math.PI), 0.004);
+  assert.deepEqual(law(U, 'U > 0.3').points.map(({ x }) => x), [0, 1]);
+  near(law(U, 'floor(3 U)').points[1].p, 1 / 3, 1e-6);
+});
+
 test('lines under the rows', () => {
   const says = (...rows) => [subject.describe(last(...rows), null, { seed: 1, many: 100, exact: true })].flat();
   assert.match(says(...DICE, 'P(X + Y = 7)')[0], /^точно 1\/6 ≈ 0\.16667$/);
   assert.match(says(...DICE, 'P(X > 3)')[0], /^точно 0\.5$/);
   assert.match(says(...DICE, 'P(X > 3)')[1], /^в опытах 0\.\d+: \d+ из 100$/);
   assert.match(says('X = die(6)')[0], /^опыты: \d, \d/);
+  assert.match(says(...DICE, 'E(X)')[0], /^точно 3\.5$/);
+  assert.match(says(...DICE, 'E(X)')[1], /^в опытах 3\.\d/);
 });
 
 test('the harness of a course works with this mode', () => {

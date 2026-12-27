@@ -7,16 +7,36 @@ export const hash = (text) => { let h = 0x811c9dc5; for (let k = 0; k < text.len
 /** A number between 0 and 1, never the ends themselves. */
 export const uniform = (seed, name, trial) => ((stir(stir(Math.imul(seed, 0x9e3779b1) ^ name) + Math.imul(trial, 0x9e3779b9)) >>> 0) + 0.5) / 2 ** 32;
 
-/** A value whose law is known: { values, probs, pick(u) } with pick going from 0..1 to the values. label tells sources from each other. */
-export function source(law, label) {
-  const it = new Hidden((world) => world.draw(it));
-  return Object.assign(it, { law, label, name: hash(label) });
+/**
+ * Hidden values are computed in a world: an experiment, where every source is thrown, or an outcome gone through by exact.js. A world has
+ *   known    names of sources -> values that are already decided; exact.js fills it
+ *   draw(s)  a value of the source s;  u(name, j)  a random number of its own for figures that throw many things at once
+ *   copy(name, j)  the same experiment repeated inside itself, for samples; outer: the world it is a copy of
+ */
+export function experiment(seed, trial, salt = 0, outer = null) {
+  const world = {
+    outer,
+    u: (name, j) => uniform(seed, stir((name ^ salt) + Math.imul(j + 1, 0x9e3779b9)), trial),
+    draw: (s) => lawIn(s, world).pick(uniform(seed, s.name ^ salt, trial)),
+    copy: (name, j) => experiment(seed, trial, stir((salt ^ name) + Math.imul(j + 1, 0x5bd1e995)), world),
+  };
+  return world;
 }
-
-/** An experiment as the world for hidden values. */
-const experiment = (seed, trial) => ({ draw: (s) => s.law.pick(uniform(seed, s.name, trial)) });
+/** The law of a source in this world: its parameters may be random too. Copies of an experiment share the parameters. */
+export const lawIn = (s, world) => s.law ?? s.lawOf(...s.of.length ? s.args.map((a) => inWorld(a, world.outer ?? world)) : s.args);
 /** The usual value of anything in a world. */
 export const inWorld = (value, world) => (isHidden(value) ? value.at(world) : value);
+
+/** A random value that begins here. make(...args) gives its law, see laws.js; label tells sources from each other. */
+export function source(make, args, label) {
+  const it = new Hidden((world) => (world.known?.has(label) ? world.known.get(label) : world.draw(it)), args.filter(isHidden));
+  return Object.assign(it, { label, name: hash(label), args, lawOf: make, law: args.some(isHidden) ? null : make(...args) });
+}
+/** A value computed in an experiment by its own rule, throw_(world), whose law is known all the same. It hides what it is made of. */
+export function known(law, label, throw_, of = []) {
+  const it = new Hidden((world) => (world.known?.has(label) ? world.known.get(label) : throw_(world)), of);
+  return Object.assign(it, { label, name: hash(label), args: [], law, inside: of });
+}
 
 const done = new WeakMap(); // value -> { seed, list }
 /** Values in the experiments 1, 2, …, n. */

@@ -14,8 +14,8 @@ const spot = (seed, k) => [uniform(seed, ACROSS, k), uniform(seed, UP, k)];
 export const cells = { // cells(X + Y) writes the value in every cell, cells(X + Y = 7) fills the event, cells(X + Y, A) does both; cells(X + Y, A | B) keeps only B
   args: [1, 2], given: true, color: exact,
   make(values, _, given) {
-    const sources = sourcesOf([...values, ...given]), [a, b] = sources;
-    if (sources.length !== 2 || sources.some(({ law }) => law.values.length > 12 || law.probs.some((p) => p !== law.probs[0]))) throw new Error(T`Таблица строится для двух бросков кости`);
+    const sources = sourcesOf([...values, ...given]) ?? [], [a, b] = sources;
+    if (sources.length !== 2 || sources.some(({ law }) => !law?.values || law.values.length > 12 || law.probs.some((p) => p !== law.probs[0]))) throw new Error(T`Таблица строится для двух бросков кости`);
     const table = [];
     everyOutcome([a, b, values[0], values[1] ?? 0, ...given], (_, [x, y, first, second, ...conditions]) => table.push({ x, y, first, second, live: conditions.every((c) => c === 1) }));
     const event = values.length === 2 || table.every(({ first }) => first === 0 || first === 1);
