@@ -1,5 +1,8 @@
 /** "What you can write": [formulas, what they mean] and a note under the table. The texts are translated in i18n.js. */
 export const GUIDE = {
+  // for the tests: what the letters mean, and what else is needed for some formulas
+  letters: ["y' = x - y", 'a = 1', 'b = 0.5', 'p = (-2, 1)', 'q = (-2, -1)', 'F(x, y) = x^2 + y^2', 'u(x) = x', 'h(y) = y', 'f(x) = x'],
+  special: { 'areas(u, h, p, b)': ["y' = u(x) h(y)"] },
   rows: [
     [["y' = x - y"], 'уравнение: поле наклонов'],
     [['orbit((0, 1))', 'orbit(p)'], 'решение через точку, точку можно тащить'],

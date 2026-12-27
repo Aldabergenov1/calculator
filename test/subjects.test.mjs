@@ -47,12 +47,11 @@ function drawAll(subject, rows, options = {}) {
   return count;
 }
 
-// What the letters in the guides mean.
+// What the letters in the guides mean. A guide may say it itself: letters and special, as here.
 const LETTERS = {
   functions: ['f(x) = x^2/2 - 1', 'g(x) = x^2', 'u(x) = x + 1', 'v(x) = x^2 + 1', 'a = 1', 'b = 2', 'h = 0.5', 'n = 4', 'L = -0.5', 'ε = 0.3', 'δ = 0.2', 'p = (1, 2)'],
   matrices: ['A = [1, 2; 3, 4]', 'B = [1, 0; 0, 1; 1, 1]', 'C = [1, 0, 1; 0, 1, 1]', 'M = [2, 0, 0; 0, 1, 0; 0, 0, 1]', 'P = [0, 1, 2; 1, 2, 2.5]', 'S = [1, 0; 0, 2]', 'a = 1', 'b = 2', 'c = 1', 'k = 2', 'n = 3', 'f(x) = x^2', 'p = (1, 2)', 'q = (2, 0)', 'r = (0, 2)', 'u = (1, 1)', 'v = (1, 2)', 'd = (1, 0.5)', 'w = (0, 1)', 'x = 0.5', 'y = 1', 'l = (1, 1, 2)'],
   surfaces: ['f(x, y) = 3 - x^2/4 - y^2/2', 'g(x, y) = (x + y/2, x y)', 'F(x, y) = (-y, x)', 'r(t) = (cos(t), sin(t))', 'D = [0, 1; 1, 2; 2, 4]', 'a = 0.6', 'h = 1', 'p = (1, 1)', 'u = (1, 2, 0)', 'v = (0, 1, 1)', 'n = (0, 0, 1)', 'd = (1, 1, 0)'],
-  flows: ["y' = x - y", 'a = 1', 'b = 0.5', 'p = (-2, 1)', 'q = (-2, -1)', 'F(x, y) = x^2 + y^2', 'u(x) = x', 'h(y) = y', 'f(x) = x'],
   chance: ['X = die(6)', 'Y = die(6)', 'A = X > 4', 'B = X + Y = 7', 'n = 4', 'k = 2'],
 };
 /** Letters that mean something else in these formulas. */
@@ -66,21 +65,20 @@ const OTHER = {
     'plane(n, p)': ['p = (1, 1, 0)'], 'line(p, d)': ['p = (1, 1, 0)'], 'normal(g, p)': ['g(x, y) = x^2 + y^2'],
     ...Object.fromEntries(['sheet(r, 0, 1, 0, 2)', 'area(r, 0, 1, 0, 2)', 'flood(r, F, 0, 1, 0, 2)', 'flux(r, F, 0, 1, 0, 2)'].map((f) => [f, ['r(u, v) = (u, v, u^2)', 'F(x, y, z) = (x, y, z)']])),
   },
-  flows: { 'areas(u, h, p, b)': ["y' = u(x) h(y)"] },
 };
-const headOf = (row) => /^\s*([\p{L}]+'*)/u.exec(row)[1], isEquation = (row) => /^\s*\p{L}+'+\s*=/u.test(row);
+const headOf = (row) => /^\s*([\p{L}_]+'*)/u.exec(row)[1], isEquation = (row) => /^\s*(\p{L}+'+|u_tt?)\s*=/u.test(row);
 
 for (const subject of SUBJECTS) {
   const { functions = {}, shapes = {} } = subject.language, formulas = subject.guide.rows.flatMap(([all]) => all);
 
   test(`${subject.id}: everything in the guide can be typed and is drawn`, () => {
     for (const formula of formulas) {
-      const special = OTHER[subject.id]?.[formula] || [], taken = new Set([...special, ...(/^\p{L}+(\([^)]*\))?\s*=/u.test(formula) ? [formula] : [])].map(headOf));
-      const own = [...special, formula].some(isEquation), rows = [...LETTERS[subject.id].filter((r) => !taken.has(headOf(r)) && !(own && isEquation(r))), ...special, formula]; // equations are one system
+      const special = OTHER[subject.id]?.[formula] || subject.guide.special?.[formula] || [], taken = new Set([...special, ...(/^\p{L}+(\([^)]*\))?\s*=/u.test(formula) ? [formula] : [])].map(headOf));
+      const own = [...special, formula].some(isEquation), rows = [...(LETTERS[subject.id] || subject.guide.letters).filter((r) => !taken.has(headOf(r)) && !(own && isEquation(r))), ...special, formula]; // equations are one system
       const it = buildScene(rows.map((r, id) => ({ id, text: r })), subject.language).items.at(-1);
       assert.equal(it.error, undefined, `${formula}: ${it.error}`);
       const traces = (subject.solid ? [{}, { space: true }] : [{}]).map((options) => drawAll(subject, rows, options) - drawAll(subject, rows.slice(0, -1), options));
-      assert.ok(!it.shape || ['fit', 'change'].includes(it.shape.type) || traces.some(Boolean), `${formula} leaves no trace on the plane`); // these two live in a panel
+      assert.ok(!it.shape || it.shape.type === 'fit' || it.shape.aside || traces.some(Boolean), `${formula} leaves no trace on the plane`); // fit lives in a panel, as all shapes that call themselves aside
     }
   });
 

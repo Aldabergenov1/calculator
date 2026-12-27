@@ -43,7 +43,7 @@ const literal = (n) => (n.k === 'num' ? n.v : n.k === 'neg' && n.a.k === 'num' ?
  *   shapes: name -> { args: count or [min, max], bind?: name of the variable in the first argument, make(args) -> anything drawable }.
  *   With functions: 2 the first two arguments are functions, by default only one. bind: ['x', 'y'] makes a function of two variables.
  *   Such an argument of a rule with bind is an expression or the name of a function: area(x^2, 0, 1), area(f, 0, 1).
- *   equations: { vars(names), build(rates) }: the subject understands rows "x' = …". names are the left sides that are present, such as ["x'", "y'"];
+ *   equations: { vars(names), build(rates), names? }: the subject understands rows "x' = …" and those called as in names, such as "u_t = …". names are the left sides that are present, such as ["x'", "y'"];
  *   vars gives the variables of all right sides or throws a message if such equations do not go together; build takes { name: function of vars }
  *   and makes the system out of them. A rule with field: true gets this system without naming it: make(args, system), f(system, …args).
  *   solver, like plotter, is the mode that understands equations, for the others.
@@ -65,7 +65,7 @@ export function buildScene(rows, language = {}, before = null) {
   const items = rows.map(({ id, text }) => {
     const item = { id, text, kind: 'empty' };
     if (!text.trim()) return item;
-    try { Object.assign(item, parseRow(text, language)); item.kind = 'value'; } catch (e) { item.error = e.message; item.kind = 'value'; }
+    try { Object.assign(item, parseRow(text, language)); item.kind = 'value'; if (!item.params && language.equations?.names?.includes(item.name)) item.order = 1; } catch (e) { item.error = e.message; item.kind = 'value'; }
     return item;
   });
   const byName = new Map();

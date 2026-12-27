@@ -178,7 +178,7 @@ export const LINE = {
       args: 1, field: true, color: body, make: ([p], { g }) => ({ g, sol: solution(g, pair(p)) }), describe: ({ sol }) => lifeOf(sol),
       draw(plane, { g, sol }, { s }) { drawMover(plane, g, drawSolution(plane, sol, s)); },
     },
-    change: { args: 1, bind: ['x', 'y'], field: true, color: () => colors.label, make: ([u], { g }) => { number(u(0.37, 0.61)); return { g, u }; } }, // the field with u(x, y) instead of y, see changePanel
+    change: { args: 1, bind: ['x', 'y'], field: true, color: () => colors.label, make: ([u], { g }) => { number(u(0.37, 0.61)); return { g, u, aside: true }; } }, // the field with u(x, y) instead of y, see changePanel
     euler: byStep('euler', rate), heun: byStep('heun'), runge: byStep('runge'),
     compare: { // the slope of the field along the graph of f
       args: 1, bind: 'x', field: true, color: rate, make: ([f], { g }) => ({ f, g, wrong: disagreement(f, g) }),

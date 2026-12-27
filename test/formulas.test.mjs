@@ -74,6 +74,7 @@ test('a row with a derivative on the left is an equation', () => {
   close(at(["y' = x y", 'x = 7']).value, [6], 'a variable of the equation hides a slider');
   const kinds = build(["x' = q", 'rate((1, 1))', 'orbit((1, 1))', 'k = 1']).items; assert.ok(kinds.slice(0, 3).every((it) => it.error?.includes('q')) && !kinds[3].error, 'an error in an equation is told by everything that needs it');
   assert.ok(build(["x' = 1", "y' = 1", "z' = 1"]).items.every((it) => it.error === 'too many')); assert.ok(build(["x' = 1", "x' = 2"]).items[1].error);
+  const { equations: heat } = { equations: { names: ['u_t'], vars: () => ['u'], build: (rates) => rates } }; close(buildScene([{ id: 0, text: 'u_t = 2u' }], { equations: heat }).system.u_t(3), 6, 'an equation without a prime'); assert.equal(scene(['u_t = 2']).items[0].kind, 'slider');
   assert.match(error("x' = y"), /Уравнен/); assert.match(scene(["x' = 1"]).items[0].error, /Уравнен/); assert.equal(scene(["x' = 1"]).system, null);
 
   // While an unrelated slider moves, the orbit is not computed again; when any equation changes, it is.
