@@ -3,7 +3,7 @@
 import { T } from '../../engine/i18n.js';
 import { ofType, paint } from '../../engine/figures.js';
 import { isVector, show } from '../../engine/values.js';
-import { LINE, areasPanel, changePanel, drawField, gapPanel, graph, rate, slopePanel } from './line.js';
+import { LINE, areasPanel, changePanel, drawField, errorsPanel, gapPanel, graph, rate, slopePanel } from './line.js';
 import { EXAMPLES } from './examples.js';
 import { GUIDE } from './guide.js';
 import './i18n.js';
@@ -38,7 +38,7 @@ export const subject = {
     return { runs: ofType(items, 'orbit').length ? T`Пустить` : ofType(items, 'areas', 'gap').length ? T`Провести` : '' };
   },
 
-  panels: { slope: slopePanel, change: changePanel, areas: areasPanel, gap: gapPanel },
+  panels: { slope: slopePanel, change: changePanel, areas: areasPanel, gap: gapPanel, errors: errorsPanel },
   draws: (it) => it.kind !== 'func' || isGraph(it),
   colorOf: (it) => (it.kind === 'rate' ? rate() : undefined),
   readout(z, { scene }) {

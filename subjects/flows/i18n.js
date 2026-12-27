@@ -22,6 +22,9 @@ export const EN = addTranslations({
   'Напиши areas(f, h, p, b), и здесь появятся две площади.': 'Write areas(f, h, p, b), and two areas will appear here.', 'Сюда решение не доходит.': 'The solution does not get here.', 'Обе площади равны {}': 'Both areas are {}',
   'Разность': 'Difference', 'Разность двух решений': 'The difference of two solutions', 'Напиши gap(p, q), и здесь появится разность двух решений.': 'Write gap(p, q), and the difference of two solutions will appear here.',
   'Наклон': 'Slope', 'Наклон решения как график': 'The slope of the solution as a graph', 'Напиши orbit((0, 1)), и здесь появится наклон решения.': 'Write orbit((0, 1)), and the slope of the solution will appear here.', 'Наклон решения: высота здесь равна y\'': 'The slope of the solution: the height here is y\'',
+  'Эйлер': 'Euler', 'Хойн': 'Heun', 'Рунге–Кутта': 'Runge–Kutta', 'Второе число должно быть правее точки': 'The second number has to be to the right of the point',
+  'Ошибка': 'Error', 'Ошибка трёх методов в зависимости от шага, оси логарифмические': 'Errors of the three methods against the step, logarithmic axes', 'Напиши errors(p, 4, 0.1), и здесь появятся ошибки методов.': 'Write errors(p, 4, 0.1), and the errors of the methods will appear here.', 'Вправо lg h, вверх lg ошибки при x = {}': 'To the right lg h, upwards lg of the error at x = {}',
+  'ошибки трёх методов при x = 4, отмечен шаг 0.1': 'errors of the three methods at x = 4, the step 0.1 is marked',
   '{}  наклон {}': '{}  slope {}',
   // guide
   'уравнение: поле наклонов': 'an equation: a field of slopes', 'решение через точку, точку можно тащить': 'the solution through a point, the point can be dragged',

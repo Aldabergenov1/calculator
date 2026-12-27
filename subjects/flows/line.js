@@ -5,7 +5,7 @@ import { ofType } from '../../engine/figures.js';
 import { derivative } from '../../engine/scene.js';
 import { colors } from '../../engine/theme.js';
 import { isNumber, number, pair, show } from '../../engine/values.js';
-import { inside, picard, reach, steps, trace, valueAt } from './solver.js';
+import { METHODS, inside, picard, reach, steps, trace, valueAt } from './solver.js';
 
 export const rate = () => colors.series[0];
 export const body = () => colors.series[1];
@@ -139,8 +139,8 @@ export const LINE = {
       },
     },
     level: { // F = c, or the line of F through a point
-      args: 2, bind: ['x', 'y'], color: body, make: ([F, c]) => ({ F, c: isNumber(c) ? c : number(F(...pair(c))) }), describe: ({ c }) => T`на линии F = ${show(c, 5)}`,
-      draw(plane, { F, c }) { plane.line(contour(plane, F, c), { color: body(), width: 2.6 }); },
+      args: 2, bind: ['x', 'y'], color: () => colors.label, make: ([F, c]) => ({ F, c: isNumber(c) ? c : number(F(...pair(c))) }), describe: ({ c }) => T`на линии F = ${show(c, 5)}`,
+      draw(plane, { F, c }) { plane.line(contour(plane, F, c), { color: colors.label, width: 5, alpha: 0.55 }); }, // wide and pale: a solution on it is seen
     },
     picard: { // the n-th approximation; the previous ones are pale
       args: 2, field: true, make: ([p, n], { g }) => ({ g, from: pair(p), n: whole(n, 12) }),
@@ -180,6 +180,10 @@ export const LINE = {
     },
     change: { args: 1, bind: ['x', 'y'], field: true, color: () => colors.label, make: ([u], { g }) => { number(u(0.37, 0.61)); return { g, u, aside: true }; } }, // the field with u(x, y) instead of y, see changePanel
     euler: byStep('euler', rate), heun: byStep('heun'), runge: byStep('runge'),
+    errors: { // of the three methods at x = to, for all steps, see errorsPanel; h is the step that is marked
+      args: 3, field: true, color: () => colors.ink, make: ([p, to, h], { g }) => { const from = pair(p); return { from, h: number(h), to: number(to), aside: true, lines: errorLines(g, from, to), now: Object.keys(METHODS).map((name) => missOf(name, g, from, to, Math.max(1, Math.round((to - from[0]) / h)))) }; },
+      describe: ({ now }) => now.map((e, k) => `${[T`Эйлер`, T`Хойн`, T`Рунге–Кутта`][k]}: ${e.toExponential(1).replace('.', '.').replace(/e([+-])(\d+)/, (_, sign, n) => ` · 10^${sign === '-' ? '−' : ''}${n}`)}`),
+    },
     compare: { // the slope of the field along the graph of f
       args: 1, bind: 'x', field: true, color: rate, make: ([f], { g }) => ({ f, g, wrong: disagreement(f, g) }),
       describe: ({ wrong }) => (wrong ? T`не решение: при x = ${show(wrong.x, 3)} наклон кривой ${show(wrong.own, 3)}, а поля ${show(wrong.asked, 3)}` : T`решение: наклон везде как у поля`),
@@ -263,6 +267,32 @@ export const areasPanel = {
     plane.line([plane.at(0, half), plane.at(plane.w, half)], { color: colors.axis, width: 1 });
     const n = 400, sum = between(a, x, n).reduce((all, t, k) => all + (k === 0 || k === n ? 1 : k % 2 ? 4 : 2) * f(t, t), 0) * ((x - a) / n / 3);
     return { title: T`Обе площади равны ${show(sum, 4)}` };
+  },
+};
+const missOf = (name, g, from, to, n) => { const exact = reach((t, [y]) => [g(t, y)], from[0], [from[1]], to)[0], end = steps(name, g, from, (to - from[0]) / n, n).at(-1)[1]; return Math.abs(end - exact) || 1e-17; };
+/** For each method: decimal logarithms of the step and of the error. */
+function errorLines(g, from, to) {
+  if (!(to > from[0])) throw new Error(T`Второе число должно быть правее точки`);
+  const counts = Array.from({ length: 22 }, (_, k) => Math.round(2 ** (1 + k / 2)));
+  return Object.keys(METHODS).map((name) => counts.map((n) => [Math.log10((to - from[0]) / n), Math.log10(missOf(name, g, from, to, n))]).filter(([, e]) => e > -9 && e < 3));
+}
+export const errorsPanel = {
+  label: 'Ошибка', title: 'Ошибка трёх методов в зависимости от шага, оси логарифмические', when: (items) => ofType(items, 'errors').length > 0,
+  draw(plane, { items }) {
+    const [shape] = ofType(items, 'errors');
+    if (!shape) return { empty: T`Напиши errors(p, 4, 0.1), и здесь появятся ошибки методов.` };
+    plane.view = { x: -1.25, y: -3.6, scale: 3.3 / plane.w, tall: (3.3 / plane.w) / (10.4 / plane.h) };
+    plane.axes();
+    shape.lines.forEach((line, k) => {
+      const color = colors.series[[0, 2, 3][k]];
+      plane.line(line, { color, width: 2.6 });
+      const mark = Math.log10(shape.now[k]), end = line[Math.floor(line.length * 0.55)];
+      if (mark > -9) plane.dot([Math.log10(shape.h), mark], 5, color);
+      if (end) plane.tag([T`Эйлер`, T`Хойн`, T`Рунге–Кутта`][k], end, 8, 14, color);
+    });
+    const x = Math.log10(shape.h), [, , low, high] = plane.bounds;
+    plane.line([[x, low], [x, high]], { color: colors.label, width: 1.3, dash: [4, 5] });
+    return { title: T`Вправо lg h, вверх lg ошибки при x = ${show(shape.to, 3)}` };
   },
 };
 export const gapPanel = {
