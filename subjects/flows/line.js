@@ -192,6 +192,24 @@ export const LINE = {
 
 // ---------- the second plane ----------
 
+/** The slope of each solution against x: the height here is the slope of the blue curve above. */
+export const slopePanel = {
+  label: 'Наклон', title: 'Наклон решения как график', when: (items) => ofType(items, 'orbit').length > 0,
+  draw(plane, { items, main, s }) {
+    const all = ofType(items, 'orbit');
+    if (!all.length) return { empty: T`Напиши orbit((0, 1)), и здесь появится наклон решения.` };
+    plane.view = { ...main.view, y: 0 };
+    plane.axes();
+    const [x0, x1] = main.bounds;
+    for (const { g, sol } of all) {
+      plane.line(graph(plane, (x) => g(x, sol.at(x))), { color: rate(), width: 2.6 });
+      const start = Math.max(x0, sol.from[0]), last = Math.min(x1, sol.life[1]), x = s < 1 && last > start ? start + (last - start) * s : sol.from[0], y = g(x, sol.at(x));
+      if (Number.isFinite(y)) { plane.line([[x, 0], [x, y]], { color: rate(), width: 1.4, dash: [4, 5] }); plane.dot([x, y], 5, rate()); }
+    }
+    return { title: T`Наклон решения: высота здесь равна y'` };
+  },
+};
+
 /** The same field after a change of the unknown: x stays, the height is u(x, y). */
 export const changePanel = {
   label: 'После замены', title: 'То же поле, но по высоте отложена новая неизвестная', when: (items) => ofType(items, 'change').length > 0,

@@ -21,6 +21,7 @@ export const EN = addTranslations({
   'Две площади': 'Two areas', 'Площадь под f(x) и площадь под 1/h(y) всё время равны': 'The area under f(x) and the area under 1/h(y) are always equal',
   'Напиши areas(f, h, p, b), и здесь появятся две площади.': 'Write areas(f, h, p, b), and two areas will appear here.', 'Сюда решение не доходит.': 'The solution does not get here.', 'Обе площади равны {}': 'Both areas are {}',
   'Разность': 'Difference', 'Разность двух решений': 'The difference of two solutions', 'Напиши gap(p, q), и здесь появится разность двух решений.': 'Write gap(p, q), and the difference of two solutions will appear here.',
+  'Наклон': 'Slope', 'Наклон решения как график': 'The slope of the solution as a graph', 'Напиши orbit((0, 1)), и здесь появится наклон решения.': 'Write orbit((0, 1)), and the slope of the solution will appear here.', 'Наклон решения: высота здесь равна y\'': 'The slope of the solution: the height here is y\'',
   '{}  наклон {}': '{}  slope {}',
   // guide
   'уравнение: поле наклонов': 'an equation: a field of slopes', 'решение через точку, точку можно тащить': 'the solution through a point, the point can be dragged',
@@ -34,6 +35,6 @@ export const EN = addTranslations({
   'Брось точку в поле': 'Drop a point into the field', 'Тащи точку: решение само находит дорогу по чёрточкам. Кнопка внизу пускает точку вперёд.': 'Drag the point: the solution finds its way along the marks. The button below lets the point go.',
   'Проверка подстановкой': 'A check by substitution', 'Оранжевые отрезки показывают, какой наклон требует поле. При любом C кривая идёт по ним.': 'The orange segments show the slope that the field asks for. For any C the curve goes along them.',
   'Две равные площади': 'Two equal areas', 'Нажми «Провести». Площадь под f(x) и площадь под 1/h(y) растут вместе.': 'Press “Move along”. The area under f(x) and the area under 1/h(y) grow together.',
-  'Разность тает': 'The difference melts', 'Тащи обе точки: решения всегда сбегаются, справа видно, как быстро.': 'Drag both points: the solutions always come together, and the panel shows how fast.',
-  'Кривое поле стало простым': 'A curved field has become simple', 'Справа вместо y стоит 1/y: логистические кривые превратились в экспоненты.': 'The panel has 1/y instead of y: the logistic curves have turned into exponentials.',
+  'Разность тает': 'The difference melts', 'Тащи обе точки: решения всегда сбегаются, на второй плоскости видно, как быстро.': 'Drag both points: the solutions always come together, and the panel shows how fast.',
+  'Кривое поле стало простым': 'A curved field has become simple', 'На второй плоскости вместо y стоит 1/y: логистические кривые превратились в экспоненты.': 'The panel has 1/y instead of y: the logistic curves have turned into exponentials.',
 });

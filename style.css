@@ -43,8 +43,8 @@ button:hover, select:hover { background: var(--wash); }
 .side header { display: flex; align-items: center; gap: 6px; padding: 10px 12px; border-bottom: 1px solid var(--line); }
 .side header .small { padding: 5px 8px; }
 [data-embedded] #lang, [data-embedded] #theme { display: none; }
-#modes { display: flex; padding: 10px 12px; border-bottom: 1px solid var(--line); }
-#modes button { flex: 1; border-radius: 0; margin-left: -1px; padding: 5px 4px; } #modes button:first-child { border-radius: 6px 0 0 6px; } #modes button:last-child { border-radius: 0 6px 6px 0; }
+#modes { display: flex; flex-wrap: wrap; gap: 4px; padding: 10px 12px; border-bottom: 1px solid var(--line); }
+#modes button { flex: 1 0 auto; padding: 5px 9px; }
 h1 { font: italic 22px/1 var(--math); margin: 0; flex: 1; }
 #examples { width: 118px; }
 #hint { margin: 0; padding: 10px 14px; background: var(--wash); border-bottom: 1px solid var(--line); color: var(--soft); }
