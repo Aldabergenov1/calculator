@@ -49,6 +49,7 @@ export const SOURCES = {
   beta: rule(2, (a, b) => above(a, b), L.betaLaw),
   student: rule(1, (n) => above(n), L.studentLaw),
   cauchy: rule(2, (m, s) => { number(m); above(s); }, L.cauchyLaw),
+  chi2: rule(1, (k) => above(k), (k) => L.gammaLaw(k / 2, 0.5)),
   collect: rule(1, (n) => whole(1, 60, n), collectLaw),
   values: { args: 1, source: true, f: ([table], label) => source(() => given(table), [], label) },
   matches: { args: 1, source: true, f([n], label) { whole(1, 60, n); const shuffle = (u) => shuffled(n, u); return Object.assign(known(L.matchesLaw(n), label, (world) => shuffle((k) => world.u(hash(label), k)).filter((x, k) => x === k).length), { shuffle, guests: n }); } },

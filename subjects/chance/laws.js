@@ -94,6 +94,13 @@ function table(cdf, range) {
     return xs[a] + ((xs[b] - xs[a]) * (u - us[a])) / (us[b] - us[a] || 1);
   };
 }
+/** The inverse of the cdf for exact answers: the quick one is improved by Newton's method. */
+export function place(law, u, v) {
+  let x = law.pick(u, v);
+  if (law.values || !law.rough) return x;
+  for (let k = 0; k < 3; k++) { const slope = law.pdf(x), next = x - (law.cdf(x) - u) / slope; if (!(slope > 1e-12) || !Number.isFinite(next) || Math.abs(next - x) > law.sd) break; x = next; }
+  return x;
+}
 /** Exact inverse of a growing cdf on a segment. */
 export function invert(cdf, [a, b], u) { for (let k = 0; k < 80; k++) { const m = (a + b) / 2; if (cdf(m) < u) a = m; else b = m; } return (a + b) / 2; }
 
@@ -103,11 +110,11 @@ export const cauchyLaw = (m, s) => ({ family: 'cauchy', m, s, pdf: (x) => 1 / (M
 export function gammaLaw(a, r) { // the sum of a waiting times with the rate r
   const range = [0, (a + 8 * Math.sqrt(a) + 12) / r], cdf = (x) => gammaParts(a, r * x)[0], front = a * Math.log(r) - lnGamma(a);
   const pick = a === 1 ? (u, v = 1 - u) => -Math.log(v) / r : table(cdf, range);
-  return { family: 'gamma', a, r, pdf: (x) => (x < 0 || (x === 0 && a > 1) ? 0 : x === 0 ? (a === 1 ? r : Infinity) : Math.exp(front + (a - 1) * Math.log(x) - r * x)), cdf, pick, range, mean: a / r, sd: Math.sqrt(a) / r };
+  return { family: 'gamma', a, r, rough: a !== 1, pdf: (x) => (x < 0 || (x === 0 && a > 1) ? 0 : x === 0 ? (a === 1 ? r : Infinity) : Math.exp(front + (a - 1) * Math.log(x) - r * x)), cdf, pick, range, mean: a / r, sd: Math.sqrt(a) / r };
 }
 export function betaLaw(a, b) {
   const front = lnGamma(a + b) - lnGamma(a) - lnGamma(b), cdf = (x) => betaPart(a, b, x);
-  return { family: 'beta', a, b, pdf: (x) => (x < 0 || x > 1 ? 0 : (x === 0 && a > 1) || (x === 1 && b > 1) ? 0 : Math.exp(front + (a === 1 ? 0 : (a - 1) * Math.log(x)) + (b === 1 ? 0 : (b - 1) * Math.log1p(-x)))), cdf, pick: table(cdf, [0, 1]), range: [0, 1], mean: a / (a + b), sd: Math.sqrt((a * b) / ((a + b) ** 2 * (a + b + 1))) };
+  return { family: 'beta', a, b, rough: true, pdf: (x) => (x < 0 || x > 1 ? 0 : (x === 0 && a > 1) || (x === 1 && b > 1) ? 0 : Math.exp(front + (a === 1 ? 0 : (a - 1) * Math.log(x)) + (b === 1 ? 0 : (b - 1) * Math.log1p(-x)))), cdf, pick: table(cdf, [0, 1]), range: [0, 1], mean: a / (a + b), sd: Math.sqrt((a * b) / ((a + b) ** 2 * (a + b + 1))) };
 }
 export function studentLaw(n) {
   const front = Math.exp(lnGamma((n + 1) / 2) - lnGamma(n / 2)) / Math.sqrt(n * Math.PI), cdf = (x) => { const tail = 0.5 * betaPart(n / 2, 0.5, n / (n + x * x)); return x < 0 ? tail : 1 - tail; };

@@ -3,7 +3,7 @@
 // three or more are left to experiments. The segment of u is seen through t = ln(u/(1 - u)), which gives the tails as much room as the middle.
 import { T } from '../../engine/i18n.js';
 import { isHidden, isNumber } from '../../engine/values.js';
-import { cellLaw } from './laws.js';
+import { cellLaw, place } from './laws.js';
 import { inWorld, lawIn, outcomes } from './trials.js';
 
 const MOST = 3e5;    // outcomes; more would be felt while a slider moves
@@ -57,7 +57,7 @@ function plan(values, fixed = new Map()) {
   let places = null; // with two continuous sources the scan is rough, so the ends of events about the scanned source alone are found beforehand
   if (wide.length > 1) {
     const own = values.filter((v) => { const list = sourcesOf([v]) || []; return list.length === 1 && list[0] === scan; }), law = scan && lawIn(scan, { known }), ends = [];
-    for (const v of own) pieces((t) => inWorld(v, { known: new Map([[scan.label, law.pick(left(t), right(t))]]) }), 3000, (a, b) => (a === 0 || a === 1) && (b === 0 || b === 1) && a !== b, (x, a) => x === a, (a, b) => { ends.push(a, b); });
+    for (const v of own) pieces((t) => inWorld(v, { known: new Map([[scan.label, place(law, left(t), right(t))]]) }), 3000, (a, b) => (a === 0 || a === 1) && (b === 0 || b === 1) && a !== b, (x, a) => x === a, (a, b) => { ends.push(a, b); });
     const jumps = ends.filter((t, k) => k && k < ends.length - 1 && !grid(3000).includes(t));
     places = jumps.length ? [...new Set([...grid(200), ...jumps, ...jumps.slice(1).map((t, k) => (t + jumps[k]) / 2)])].sort((a, b) => a - b) : null;
   }
@@ -89,7 +89,7 @@ function integrate(values, { point, line, size = 1, fixed }) {
     if (k === steps.length) {
       if (!scan) return point(all());
       const law = lawIn(scan, world);
-      return line((t) => { known.set(scan.label, law.pick(left(t), right(t))); return all(); }, wide === 1, places);
+      return line((t) => { known.set(scan.label, place(law, left(t), right(t))); return all(); }, wide === 1, places);
     }
     const s = steps[k], law = lawIn(s, world);
     if (law.values) {
@@ -97,7 +97,7 @@ function integrate(values, { point, line, size = 1, fixed }) {
       law.values.forEach((x, j) => { if (!(law.probs[j] > 0)) return; known.set(s.label, x); const part = go(k + 1); sum = sum ? sum.map((v, i) => v + law.probs[j] * part[i]) : part.map((v) => law.probs[j] * v); });
       return sum;
     }
-    return simpson((t) => { known.set(s.label, law.pick(left(t), right(t))); const w = left(t) * right(t); return go(k + 1).map((v) => v * w); }, grid(20), size);
+    return simpson((t) => { known.set(s.label, place(law, left(t), right(t))); const w = left(t) * right(t); return go(k + 1).map((v) => v * w); }, grid(20), size);
   };
   return go(0);
 }
@@ -184,7 +184,7 @@ function bounded(value, given) {
   if (value.law) return Number.isFinite(value.law.mean);
   const road = plan([value, ...given]);
   if (!road?.scan || road.steps.length) return true;
-  const { scan } = road, law = lawIn(scan, { known: new Map() }), at = (t) => { const x = value.at({ known: new Map([[scan.label, law.pick(left(t), right(t))]]) }); return Math.abs(x) * Math.min(left(t), right(t)); };
+  const { scan } = road, law = lawIn(scan, { known: new Map() }), at = (t) => { const x = value.at({ known: new Map([[scan.label, place(law, left(t), right(t))]]) }); return Math.abs(x) * Math.min(left(t), right(t)); };
   return at(-30) < 1e-4 && at(30) < 1e-4;
 }
 const noMean = () => { throw new Error(T`У этой величины нет среднего: хвосты слишком тяжёлые`); };
@@ -227,7 +227,7 @@ export function lawOf(value, given = []) {
   (function go(k, w) {
     if (k === steps.length) {
       if (!scan) { const x = read(); if (x !== null) seen.push([x, x, w]); return; }
-      const law = lawIn(scan, world), at = (t) => { known.set(scan.label, law.pick(left(t), right(t))); return read(); };
+      const law = lawIn(scan, world), at = (t) => { known.set(scan.label, place(law, left(t), right(t))); return read(); };
       const leap = leaps(), jumps = (x, y) => ((x === null) !== (y === null) ? true : x === null ? false : leap(Math.abs(x - y)));
       pieces(at, n, jumps, (z, a, b) => (a === null || b === null ? (z === null) === (a === null) : Math.abs(z - a) < Math.abs(z - b)), (a, b, x, y) => {
         if (x === null || y === null) return;
@@ -239,7 +239,7 @@ export function lawOf(value, given = []) {
     }
     const s = steps[k], law = lawIn(s, world);
     if (law.values) law.values.forEach((x, j) => { if (law.probs[j] > 0) { known.set(s.label, x); go(k + 1, w * law.probs[j]); } });
-    else { const N = scan ? 300 : 3000; for (let j = 0; j < N; j++) { const a = -END + (2 * END * j) / N, b = a + (2 * END) / N, m = (a + b) / 2, [from, middle, to] = [a, m, b].map((t) => law.pick(left(t), right(t))); known.set(s.label, middle); if (scan) sides = { label: s.label, from, to, middle }; go(k + 1, w * length(a, b)); } sides = null; }
+    else { const N = scan ? 300 : 3000; for (let j = 0; j < N; j++) { const a = -END + (2 * END * j) / N, b = a + (2 * END) / N, m = (a + b) / 2, [from, middle, to] = [a, m, b].map((t) => place(law, left(t), right(t))); known.set(s.label, middle); if (scan) sides = { label: s.label, from, to, middle }; go(k + 1, w * length(a, b)); } sides = null; }
   })(0, 1);
   const whole = seen.reduce((s, [, , p]) => s + p, 0);
   if (!(whole > 1e-13)) never();

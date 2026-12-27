@@ -106,8 +106,8 @@ export const ellipse = { // ellipse(X, Y): where the cloud lies, one and two dev
 
 // ---------- panels ----------
 
-/** Columns of numbers with a density over them, on a plane of their own: x from -1.1 to 1.1 of the range. */
-function column(plane, xs, law, options, { from, to, line = null }) {
+/** Columns of numbers with a density over them, on a plane of their own. */
+export function column(plane, xs, law, options, { from, to, line = null }) {
   const wide = to - from || 1, w = wide / 32, counts = Array(32).fill(0);
   for (const x of xs) { const k = Math.floor((x - from) / w); if (k >= 0 && k < 32) counts[k]++; }
   const tops = [...counts.map((c) => (xs.length ? c / xs.length / w : 0)), ...(law && !law.points ? Array.from({ length: 100 }, (_, k) => law.pdf(from + (wide * (k + 0.5)) / 100)).filter(Number.isFinite) : [])], top = Math.max(1e-9, ...tops), scale = (1.12 * wide) / plane.w;

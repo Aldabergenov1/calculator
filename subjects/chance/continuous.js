@@ -32,6 +32,12 @@ function buses(r, seed, trial, reach) {
   const side = (first) => { const out = []; for (let t = 0, k = first; t < reach && k < 2000; k += 2) { t -= Math.log(uniform(seed, BUS + k, trial)) / r; out.push(t); } return out; };
   return { after: side(0), before: side(1).map((t) => -t) };
 }
+/** Numbers of the axis x at the bottom, for figures where y means nothing. */
+export function ticks(plane) {
+  const [x0, x1] = plane.bounds, mark = niceStep(plane.view.scale);
+  plane.ctx.textAlign = 'center'; plane.ctx.textBaseline = 'middle';
+  for (let k = Math.ceil(x0 / mark); k * mark <= x1; k++) plane.write(show(k * mark, 4), plane.px([k * mark, 0])[0], plane.h - 66);
+}
 export const stop = { // stop(r): buses come at random moments, r of them in a unit of time; you come at the moment 0
   args: 1, color: thrown,
   make([r]) { if (!(number(r) > 0) || r > 20) throw new Error(T`Это число должно быть больше нуля и не больше 20`); return { r }; },
@@ -51,9 +57,7 @@ export const stop = { // stop(r): buses come at random moments, r of them in a u
       ends.push(after[0]);
     }
     plane.line([[0, y0], [0, y1]], { color: exact(), width: 2.5 });
-    const mark = niceStep(plane.view.scale);
-    plane.ctx.textAlign = 'center'; plane.ctx.textBaseline = 'middle';
-    for (let k = Math.ceil(x0 / mark); k * mark <= x1; k++) plane.write(show(k * mark, 4), plane.px([k * mark, 0])[0], plane.h - 66);
+    ticks(plane);
   },
 };
 

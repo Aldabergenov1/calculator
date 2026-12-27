@@ -146,6 +146,19 @@ test('walks and ruin: the formula against a system of equations', () => {
   const [, band] = subject.describe(last('funnel(normal(0, 1), 100, 0.2)'), null, { seed: 1, many: 1000 }); near(Number(/опытах ([\d.]+)/.exec(band)[1]), 0.0455, 0.03);
 });
 
+test('statistics: samples, exact laws of the mean and the variance, relabeling, likelihood', () => {
+  const D = 'D = sample(normal(2, 3), 5)';
+  for (const [rows, value, eps] of [[[D, 'E(mean(D))'], 2, 1e-9], [[D, 'sd(mean(D))'], 3 / Math.sqrt(5), 1e-9], [[D, 'E(var(D))'], 9, 1e-9], [[D, 'E(sqrt(var(D)))'], 3 * 0.9399856029866254, 1e-6], [['mean((2, 4, 4, 6, 9))'], 5, 1e-12], [['var((2, 4, 4, 6, 9))'], 7, 1e-12], [['median((2, 9, 4, 6))'], 5, 1e-12],
+    [['E(mean(sample(die(6), 4)))'], 3.5, 1e-9], [['P(mean(sample(coin(0.5), 100)) ≥ 0.6)'], 0.028443966820490395, 1e-9], [['E(mean(resample((1, 2, 6))))'], 3, 1e-9], [['P(chi2(5) > 4)'], 0.5494159513527802, 1e-9], [['P(relabel((3, 4), (1, 2)) ≥ 2)'], 1 / 6, 1e-12], [['misfit((1, 2, 3, 4, 5, 6, 6, 6), die(6))'], 2.5, 1e-9]]) near(last(...rows).value, value, eps);
+  // two numbers of one sample know about each other, so their joint law is left to experiments
+  const it = last(D, 'P(mean(D) > 2, var(D) > 9)'); assert.equal(probability(it.call.args, it.call.given).exact, false);
+  const t = last(D, 'P(|(mean(D) - 2)/sqrt(var(D)/5)| < 2.7764451)'); near(t.value, 0.95, 0.01); // Student with 4 degrees of freedom
+  near(last('likelihood(exponential(x), (0.5, 1.5, 1, 3), 1, 0.05, 3)').shape.best, 2 / 3, 1e-6); near(last('likelihood(binomial(10, x), 7, 0.5, 0, 1)').shape.best, 0.7, 1e-6);
+  const cover = (row) => Number(/ ([\d.]+):/.exec(subject.describe(last(row), null, { seed: 3, many: 10000 })[0])[1]);
+  near(cover('intervals(normal(0, 1), 5, 0.95)'), 0.95, 0.02); near(cover('intervals(normal(0, 1), 5, 0.95, 0)'), 0.878, 0.025);
+  near(Number(/опытах ([\d.]+)/.exec(subject.describe(last('fan(0.5, 1, 1, 10, 3)'), null, { seed: 1, many: 1000 })[0])[1]), last('fan(0.5, 1, 1, 10, 3)').shape.sd, 0.01);
+});
+
 test('laws of computed values: their cdf and density', () => {
   const law = (...rows) => lawOf(last(...rows).value), Z = 'Z = normal(0, 1)', U = 'U = uniform(0, 1)', V = 'V = uniform(0, 1)';
   const square = law(U, 'U^2'), sum = law(U, V, 'U + V'), two = law(Z, 'W = normal(0, 1)', 'Z + 2 W');
