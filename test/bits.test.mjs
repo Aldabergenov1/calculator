@@ -49,6 +49,10 @@ test('a dragged border keeps the sum, typed vectors have no points of their own'
   assert.equal(moved('p = (0.5, 0.25, 0.25)', all[1], [2, 0], 2), 'p = (0.5, 0.5, 0)');
 });
 
+test('the cut has a handle only if it was typed', () => {
+  for (const [row, n] of [['questions(100, 37)', 1], ['questions(100, 37, 0.2)', 2]]) assert.equal(grips(scene([row])).length, n, row);
+});
+
 test('a message: the mean comes to the entropy, the same seed gives the same letters', () => {
   const law = [0.5, 0.25, 0.125, 0.125], mean = (seed) => message(law, 5000, seed).reduce((a, b) => a + b, 0) / 5000;
   assert.ok(Math.abs(mean(1) - 1.75) < 0.05); assert.equal(mean(2), mean(2)); assert.notEqual(mean(1), mean(2));

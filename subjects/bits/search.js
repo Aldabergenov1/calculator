@@ -20,12 +20,13 @@ export function ask(n, x, t) {
 
 export const questions = { // questions(n, x, t): the segment 1…n shrinks with every answer; t is the share that a question cuts off, by default a half
   args: [2, 3], color: needed,
-  make([n, x, t = 0.5]) {
+  make([n, x, share]) {
+    const t = share ?? 0.5;
     whole(2, 1e6, n); whole(1, n, x);
     if (!(number(t) >= 0.02 && t <= 0.98)) throw new Error(T`Доля разреза от 0.02 до 0.98`);
     const steps = ask(n, x, t), row = DEEP / Math.max(DEEP, steps.length);
     const handles = [{ arg: 1, at: [(x - 0.5) / n, 0.35], value: ([u]) => clamp(Math.ceil(u * n), 1, n) }];
-    if (steps.length > 1) handles.push({ arg: 2, at: [steps[0].cut / n, -0.5 * row], value: ([u]) => clamp(Math.round(u * 100) / 100, 0.02, 0.98) });
+    if (share !== undefined && steps.length > 1) handles.push({ arg: 2, at: [steps[0].cut / n, -0.72 * row], value: ([u]) => clamp(Math.round(u * 100) / 100, 0.02, 0.98) });
     return { n, x, t, steps, row, handles };
   },
   describe: ({ n, steps }) => [T`вопросов: ${steps.length - 1}`, T`бит вместе: ${show(Math.log2(n), 4)}`],
@@ -40,8 +41,8 @@ export const questions = { // questions(n, x, t): the segment 1…n shrinks with
         box(plane, yes ? a : cut / n, yes ? cut / n : b, y0, y1, { fill: needed(), alpha: 0.5, width: 0 });
         plane.line([[cut / n, y0], [cut / n, y1]], { color: colors.ink, width: 2 });
       }
-      put(plane, String(hi - lo), [(a + b) / 2 + (asked && Math.abs(cut / n - (a + b) / 2) * unit < 14 ? 16 / unit : 0), middle], (hi - lo) / n * unit - 34);
       plane.ctx.textAlign = 'left'; plane.ctx.textBaseline = 'middle';
+      if ((b - a) * unit > 40) plane.write(String(hi - lo), plane.px([a, 0])[0] + 7, plane.px([0, middle])[1], colors.ink);
       if (asked && row * 0.72 / plane.scaleY > 12) plane.write(`${yes ? T`да` : T`нет`}, ${show(Math.log2((hi - lo) / (yes ? cut - lo : hi - cut)), 3)}`, plane.px([1, 0])[0] + 8, plane.px([0, middle])[1], colors.ink);
     });
   },
@@ -67,7 +68,7 @@ export const search = { // search(n, k): one of n boxes has the key; k boxes wer
       box(plane, ...spot, { fill: key && found ? needed() : open ? colors.grid : colors.paper, color: open ? colors.grid : colors.axis, width: 1.5 });
       const middle = [(spot[0] + spot[1]) / 2, (spot[2] + spot[3]) / 2];
       if (open) put(plane, String(turn + 1), middle, Infinity, colors.label, 14);
-      if (key && found) put(plane, T`ключ`, middle, Infinity, colors.ink, 15);
+      if (key && found) put(plane, T`ключ`, middle, Infinity, colors.ink, clamp((spot[1] - spot[0]) / plane.view.scale / 3, 9, 15));
     });
     const left = 1.07, right = 1.2;
     box(plane, left, right, 0, all, { color: colors.axis, width: 1.5 });
