@@ -18,7 +18,7 @@ const at = (...rows) => { const it = build(rows).at(-1); assert.equal(it.error, 
 
 test('a hidden value goes through arithmetic, functions and comparisons', () => {
   const X = 'X = roll(6)', Y = 'Y = roll(6) + roll(6)';
-  for (const [row, value] of [['X + Y', 9], ['X X', 9], ['-X', -3], ['|X - 10|', 7], ['sqrt(X + 1)', 2], ['f(X)', 10], ['(X, 2)', [3, 2]], ['1 < X <= 3', 1], ['1 < X < 3', 0], ['X = 3', 1], ['X ≠ 3', 0], ['X ≥ 4', 0], ['A + 1', 2]])
+  for (const [row, value] of [['X + Y', 9], ['X X', 9], ['-X', -3], ['|X - 10|', 7], ['sqrt(X + 1)', 2], ['f(X)', 10], ['(X, 2)', [3, 2]], ['1 < X <= 3', 1], ['1 < X < 3', 0], ['(X = 3)', 1], ['X ≠ 3', 0], ['X ≥ 4', 0], ['A + 1', 2]])
     assert.deepEqual(at(X, Y, 'f(x) = x^2 + 1', 'A = X = 3', row), value, row);
   assert.deepEqual([at('3 > 2'), at('0.1 + 0.2 = 0.3'), at('0.1 + 0.2 > 0.3')], [1, 1, 0]);
 });
