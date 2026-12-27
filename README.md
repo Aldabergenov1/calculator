@@ -8,6 +8,7 @@ A calculator that draws what you type. One program, several modes:
 - **Matrices**: a matrix moves the plane or space; kernels, eigenvectors, least squares, singular values.
 - **Surfaces**: a map with level lines beside the same land in space; gradients, multiple integrals, vector fields.
 - **Trajectories**: differential equations typed as they are written, `y' = x - y`: the field of slopes, a solution through a point that can be dragged, and what happens after a change of the unknown.
+- **Bits**: `p = (0.5, 0.25, 0.25)`, `bits(p)`, `H(p)`: a distribution as columns whose area is the entropy, and the tree of the best questions under it.
 - **Chance**: `X = die(6)`, `P(X > 4 | X > 2)`: the exact probability next to a thousand experiments that repeat themselves from a seed.
 
 Points can be dragged, every scene is a link, any step can be undone. In Russian and English, on a computer and on a phone.
