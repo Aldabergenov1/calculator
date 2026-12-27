@@ -3,7 +3,7 @@ import { niceStep } from './plane.js';
 import { dragged, flat } from './space.js';
 
 const MIN_SIZE = 1e-4, MAX_SIZE = 1e5;
-const clampSize = (x) => Math.max(MIN_SIZE, Math.min(MAX_SIZE, x));
+export const clampSize = (x) => Math.max(MIN_SIZE, Math.min(MAX_SIZE, x));
 const limitTilt = (x) => Math.max(-1.5, Math.min(1.5, x));
 
 /**

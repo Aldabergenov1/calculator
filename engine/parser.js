@@ -4,7 +4,8 @@
 //   (1, 2)  [1, 2; 3, 4]  vector and matrix;  |v| length;  f'(x) derivative
 //   x' = …  x'' = …       a row with a derivative on the left is an equation, see scene.js
 //   X > 2, 1 < X < 3, X = 3   comparisons, and P(A | B) with a condition: only with { events: true }, other subjects keep = for definitions
-// What people write by hand is read too: x², 5!, 2,5, sin x, cos^2(x), sin 2x cos x, (1; 2), х and у typed in the Russian layout.
+// What people write by hand is read too: x², 5!, 2,5, sin x, cos^2(x), sin 2x cos x, (1; 2), х and у typed in the Russian layout,
+// e^-2x and e^2x as e^(2x): only after e, and only while nothing but letters follows the number at once.
 import { T } from './i18n.js';
 
 const TOKEN = /\s*(?:(\d+(?:\.\d+)?(?:e[+-]?\d+)?|\.\d+)|([\p{L}_][\p{L}\p{Nd}_]*['’′]?)|([⁰¹²³⁴-⁹⁻]+)|(.))/uy;
@@ -95,7 +96,16 @@ export function parse(text, { events = false } = {}) {
     while (is('!')) { i++; a = place({ k: 'call', name: 'factorial', args: [a] }, from); }
     if (!is('^')) return a;
     i++;
-    return place({ k: 'op', op: '^', a, b: sign() }, from);
+    return place({ k: 'op', op: '^', a, b: a.k === 'name' && /^\p{L}?e$/u.test(a.name) ? exponent() : sign() }, from);
+  }
+  /** What stands after e^: a number takes the letters glued to it. */
+  function exponent() {
+    const from = peek()?.from, minus = is('-');
+    if (minus) i++;
+    const bare = peek()?.k === 'num', glued = () => peek()?.k === 'name' && peek().from === list[i - 1].to && !PLAIN.test(peek().v) && !(list[i + 1]?.v === '(' && list[i + 1].from === peek().to);
+    let a = minus && !bare ? sign() : bare ? power() : sign();
+    while (bare && glued()) a = place({ k: 'op', op: '*', a, b: power() }, a.from);
+    return minus ? place({ k: 'neg', a }, from) : a;
   }
   function items(close, end = Boolean(close)) {
     const out = [relation()];

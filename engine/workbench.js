@@ -11,7 +11,7 @@ import { createHistory } from './history.js';
 import { createPlayer } from './script.js';
 import { createStoryBar } from './story.js';
 import { createRows } from './rows.js';
-import { createGestures, turnable } from './gestures.js';
+import { clampSize, createGestures, turnable } from './gestures.js';
 import { decode, encode } from './link.js';
 import { flat } from './space.js';
 import { exact, isNumber, show } from './values.js';
@@ -118,7 +118,7 @@ export function start(subjects, home = subjects[0].id) {
   function requestDraw() {
     if (queued) return;
     queued = true;
-    requestAnimationFrame(() => { if (stale) recompute(); queued = false; draw(); });
+    requestAnimationFrame(() => { try { if (stale) recompute(); } finally { queued = false; } draw(); });
   }
   /** For a hand that moves: a mouse tells of itself several times in a frame, and one scene for a frame is enough. */
   function recomputeSoon() { stale = true; hurry(); requestDraw(); }
@@ -282,7 +282,7 @@ export function start(subjects, home = subjects[0].id) {
     page.classList.toggle('one-plane', !Object.keys(mode.panels).length);
     $('modes').hidden = subjects.length < 2;
     $('modes').replaceChildren(...subjects.map(({ id, label, title }) => radio(button(label, title, () => { if (mode.id !== id) open(id); }), id === mode.id)));
-    $('keys').replaceChildren(...(mode.keys || []).map(([label, symbol]) => el('button', { type: 'button', textContent: label, title: symbol, onpointerdown: (e) => e.preventDefault(), onclick: () => rows.write(symbol) })));
+    $('keys').replaceChildren(...(mode.keys || []).map(([label, symbol]) => el('button', { type: 'button', textContent: tr(label), title: symbol, onpointerdown: (e) => e.preventDefault(), onclick: () => rows.write(symbol) })));
     $('examples').replaceChildren(el('option', { value: '', textContent: T`Примеры` }), el('option', { value: 'new', textContent: T`Пустая сцена` }), ...mode.examples.map((e, k) => el('option', { value: k, textContent: tr(e.title) })));
     const { rows: lines = [], note = '' } = mode.guide || {};
     $('guide').replaceChildren(el('table', {}, ...lines.map(([formulas, meaning]) => el('tr', {}, el('td', {}, ...formulas.flatMap((f, k) => [k ? ', ' : '', el('code', { textContent: f })])), el('td', { textContent: tr(meaning) })))), el('p', { textContent: tr(note) }));
@@ -393,7 +393,8 @@ export function start(subjects, home = subjects[0].id) {
     state.rows = lines.map((r) => (Array.isArray(r) ? makeRow(String(r[0]), { min: number(r[1], PLAIN.min), max: number(r[2], PLAIN.max), step: number(r[3], 0) }) : makeRow(String(r))));
     if (!state.rows.length) state.rows.push(makeRow());
     state.off = new Set(hide.map((k) => state.rows[k]?.id));
-    look({ x: number(x, 0), y: number(y, 0), size: number(size, 4, positive), tall: number(tall, 1, positive), yaw: number(yaw, mode.turn.yaw), tilt: Math.max(-1.5, Math.min(1.5, number(tilt, mode.turn.tilt))) });
+    const half = clampSize(number(size, 4, positive)), high = Math.max(1e-6, Math.min(1e6, number(tall, 1, positive))), far = (v, most) => Math.max(-most, Math.min(most, number(v, 0))); // farther than that the numbers on the axes stop to differ
+    look({ x: far(x, 1e9 * half), y: far(y, (1e9 * half) / high), size: half, tall: high, yaw: number(yaw, mode.turn.yaw), tilt: Math.max(-1.5, Math.min(1.5, number(tilt, mode.turn.tilt))) });
     gestures.forget();
     setS(Math.max(0, Math.min(1, number(s, 1))));
     state.options = Object.fromEntries(mode.options.map((o) => [o.key, chosen?.[o.key] ?? o.value]));
@@ -449,16 +450,17 @@ export function start(subjects, home = subjects[0].id) {
     if (!code) return false;
     try { load(decode(code)); return true; } catch (e) { console.warn('Could not read the scene', e); return false; }
   }
+  function open(id) { saveNow(); restore(id); }
   /** Opens a mode where the reader left it. */
-  function open(id) {
-    saveNow();
+  function restore(id) {
     const known = modes.has(id) ? id : home;
     if (!openCode(setting(`scene-${known}`))) load({ ...modes.get(known).examples[0], mode: known });
   }
   /** Opens the scene from the address, if there is one, over the reader's own: undo brings that one back. */
   function openLink(code) {
+    if (!linked || encode(snapshot()) !== linked) { linked = null; saveNow(); } // the scene of the previous link is not the reader's own
     linked = null;
-    open(setting('mode'));
+    restore(setting('mode'));
     const own = encode(snapshot());
     forgetPast();
     if (!openCode(code)) return;

@@ -39,11 +39,12 @@ export function createRows(root, act) {
   function focus(row) { nodes.get(row.id)?.text.focus(); }
 
   function updateSlider(n, row, value) {
-    if (document.activeElement !== n.range) { if (value < row.min) row.min = Math.floor(value); if (value > row.max) row.max = Math.ceil(value); } // the bounds follow a typed number
+    if (document.activeElement !== n.range) { if (value < row.min && (value || row.min < 0)) row.min = value > 0 ? 10 ** Math.floor(Math.log10(value)) : Math.floor(value); if (value > row.max) row.max = Math.ceil(value); } // the bounds follow a typed number; a zero on the way to 0.1 is not one
     n.min.value = n.range.min = row.min;
     n.max.value = n.range.max = row.max;
     n.range.step = row.step || 10 ** Math.floor(Math.log10(Math.max(1e-9, row.max - row.min) / 100) + 1e-9);
     n.range.value = value;
+    n.range.setAttribute('aria-label', /^[^=]*/.exec(row.text)[0].trim() || T`Значение`);
   }
 
   return {
@@ -77,9 +78,9 @@ export function createRows(root, act) {
         n.info.replaceChildren(...(bad ? [el('div', { className: 'bad', textContent: bad })] : lines.map((text) => el('div', { className: 'value', textContent: text }))));
       });
     },
-    /** Types a symbol into the row where the cursor is or was. */
+    /** Types a symbol into the row where the cursor is or was, and into a new row if the reader has not touched any. */
     write(symbol) {
-      if (!lastInput?.isConnected) focus(rows.at(-1));
+      if (!lastInput?.isConnected) { if (rows.at(-1).text.trim()) act.insert(rows.length); focus(rows.at(-1)); }
       lastInput.focus();
       lastInput.setRangeText(symbol, lastInput.selectionStart, lastInput.selectionEnd, 'end');
       lastInput.dispatchEvent(new Event('input'));
