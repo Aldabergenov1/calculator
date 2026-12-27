@@ -13,7 +13,7 @@ const DECIMAL = /\s*(\d+),(\d+)/y; // 2,5 outside brackets, where a comma cannot
 const SAME = { '−': '-', '–': '-', '·': '*', '×': '*', '⋅': '*', '÷': '/' };
 const RAISED = '⁰¹²³⁴⁵⁶⁷⁸⁹⁻';
 /** Functions that may go without a bracket. */
-const PLAIN = /^(sin|cos|tan|tg|cot|ctg|asin|acos|atan|arcsin|arccos|arctan|arctg|ln|lg|log|exp|sqrt)$/;
+const PLAIN = /^(sin|cos|tan|tg|cot|ctg|asin|acos|atan|arcsin|arccos|arctan|arctg|ln|lg|log2?|exp|sqrt)$/;
 
 const GLUED = /^(sin|cos|tan|tg|cot|ctg|ln|lg|sqrt|exp)(?=\d)/; // sin2x, ln5; log2 could be another function
 

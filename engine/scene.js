@@ -9,7 +9,7 @@ const CONSTANTS = { pi: Math.PI, π: Math.PI, e: Math.E };
 const FUNCTIONS = {
   sin: one(Math.sin), cos: one(Math.cos), tan: one(Math.tan), asin: one(Math.asin), acos: one(Math.acos), atan: one(Math.atan),
   tg: one(Math.tan), cot: one((x) => 1 / Math.tan(x)), ctg: one((x) => 1 / Math.tan(x)), arcsin: one(Math.asin), arccos: one(Math.acos), arctan: one(Math.atan), arctg: one(Math.atan),
-  exp: one(Math.exp), ln: one(Math.log), lg: one(Math.log10), log: one(Math.log10), sqrt: one(Math.sqrt), sign: one(Math.sign), floor: one(Math.floor),
+  exp: one(Math.exp), ln: one(Math.log), lg: one(Math.log10), log: one(Math.log10), log2: one(Math.log2), sqrt: one(Math.sqrt), sign: one(Math.sign), floor: one(Math.floor),
   abs: { args: 1, f: V.length }, dot: { args: 2, f: V.dot }, det: { args: 1, f: V.det }, inverse: { args: 1, f: V.inverse }, transpose: { args: 1, f: V.transpose },
 };
 /** Functions that are a way to write a number, unlike those that solve a problem, such as det. */
@@ -50,6 +50,7 @@ const literal = (n) => (n.k === 'num' ? n.v : n.k === 'neg' && n.a.k === 'num' ?
  *   solver, like plotter, is the mode that understands equations, for the others.
  *   A drawable may have handles: [{ arg, part?, at: [x, y], value(z) }], points that change the argument number arg when dragged, or the
  *   component number part of this argument if it is a typed vector, see grips(). With parts: [0, 1] two components at once, value(z) gives both.
+ * places: false says that typed vectors and matrices are not places on the plane, so they have no handles; those of the shapes stay.
  * events: true lets rows compare: X > 2 is 1 or 0, and P(A | B) has a condition, see parser.js.
  *   Some values may be hidden, see values.js; arithmetic and ordinary functions pass them on. A function of the language may have
  *   whole: true   f(args, given) gets the hidden values themselves, given is what stands after the bar; a row that is such a call keeps it in item.call
@@ -318,11 +319,12 @@ export function grips(scene, size = 2) {
     const at = nodes.map(literal);
     if (nodes.length === size && at.every((x) => x !== null)) out.push({ id: it.id, at, label, edits: (z) => nodes.map((n, k) => [n.from, n.to, z[k]]) });
   };
+  const places = scene.language.places !== false;
   for (const it of scene.items) {
     if (it.error || it.params || !it.ast) continue;
-    if (it.kind === 'point') point(it, it.ast.items, it.name);
-    if (it.kind === 'matrix' && it.ast.rows.length === size) it.ast.rows[0].forEach((_, j) => point(it, it.ast.rows.map((r) => r[j]), ''));
-    if (it.kind === 'shape' && !it.shape.fixed) for (const a of it.ast.args) if (a.k === 'vec') point(it, a.items, '');
+    if (places && it.kind === 'point') point(it, it.ast.items, it.name);
+    if (places && it.kind === 'matrix' && it.ast.rows.length === size) it.ast.rows[0].forEach((_, j) => point(it, it.ast.rows.map((r) => r[j]), ''));
+    if (places && it.kind === 'shape' && !it.shape.fixed) for (const a of it.ast.args) if (a.k === 'vec') point(it, a.items, '');
     if (size === 2) for (const h of it.shape?.handles || []) {
       const arg = it.ast.args[h.arg], row = arg.k === 'name' ? scene.byName.get(arg.name) : it, whole = arg.k === 'name' ? row?.ast : arg;
       if (h.parts) { // several components of a vector at once; the other ones may be formulas
