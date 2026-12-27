@@ -32,7 +32,8 @@ const PLAIN = { min: -5, max: 5, step: 0 }; // slider of a new row
  *                              describe(shape, item, scene)  a line under the row or a list of lines
  *   guide                    { rows: [[[formulas], meaning]], note }: "What you can write"
  *   examples                 [{ title, hint, …scene }], the first one is shown to a newcomer
- *   keys                     [[label, text to insert]], buttons under the rows
+ *   keys                     [[label, text to insert, title]], buttons under the rows; instead of the text there may be
+ *                            (texts of the rows) => texts of new rows: they go to the end, or replace a scene where nothing is written
  *   sample                   a formula to begin with, shown in gray in an empty row
  *   reservedColors           how many first colors of the theme never go to rows; a number or a function of the options
  *   solid?(options)          is the main plane showing space now (space.js)? Then dragging turns it, and points have three coordinates
@@ -189,6 +190,14 @@ export function start(subjects, home = subjects[0].id) {
   });
   function insert(place) { const row = makeRow(); state.rows.splice(place, 0, row); rows.render(state.rows); recompute(); rows.focus(row); }
   $('add').onclick = () => insert(state.rows.length);
+  /** Adds the rows of a key at once: one step for undo. */
+  function addRows(make) {
+    const added = make(state.rows.map((r) => r.text)).map((text) => makeRow(text));
+    if (!added.length) return;
+    stop(); noteNow();
+    state.rows = state.rows.some((r) => r.text.trim()) ? [...state.rows, ...added] : added;
+    rows.render(state.rows); recompute(); rows.focus(added.at(-1)); noteNow(); save();
+  }
 
   /** What a screen reader says instead of the picture: the formulas it is drawn from. */
   function describePlane() {
@@ -282,7 +291,7 @@ export function start(subjects, home = subjects[0].id) {
     page.classList.toggle('one-plane', !Object.keys(mode.panels).length);
     $('modes').hidden = subjects.length < 2;
     $('modes').replaceChildren(...subjects.map(({ id, label, title }) => radio(button(label, title, () => { if (mode.id !== id) open(id); }), id === mode.id)));
-    $('keys').replaceChildren(...(mode.keys || []).map(([label, symbol]) => el('button', { type: 'button', textContent: tr(label), title: symbol, onpointerdown: (e) => e.preventDefault(), onclick: () => rows.write(symbol) })));
+    $('keys').replaceChildren(...(mode.keys || []).map(([label, symbol, title = typeof symbol === 'string' ? symbol : '']) => el('button', { type: 'button', textContent: tr(label), title: tr(title), onpointerdown: (e) => e.preventDefault(), onclick: () => (typeof symbol === 'string' ? rows.write(symbol) : addRows(symbol)) })));
     $('examples').replaceChildren(el('option', { value: '', textContent: T`Примеры` }), el('option', { value: 'new', textContent: T`Пустая сцена` }), ...mode.examples.map((e, k) => el('option', { value: k, textContent: tr(e.title) })));
     const { rows: lines = [], note = '' } = mode.guide || {};
     $('guide').replaceChildren(el('table', {}, ...lines.map(([formulas, meaning]) => el('tr', {}, el('td', {}, ...formulas.flatMap((f, k) => [k ? ', ' : '', el('code', { textContent: f })])), el('td', { textContent: tr(meaning) })))), el('p', { textContent: tr(note) }));
