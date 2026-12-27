@@ -81,6 +81,16 @@ export const LIMITS = {
     args: 3, bind: 'x', make: ([f, first, count]) => { numbers(first, count); const terms = [first]; while (terms.length < Math.min(count, 2000)) terms.push(f(terms.at(-1))); return { terms }; },
     describe: lastTerm, draw: drawTerms,
   },
+  cobweb: { // x, g(x), g(g(x)), … between the graph of g and the line y = x: up to the graph, across to the line
+    args: 3, bind: 'x', make: ([g, first, n]) => { numbers(first, n); const terms = [first]; while (terms.length <= Math.min(n, 200)) terms.push(g(terms.at(-1))); return { terms, handles: [{ arg: 1, at: [first, 0], value: (z) => z[0] }] }; },
+    describe: ({ terms }) => T`шагов ${terms.length - 1}, точка ${show(terms.at(-1), 9)}`,
+    draw(plane, { terms }, { item: { color } }) {
+      const web = terms.flatMap((x, k) => (k ? [[terms[k - 1], x], [x, x]] : [[x, 0]]));
+      plane.line(web.map((p) => (p.every((v) => Math.abs(v) < 1e6) ? p : null)), { color, width: 2 });
+      const last = terms.at(-1);
+      if (Math.abs(last) < 1e6) plane.dot([last, last], 5, color);
+    },
+  },
   mark: { // a point on a graph
     args: 2, bind: 'x', color: () => colors.ink,
     make: ([f, a]) => { numbers(a); return { at: a, value: defined(f(a)), handles: [onGraph(1, f, a)] }; },
