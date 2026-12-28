@@ -3,11 +3,9 @@
 // Blue is bits that are needed, orange is what is paid above that, see columns.js. Rows never get these two colors.
 import { T } from '../../engine/i18n.js';
 import { ofType, paint } from '../../engine/figures.js';
-import { colors } from '../../engine/theme.js';
 import { isVector, number } from '../../engine/values.js';
-import { graph } from '../functions/graph.js';
 import { coin, stream } from './average.js';
-import { bits, treePanel } from './columns.js';
+import { bits, curve, treePanel } from './columns.js';
 import { code, huffman, inside, kraft, merge, power, shannon, spread, tree, typical } from './codes.js';
 import { again, arithmetic, learn, phrases, price, readAt, sample, zipped } from './streams.js';
 import { I, average, cascade, faces, flip, given, joint, ofX, ofY, shares, slices, table, tilted } from './tables.js';
@@ -51,7 +49,7 @@ export const subject = {
   draw(plane, now) {
     const types = now.items.map((it) => it.shape?.type);
     if (!types.length || types.some((type) => !BARE.includes(type))) plane.axes({ grid: types.length > 0 });
-    for (const it of now.items) if (it.kind === 'func') { plane.fade = it.fade; plane.line(graph(plane, it.fn), { color: it.color ?? colors.ink, width: 3 }); }
+    for (const it of now.items) if (it.kind === 'func') curve(plane, it);
     paint(plane, shapes, now);
     return { runs: MOTIONS[types.find((type) => MOTIONS[type])]?.() ?? '' };
   },

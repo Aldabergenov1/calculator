@@ -2,10 +2,9 @@
 // Blue is what has come through, orange is what the noise has spoilt, as in the mode "Bits", where the measures of information come from.
 import { T } from '../../engine/i18n.js';
 import { ofType, paint } from '../../engine/figures.js';
-import { colors } from '../../engine/theme.js';
 import { number } from '../../engine/values.js';
-import { graph } from '../functions/graph.js';
-import { H, weight } from '../bits/law.js';
+import { curve } from '../bits/columns.js';
+import { H, weight, whole } from '../bits/law.js';
 import { mark } from '../bits/models.js';
 import { I, flip, joint } from '../bits/tables.js';
 import { distortion, quantize, stars } from './analog.js';
@@ -13,7 +12,6 @@ import { randomCode, votes } from './codes.js';
 import { checks, circles, mend, stairs } from './graphs.js';
 import { blur, hamming, noiseOf, repeat, send } from './picture.js';
 import { best, capacity, clouds, cliff, erase, flow, zed } from './theory.js';
-import { whole } from '../bits/law.js';
 import { EXAMPLES } from './examples.js';
 import { GUIDE } from './guide.js';
 import './i18n.js';
@@ -47,7 +45,7 @@ export const subject = {
   draw(plane, now) {
     const types = now.items.map((it) => it.shape?.type);
     if (!types.length || types.some((type) => !BARE.includes(type))) plane.axes({ grid: types.length > 0 });
-    for (const it of now.items) if (it.kind === 'func') { plane.fade = it.fade; plane.line(graph(plane, it.fn), { color: it.color ?? colors.ink, width: 3 }); }
+    for (const it of now.items) if (it.kind === 'func') curve(plane, it);
     paint(plane, shapes, now);
     return { runs: MOTIONS[types.find((type) => MOTIONS[type])]?.() ?? '' };
   },

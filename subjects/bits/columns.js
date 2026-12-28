@@ -5,6 +5,7 @@ import { ofType } from '../../engine/figures.js';
 import { niceStep } from '../../engine/plane.js';
 import { colors } from '../../engine/theme.js';
 import { round, show } from '../../engine/values.js';
+import { graph } from '../functions/graph.js';
 import { entropy, lawOf, leaves, lengths, letter, weight } from './law.js';
 
 /** Blue is bits that are needed, orange is what is paid above that or done in vain. Rows never get these two colors. */
@@ -27,6 +28,12 @@ export function ruler(plane) {
   plane.line([[0, y0], [0, y1]], { color: colors.axis, width: 1 });
   plane.ctx.textAlign = 'right'; plane.ctx.textBaseline = 'middle';
   for (let k = Math.ceil(y0 / step); k * step <= y1; k++) plane.write((k * step).toFixed(digits).replace('-', '−'), plane.px([0, 0])[0] - 7, plane.px([0, k * step])[1]);
+}
+
+/** The graph of a row y = …; where a function refuses the number, as entropy does outside 0 and 1, there is a gap. */
+export function curve(plane, it) {
+  const f = (x) => { try { return it.fn(x); } catch { return NaN; } };
+  plane.fade = it.fade; plane.line(graph(plane, f), { color: it.color ?? colors.ink, width: 3 });
 }
 
 /** How flat the columns are at the moment s: they stand at both ends of the motion and lie level in the middle of it. */
