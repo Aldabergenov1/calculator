@@ -70,7 +70,7 @@ export const way = (args, place, run) => ({
   describe(shape) {
     const { path, lost } = shape, k = path.length - 1;
     if (lost) return T`на шаге ${k + 1} путь улетел`;
-    return T`шагов ${k}, в конце ${show(flatten(path.at(-1).map((x) => +x.toFixed(9) + 0)), 4)}, ошибка ${show(errorsOf(shape).at(-1), 2)}`;
+    return T`шагов ${k}, в конце ${show(flatten(path.at(-1).map((x) => +x.toFixed(6) + 0)), 4)}, ошибка ${show(errorsOf(shape).at(-1), 2)}`;
   },
   draw(plane, shape, now) {
     if (shape.models) drawModel(plane, shape, now);

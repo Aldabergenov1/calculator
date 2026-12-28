@@ -39,7 +39,7 @@ export const LINE = {
         const total = ws.reduce((a, b) => a + b, 0);
         if (ws.some((w) => w < 0) || !(total > 0)) throw new Error(T`Веса не должны быть отрицательными`);
         const points = xs.map((x) => [x, defined(f(x))]), w = ws.map((v) => v / total), center = [0, 1].map((c) => points.reduce((s, p, k) => s + w[k] * p[c], 0));
-        return { f, points, w, center };
+        return { f, points, w, center, fixed: true }; // the lists are not places on the plane
       },
       describe: ({ f, center: [x, y] }) => T`среднее значений ${show(y, 4)}, значение в среднем ${show(f(x), 4)}`,
       draw(plane, { f, points, w, center }) {
