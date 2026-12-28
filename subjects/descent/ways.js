@@ -98,7 +98,9 @@ export function bfgs(f, start, n) {
     if (size(g) < 1e-9) return p;
     let d = times(back, g).map((x) => -x);
     if (dot(d, g) >= 0) { back = one; d = g.map((x) => -x); }
-    const next = add(p, d, armijo(f, p, d, k ? 1 : Math.min(1, 1 / size(g)), 1e-4).at(-1)), fresh = slope(f, next), s = add(next, p, -1), y = add(fresh, g, -1), sy = dot(s, y);
+    const t = armijo(f, p, d, k ? 1 : Math.min(1, 1 / size(g)), 1e-4).at(-1);
+    if (!k) models[0] = one.map((r) => r.map((x) => x / t)); // so far it knows nothing but the length of its step
+    const next = add(p, d, t), fresh = slope(f, next), s = add(next, p, -1), y = add(fresh, g, -1), sy = dot(s, y);
     if (sy > 1e-12) {
       if (!k) back = one.map((r) => r.map((x) => (x * sy) / dot(y, y))); // the first guess of the scale
       const left = one.map((r, i) => r.map((x, j) => x - (s[i] * y[j]) / sy)), right = one.map((r, i) => r.map((x, j) => x - (y[i] * s[j]) / sy));

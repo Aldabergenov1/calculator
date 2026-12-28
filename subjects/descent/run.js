@@ -100,7 +100,7 @@ export const RUN = {
 };
 
 export const errorPanel = {
-  label: 'Ошибка', title: 'Насколько метод ещё выше дна: по горизонтали шаги, по вертикали десятичный логарифм', when: (items) => items.some(isWay),
+  label: 'Ошибка', title: 'Насколько метод ещё выше дна: по горизонтали шаги, по вертикали десятичный логарифм', when: (items) => items.some((it) => isWay(it) && it.shape.path.length > 1),
   draw(plane, { items, s }) {
     const ways = waysOf(items);
     if (!ways.length) return { empty: T`Напиши descend(f, p, 0.1, 30), и здесь появится ошибка по шагам.` };

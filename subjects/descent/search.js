@@ -49,23 +49,23 @@ function sharpen(f, p) {
 }
 
 /** Back to the line g = 0 along its gradient. */
-function onto(g, p) {
+export function onto(g, p) {
   for (let k = 0; k < 8; k++) { const v = g(...p), n = gradientAt(g, p), s = dot(n, n); if (!(s > 1e-18) || Math.abs(v) < 1e-13) break; p = add(p, n, -v / s); }
   return p;
 }
 /** The lowest place of the line g = 0 near p, by the golden section along the tangent. */
-function alongBorder(f, g, rules, p, reach) {
+export function alongBorder(f, g, rules, p, reach) {
   const n = gradientAt(g, p), long = size(n);
   if (!(long > 1e-9)) return p;
   const tangent = [-n[1] / long, n[0] / long], place = (t) => onto(g, add(p, tangent, t)), high = (t) => { const q = place(t); return holds(rules, q) ? f(...q) : Infinity; };
   const R = (Math.sqrt(5) - 1) / 2;
   let [a, b] = [-reach, reach], [c, d] = [b - R * (b - a), a + R * (b - a)], [u, v] = [high(c), high(d)];
-  for (let k = 0; k < 60; k++) if (u < v || (u === v && Math.abs(c) < Math.abs(d))) { b = d; d = c; v = u; c = b - R * (b - a); u = high(c); } else { a = c; c = d; u = v; d = a + R * (b - a); v = high(d); }
+  for (let k = 0; k < 46; k++) if (u < v || (u === v && Math.abs(c) < Math.abs(d))) { b = d; d = c; v = u; c = b - R * (b - a); u = high(c); } else { a = c; c = d; u = v; d = a + R * (b - a); v = high(d); }
   const q = place((a + b) / 2);
   return holds(rules, q) && f(...q) <= f(...p) ? q : p;
 }
 /** Corner of two borders near p. */
-function corner(g, h, p) {
+export function corner(g, h, p) {
   for (let k = 0; k < 12; k++) {
     const [a, b] = gradientAt(g, p), [c, d] = gradientAt(h, p), det = a * d - b * c, [u, v] = [g(...p), h(...p)];
     if (!(Math.abs(det) > 1e-12)) return null;
@@ -105,7 +105,14 @@ function seeds(list, most, room) {
  * f may have edges; the borders of the region should be smooth. The bottom is looked for inside, along each border and in the corners.
  */
 export function lowestOf(f, G, reach = REACH) {
-  if (!G && ofOne(f)) return lowestOnLine(f, reach);
+  const same = recent.find((r) => r.f === f && r.G === G && r.reach === reach); // several rows of one scene ask about the same functions
+  if (same) return same.found;
+  const found = !G && ofOne(f) ? lowestOnLine(f, reach) : search(f, G, reach);
+  recent = [{ f, G, reach, found }, ...recent.slice(0, 3)];
+  return found;
+}
+let recent = [];
+function search(f, G, reach) {
   const rules = G ? conditions(G) : Object.assign([], { each: () => [], whole: () => 0 }), [x0, y0] = [-reach, -reach], h = (2 * reach) / NODES, n = NODES + 1, z = new Float64Array(n * n), high = ([x, y]) => (holds(rules, [x, y]) ? f(x, y) : Infinity);
   const grids = rules.map(() => ({ nx: NODES, ny: NODES, x: (i) => x0 + i * h, y: (j) => y0 + j * h, z: new Float64Array(n * n) })); // of the conditions, for their lines g = 0
   for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) {
@@ -125,7 +132,7 @@ export function lowestOf(f, G, reach = REACH) {
   const found = seeds(bottoms, 6, 1.5 * h).map((p) => { const q = settle((t) => (inBox(t) ? high(t) : Infinity), p, 0.4 * h), exact = sharpen(f, q); return holds(rules, exact) ? exact : q; });
   rules.forEach((g, k) => {
     const others = rules.filter((_, j) => j !== k), pieces = levelLine(grids[k], 0), ends = pieces.map(([a]) => onto(g, a)).filter((p) => holds(rules, p));
-    found.push(...seeds(ends.map((p) => ({ p, v: f(...p) })).filter((o) => Number.isFinite(o.v)), 4, 1.5 * h).map((p) => alongBorder(f, g, rules, p, 1.2 * h)));
+    found.push(...seeds(ends.map((p) => ({ p, v: f(...p) })).filter((o) => Number.isFinite(o.v)), 3, 1.5 * h).map((p) => alongBorder(f, g, rules, p, 1.2 * h)));
     for (const other of others.slice(k)) for (const [a, b] of pieces) {
       const u = other(...a), v = other(...b);
       if (u < 0 === v < 0) continue;
@@ -137,6 +144,21 @@ export function lowestOf(f, G, reach = REACH) {
   if (!all.length) throw new Error(G ? T`В этом квадрате нет ни одной допустимой точки` : T`В этой области функция не определена`);
   const value = Math.min(...all.map((o) => o.v)), near = 1e-6 * Math.max(1, Math.abs(value)), points = seeds(all.filter((o) => o.v <= value + near), 9, 0.01);
   return { points, value, edge: points.some((p) => p.some((x) => Math.abs(x) > reach - 1e-6)) };
+}
+/** Projection onto a region with smooth borders without a search over a grid: tangents of one border, then the corners. For the steps of a method. */
+export function projector(G) {
+  const rules = conditions(G);
+  return (p) => {
+    if (holds(rules, p)) return p;
+    const on = rules.map((g) => {
+      let z = p;
+      for (let k = 0; k < 40; k++) { const n = gradientAt(g, z), s = dot(n, n); if (!(s > 1e-18)) return null; const w = add(p, n, -(g(...z) + dot(n, add(p, z, -1))) / s), far = size(add(w, z, -1)); z = w; if (far < 1e-12) break; }
+      return z;
+    }), all = [...on];
+    rules.forEach((g, i) => rules.slice(0, i).forEach((h, j) => { if (on[i] && on[j]) all.push(corner(g, h, between(on[i], on[j], 0.5))); }));
+    const fine = all.filter((z) => z && z.every(Number.isFinite) && rules.whole(...z) <= 1e-7);
+    return fine.length ? fine.reduce((a, b) => (size(add(b, p, -1)) < size(add(a, p, -1)) ? b : a)) : nearestOf(G, p)[0];
+  };
 }
 /** The points of the region nearest to p. */
 export function nearestOf(G, p) {

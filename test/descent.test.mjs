@@ -23,7 +23,7 @@ test('the lowest point of a land', () => {
 test('the lowest point of a region', () => {
   close(value('f(x, y) = (x - 3)^2 + (y - 2)^2', 'argmin(f, x + y - 3)'), [2, 1], 'on a side');
   close(value('f(x, y) = (x - 3)^2 + (y - 2)^2', 'argmin(f, x + y - 9)'), [3, 2], 'inside');
-  close(value('f(x, y) = -3x - 2y', 'argmin(f, (x + y - 4, x + 3y - 6, x - 3, -x, -y))'), [3, 1], 'a corner');
+  close(value('f(x, y) = -3x - 2y', 'argmin(f, (x + y - 4, x + 3y - 9, x - 3, -x, -y))'), [3, 1], 'a corner');
   close(value('f(x, y) = x + y', 'argmin(f, x^2 + y^2 - 4)'), [-Math.SQRT2, -Math.SQRT2], 'on a circle');
   close(value('f(x, y) = x', 'argmin(f, (x^2 + y^2 - 4, 4 - x^2 - y^2))'), [-2, 0], 'an equality as two inequalities', 1e-5);
   close(value('f(x, y) = |x| + |y|', 'argmin(f, 4 - x - 2y)'), [0, 2], 'edges and a side');
@@ -72,4 +72,16 @@ test('methods of descent on problems with known answers', () => {
   close(value('f(x) = |x - 1| + 2|x - 4|', 'argmin(f)'), 4, 'one variable, a corner'); close(value('f(x) = x^4 - 4x^2 + x', 'argmin(f)'), -1.47299, 'the deeper pit', 1e-5);
   assert.equal(last('u(x) = |x|', 'support(u, 0, 0.5)').shape.below, true); assert.equal(last('u(x) = |x|', 'support(u, 1, 0.5)').shape.below, false);
   close(last('u(x) = x^2', 'weigh(u, (-1, 3), (1, 3))').shape.center, [2, 7], 'center of mass');
+});
+
+test('conditions: projection, forces, corners, prices, the barrier', () => {
+  close(value('slideafter((x - 3)^2 + (y - 2)^2, x + y - 3, (-1, 0), 0.2, 60)'), [2, 1], 'descent with projection', 1e-6);
+  close(value('slideafter(x^2 + y^2, (3 - x - y, 1 - x), (4, 4), 0.2, 60)'), [1.5, 1.5], 'onto a corner region', 1e-6);
+  close(value('multipliers((x - 3)^2 + (y - 2)^2, (x - 1, x + y - 2))'), [2, 2], 'two borders', 1e-5); close(value('multipliers(-3x - 2y, (x + y - 4, x + 3y - 9, x - 3, -x, -y))'), [2, 0, 1, 0, 0], 'prices of a linear program', 1e-5);
+  close(value('multipliers((x - 3)^2 + (y - 2)^2, x + y - 9)'), 0, 'a border that does not matter');
+  const walk = last('simplex(-3x - 2y, (x + y - 4, x + 3y - 9, x - 3, -x, -y), (0, 0))').shape; assert.equal(walk.corners.length, 5); close(walk.path.at(-1), [3, 1], 'the best corner', 1e-6);
+  close(value('bestprice(x^2 + y^2, 2 - x - y)'), 2, 'the best price', 1e-3); close([0, 1, 2, 3].map((m) => value(`dualvalue(x^2 + y^2, 2 - x - y, ${m})`)), [0, 1.5, 2, 1.5], 'the dual function', 1e-6);
+  const gap = last('f(x, y) = x^4 - 8x^2 + 3x + y^2', 'dual(f, x, 1)').shape.all; assert.ok(gap.primal > -30 && gap.best <= gap.primal + 1e-9);
+  close(value('center(x + 0*y + y^2, 1 - x, 20)'), [1.05, 0], 'the barrier: 1 + 1/t', 1e-6);
+  const w = last('central(-3x - 2y, (x + y - 4, x + 3y - 9, x - 3, -x, -y), 1000)').shape; assert.ok(-3 * w.way.at(-1).p[0] - 2 * w.way.at(-1).p[1] + 11 <= 5 / 1000 + 1e-9);
 });
