@@ -27,6 +27,15 @@ let many = null;
 /** Many more places than usual, for a narrow event: even in u and, for the tails, even in t. */
 const dense = () => (many ??= [...grid(12000), ...Array.from({ length: 3000 }, (_, k) => (k - 1500) / 50 + 0.0037)].sort((a, b) => a - b));
 
+/** Places right before and right after round values of X: the ends of a narrow event such as 0.5 < X < 0.5001 are typed by hand. */
+function besideRound(law) {
+  if (!law.cdf || !law.range) return [];
+  const [a, b] = law.range, step = 10 ** Math.floor(Math.log10((b - a) / 1000)), out = [];
+  if (!(step > 0 && step < Infinity)) return [];
+  for (let k = Math.floor(a / step); k <= b / step; k++) for (const side of [-1e-4, 1e-4]) { const u = law.cdf((k + side) * step), t = Math.log(u / (1 - u)); if (Number.isFinite(t) && Math.abs(t) < END) out.push(t); }
+  return out;
+}
+
 /** fixed: names of sources whose values are given, name -> value. What is to be integrated: { steps: sources gone through one inside another, scan: the last continuous one or null }, null if it is too much. */
 function plan(values, fixed = new Map()) {
   const sources = sourcesOf(values)?.filter((s) => !fixed.has(s.label));
@@ -165,7 +174,7 @@ function together(events, given) {
       let runs; // neighbouring pieces with one state, so that the exact cdf is asked only at the ends of the event
       const cut = (places) => { runs = []; pieces(at, 2400, (a, b) => a !== b, (x, a) => x === a, (a, b, s) => { const run = runs.at(-1); if (run?.s === s) { run.b = b; run.n++; } else runs.push({ a, b, s, n: 1 }); }, places); };
       cut();
-      if (!runs.some((run) => run.s === 2) || runs.some((run) => run.s && run.n < 4)) cut(dense()); // 3 < X < 3.01 may hide between the places
+      if (!runs.some((run) => run.s === 2) || runs.some((run) => run.s && run.n < 4)) cut([...dense(), ...besideRound(law)].sort((a, b) => a - b)); // 3 < X < 3.01 may hide between the places
       const share = (t) => (!law.sharp || t <= -END || t >= END ? left(t) : law.sharp(place(law, left(t), right(t))));
       for (const { a, b, s } of runs) { if (!s || b - a < 1e-6) continue; // X = 3: a comparison forgives the last digits, so the event has a tiny width
         const w = law.sharp ? share(b) - share(a) : length(a, b); if (s === 2) out[0] += w; out[1] += w; }

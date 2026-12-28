@@ -274,6 +274,7 @@ test('nothing false is called exact: jumps along one source, values far apart, n
   at(0.375, 1e-6, ...XY, 'E(X Y | X > 0.5)'); at(0.25, 1e-6, ...XY, 'E(X (Y > 0.5))'); at(2, 1e-5, 'X = exponential(1)', 'Y = exponential(1)', 'E(X Y | X > 1)'); at(4.29788, 1e-4, 'X = uniform(2, 5)', 'Y = normal(X, 1)', 'E(Y | Y > X)');
   at(2, 0, 'Y = 2^geometric(0.5)', 'quantile(Y, 0.5)'); at(0.25, 1e-9, 'Y = 2^geometric(0.5)', 'Z = 2^geometric(0.5)', 'P(Y + Z < 5)'); at(0.3, 1e-12, 'X = values([1, 2, 100000000000; 0.3, 0.3, 0.4])', 'P(X = 2)');
   at(8.8649e-5, 1e-8, 'P(2.99 < normal(0, 1) < 3.01)'); at(2.35884e-4, 1e-8, 'P(60 < exponential(0.1) < 61)'); at(0, 0, 'P(normal(0, 1) = 3)'); at(0.99950, 1e-5, 'X = exponential(1)', 'P(X < 1.001 | X > 1)/0.001');
+  at(0.352057, 1e-5, 'X = normal(0, 1)', 'h = 0.0001', 'P(0.5 < X < 0.5 + h)/h'); at(0.99995, 3e-5, 'X = exponential(1)', 'h = 0.0001', 'P(X < 1 + h | X > 1)/h'); at(1, 1e-3, 'P(0.5 < uniform(0, 1) < 0.50001)/0.00001');
   assert.match(build('X = student(1)', 'E(X | X > 0)').items[1].error, /нет среднего/);
   at(10, 1e-12, 'X = normal(5, 10)', 'Y = normal(5, 20)', 'sd(X + 0 Y)');
   const began = performance.now(); last('X = normal(170, 7)', 'Y = normal(160, 6)', 'N = geometric(0.1)', 'P(X/Y > 1 + N/100)'); assert.ok(performance.now() - began < 5000);
