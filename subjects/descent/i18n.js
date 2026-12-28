@@ -2,6 +2,9 @@
 import { addTranslations } from '../../engine/i18n.js';
 
 export const EN = addTranslations({
+  // The same strings are in other modes; a course may have this one alone.
+  'Ширина должна быть больше нуля': 'The width must be greater than zero',
+  'отрезок': 'segment',
   'Пройти': 'Walk',
   'Условия пишутся так: (x + y - 3, -x), область там, где все числа не больше нуля': 'Conditions are written as (x + y - 3, -x): the region is where no number is above zero',
   'В этом квадрате нет ни одной допустимой точки': 'There is no feasible point with |x| and |y| up to 10',

@@ -12,6 +12,8 @@ import { answers, dense, half, pair, win } from './pairs.js';
 import { S, chance, chi, eigen, gain, ket, reach, rho, sharpest, stateOf } from './states.js';
 import { EXAMPLES } from './examples.js';
 import { GUIDE } from './guide.js';
+import '../bits/i18n.js';
+import '../channel/i18n.js';
 import './i18n.js';
 
 const shapes = { through, mixture, holevo, measure, state, pair, dense, read, mark };

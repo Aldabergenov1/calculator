@@ -2,6 +2,13 @@
 import { addTranslations } from '../../engine/i18n.js';
 
 export const EN = addTranslations({
+  // The same strings are in other modes; a course may have this one alone.
+  'Вероятность лежит от 0 до 1': 'A probability lies between 0 and 1',
+  'Нужно целое число от {} до {}': 'A whole number from {} to {} is needed',
+  'Играть': 'Play',
+  'Ширина должна быть больше нуля': 'The width must be greater than zero',
+  'В этой точке функция не определена': 'The function is not defined at this point',
+  'слайдер': 'slider',
   'Нужны вероятности исходов: (0.5, 0.25, 0.25)': 'Probabilities of the outcomes are needed: (0.5, 0.25, 0.25)',
   'Вероятность не бывает отрицательной': 'A probability is never negative',
   'Вероятности дают в сумме {}, а должны 1': 'The probabilities add up to {}, they must add up to 1',

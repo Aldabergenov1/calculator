@@ -26,6 +26,7 @@ No dependencies. For development serve the folder (`python -m http.server`): the
 |---|---|
 | `engine/` | everything without a subject: formulas, rows, gestures, scenes in steps, links, undo; the parts are listed at the top of `workbench.js` |
 | `subjects/` | the modes, one folder each: figures, panels, guide, examples, translations |
+| `modes.mjs` | a course takes only the modes it needs, with the files they borrow from each other |
 | `test/harness.mjs` | how tests talk to a mode; the courses use it too |
 
 ## Adding things

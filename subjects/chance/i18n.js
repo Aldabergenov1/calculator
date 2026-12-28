@@ -2,6 +2,9 @@
 import { addTranslations } from '../../engine/i18n.js';
 
 export const EN = addTranslations({
+  // The same strings are in other modes; a course may have this one alone.
+  'В этой точке функция не определена': 'The function is not defined at this point',
+  'полоска: ширина {} → {}, высота {} → {}': 'strip: width {} → {}, height {} → {}',
   'Нужна случайная величина, например X = die(6)': 'A random value is needed, for example X = die(6)',
   'Вероятность бывает у события, например P(X > 2)': 'Only an event has a probability, for example P(X > 2)',
   'Условие никогда не выполняется': 'The condition never holds',

@@ -14,6 +14,7 @@ import { blur, hamming, noiseOf, repeat, send } from './picture.js';
 import { best, capacity, clouds, cliff, erase, flow, zed } from './theory.js';
 import { EXAMPLES } from './examples.js';
 import { GUIDE } from './guide.js';
+import '../bits/i18n.js';
 import './i18n.js';
 
 const shapes = { send, repeat, hamming, blur, mend, flow, clouds, cliff, stairs, quantize, stars, checks, circles, mark };

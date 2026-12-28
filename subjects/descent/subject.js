@@ -19,6 +19,7 @@ import { NOISE } from './noise.js';
 import { NETWORK, isDeep, layersPanel, tapePanel } from './network.js';
 import { EXAMPLES } from './examples.js';
 import { GUIDE } from './guide.js';
+import '../surfaces/i18n.js';
 import './i18n.js';
 
 const { region, hull, ...convex } = CONVEX.shapes, { level, segment, slice, tangent, gradient } = LAND.shapes, { taylor, normal, critical, fit } = EXTREMA.shapes, { grad, height } = LAND.functions;
