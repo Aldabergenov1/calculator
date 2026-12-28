@@ -3,134 +3,15 @@
 import { T } from '../../engine/i18n.js';
 import { ofType } from '../../engine/figures.js';
 import { blend, colors } from '../../engine/theme.js';
-import { isNumber, isVector, number, pair, show } from '../../engine/values.js';
-import { gradientAt, levelLine, sample } from './terrain.js';
-import { hessian } from './extrema.js';
-import { fingerprint, landOf, layer, strokes } from './relief.js';
-import { BIND, add, between, body, dot, ink, rate, size, unit, walk } from './vector.js';
+import { number, pair, show } from '../../engine/values.js';
+import { levelLine, sample } from '../surfaces/terrain.js';
+import { fingerprint, isLand, layer, strokes } from '../surfaces/relief.js';
+import { BIND, add, between, body, ink, rate, size, unit, walk } from '../surfaces/vector.js';
+import { conditions, holds, lowestOf, most, nearestOf } from './search.js';
 
-const REACH = 10;   // the lowest point is looked for where |x| and |y| are not above this
-const NODES = 60;   // of the grid of the search along a side
-const TOUCH = 1e-9; // a condition broken by less than this holds: a point on the border belongs to the region
-
-// ---------- search, no drawing ----------
-
-/** G as a list of functions of the plane, one for each condition, all of them at once, each(x, y), and the most broken one, whole(x, y). */
-function conditions(G) {
-  const at = G(0.37, 0.61);
-  if (!isNumber(at) && !isVector(at)) throw new Error(T`Условия пишутся так: (x + y - 3, -x), область там, где все числа не больше нуля`);
-  return isVector(at) ? Object.assign(at.map((_, k) => (x, y) => G(x, y)[k]), { each: G, whole: (x, y) => most(G(x, y)) }) : Object.assign([G], { each: (x, y) => [G(x, y)], whole: G });
-}
-/** The greatest of numbers, NaN if there is one. */
-const most = (list) => { let w = -Infinity; for (const v of list) if (!(v <= w)) w = v; return w; };
-const holds = (rules, [x, y]) => rules.whole(x, y) <= TOUCH; // false for NaN too
-
-/** Method of Nelder and Mead: only heights are compared, so a function with edges will do. */
-function settle(f, start, step) {
-  const high = (p) => { const v = f(p); return Number.isFinite(v) ? v : Infinity; };
-  let all = [start, add(start, [step, 0.3 * step]), add(start, [-0.3 * step, step])].map((p) => ({ p, v: high(p) }));
-  for (let k = 0; k < 400; k++) {
-    all.sort((a, b) => a.v - b.v);
-    const [a, b, c] = all;
-    if (Math.max(size(add(b.p, a.p, -1)), size(add(c.p, a.p, -1))) < 1e-10) break;
-    const middle = between(a.p, b.p, 0.5), out = add(c.p, middle, -1), probe = (t) => { const p = add(middle, out, t); return { p, v: high(p) }; };
-    const mirror = probe(-1);
-    let next = mirror;
-    if (mirror.v < a.v) { const far = probe(-2); if (far.v < mirror.v) next = far; } else if (mirror.v >= b.v) next = probe(mirror.v < c.v ? -0.5 : 0.5);
-    if (next.v < c.v) all = [a, b, next]; else all = [a, ...[b, c].map(({ p }) => { const q = between(a.p, p, 0.5); return { p: q, v: high(q) }; })];
-  }
-  return all.reduce((a, b) => (b.v < a.v ? b : a)).p;
-}
-/** A smooth bottom is made exact by Newton's method; another one is returned as it is. */
-function sharpen(f, p) {
-  let q = p;
-  try {
-    for (let k = 0; k < 4; k++) {
-      const { m: [[a, b], [, c]] } = hessian(f, q), [u, v] = gradientAt(f, q), d = a * c - b * b;
-      if (!(d > 1e-6 * (a * a + c * c))) return p;
-      q = [q[0] - (c * u - b * v) / d, q[1] - (a * v - b * u) / d];
-    }
-  } catch { return p; }
-  return size(add(q, p, -1)) < 1e-3 && f(...q) <= f(...p) + 1e-10 * Math.max(1, Math.abs(f(...p))) ? q : p;
-}
-
-/** Back to the line g = 0 along its gradient. */
-function onto(g, p) {
-  for (let k = 0; k < 8; k++) { const v = g(...p), n = gradientAt(g, p), s = dot(n, n); if (!(s > 1e-18) || Math.abs(v) < 1e-13) break; p = add(p, n, -v / s); }
-  return p;
-}
-/** The lowest place of the line g = 0 near p, by the golden section along the tangent. */
-function alongBorder(f, g, rules, p, reach) {
-  const n = gradientAt(g, p), long = size(n);
-  if (!(long > 1e-9)) return p;
-  const tangent = [-n[1] / long, n[0] / long], place = (t) => onto(g, add(p, tangent, t)), high = (t) => { const q = place(t); return holds(rules, q) ? f(...q) : Infinity; };
-  const R = (Math.sqrt(5) - 1) / 2;
-  let [a, b] = [-reach, reach], [c, d] = [b - R * (b - a), a + R * (b - a)], [u, v] = [high(c), high(d)];
-  for (let k = 0; k < 60; k++) if (u < v || (u === v && Math.abs(c) < Math.abs(d))) { b = d; d = c; v = u; c = b - R * (b - a); u = high(c); } else { a = c; c = d; u = v; d = a + R * (b - a); v = high(d); }
-  const q = place((a + b) / 2);
-  return holds(rules, q) && f(...q) <= f(...p) ? q : p;
-}
-/** Corner of two borders near p. */
-function corner(g, h, p) {
-  for (let k = 0; k < 12; k++) {
-    const [a, b] = gradientAt(g, p), [c, d] = gradientAt(h, p), det = a * d - b * c, [u, v] = [g(...p), h(...p)];
-    if (!(Math.abs(det) > 1e-12)) return null;
-    p = [p[0] - (d * u - b * v) / det, p[1] - (a * v - c * u) / det];
-  }
-  return p;
-}
-
-/** Up to `most` points with the least values that are not close to each other. */
-function seeds(list, most, room) {
-  const out = [];
-  for (const one of list.sort((a, b) => a.v - b.v)) { if (out.every((o) => size(add(o.p, one.p, -1)) > room)) out.push(one); if (out.length === most) break; }
-  return out.map((o) => o.p);
-}
-
-/**
- * The lowest points of f where |x|, |y| <= reach and the conditions G hold: { points, value, edge }. There are several points if they are equally low.
- * edge: the lowest place is at the side of this square, so f probably goes down for ever.
- * f may have edges; the borders of the region should be smooth. The bottom is looked for inside, along each border and in the corners.
- */
-export function lowestOf(f, G, reach = REACH) {
-  const rules = G ? conditions(G) : Object.assign([], { each: () => [], whole: () => 0 }), [x0, y0] = [-reach, -reach], h = (2 * reach) / NODES, n = NODES + 1, z = new Float64Array(n * n), high = ([x, y]) => (holds(rules, [x, y]) ? f(x, y) : Infinity);
-  const grids = rules.map(() => ({ nx: NODES, ny: NODES, x: (i) => x0 + i * h, y: (j) => y0 + j * h, z: new Float64Array(n * n) })); // of the conditions, for their lines g = 0
-  for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) {
-    const at = j * n + i, x = x0 + i * h, y = y0 + j * h, broken = rules.each(x, y), v = most(broken) <= TOUCH ? f(x, y) : Infinity;
-    broken.forEach((b, k) => { grids[k].z[at] = b; });
-    z[at] = Number.isFinite(v) ? v : Infinity;
-  }
-  const bottoms = [];
-  for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) {
-    const v = z[j * n + i];
-    if (v === Infinity) continue;
-    let low = true;
-    for (let b = Math.max(0, j - 1); low && b <= Math.min(n - 1, j + 1); b++) for (let a = Math.max(0, i - 1); a <= Math.min(n - 1, i + 1); a++) if (z[b * n + a] < v) { low = false; break; }
-    if (low) bottoms.push({ p: [x0 + i * h, y0 + j * h], v });
-  }
-  const inBox = ([x, y]) => Math.abs(x) <= reach && Math.abs(y) <= reach;
-  const found = seeds(bottoms, 6, 1.5 * h).map((p) => { const q = settle((t) => (inBox(t) ? high(t) : Infinity), p, 0.4 * h), exact = sharpen(f, q); return holds(rules, exact) ? exact : q; });
-  rules.forEach((g, k) => {
-    const others = rules.filter((_, j) => j !== k), pieces = levelLine(grids[k], 0), ends = pieces.map(([a]) => onto(g, a)).filter((p) => holds(rules, p));
-    found.push(...seeds(ends.map((p) => ({ p, v: f(...p) })).filter((o) => Number.isFinite(o.v)), 4, 1.5 * h).map((p) => alongBorder(f, g, rules, p, 1.2 * h)));
-    for (const other of others.slice(k)) for (const [a, b] of pieces) {
-      const u = other(...a), v = other(...b);
-      if (u < 0 === v < 0) continue;
-      const p = corner(g, other, between(a, b, u / (u - v)));
-      if (p) found.push(p);
-    }
-  });
-  const all = found.filter((p) => p.every(Number.isFinite) && inBox(p) && holds(rules, p)).map((p) => ({ p, v: f(...p) })).filter((o) => Number.isFinite(o.v));
-  if (!all.length) throw new Error(G ? T`В этом квадрате нет ни одной допустимой точки` : T`В этой области функция не определена`);
-  const value = Math.min(...all.map((o) => o.v)), near = 1e-6 * Math.max(1, Math.abs(value)), points = seeds(all.filter((o) => o.v <= value + near), 9, 0.01);
-  return { points, value, edge: points.some((p) => p.some((x) => Math.abs(x) > reach - 1e-6)) };
-}
-/** The points of the region nearest to p. */
-function nearestOf(G, p) {
-  const [a, b] = pair(p);
-  if (holds(conditions(G), p)) return [p];
-  return lowestOf((x, y) => (x - a) ** 2 + (y - b) ** 2, G, Math.max(REACH, 2 * size(p))).points; // the region may be on the other side of zero
-}
+/** The row that is the land: the first f(x, y) that is not just the condition of a region. */
+export const landRow = (items) => items.find((it) => isLand(it) && !items.some((one) => one.shape?.G === it.fn));
+export const landOf = (items) => landRow(items)?.fn;
 
 /** Corners of the least convex polygon that holds the points, counterclockwise. */
 export function hullOf(points) {
@@ -216,13 +97,13 @@ export function drawChord(plane, chord, s) {
 // ---------- figures ----------
 
 /** A point as text, without the last digits of the search. */
-const place = (p) => show(p.map((x) => +x.toFixed(7) + 0), 4);
+const place = (p) => { const [x, y] = p.map((v) => +v.toFixed(7) + 0); return y === undefined ? `x = ${show(x, 4)}` : show([x, y], 4); };
 const saidPoints = (points, value) => (points.length > 1 ? T`таких точек ${points.length}, значение ${show(value, 4)}` : T`точка ${place(points[0])}, значение ${show(value, 4)}`);
 const extreme = (pick) => ({ args: [2, 9], f: (...all) => pick(...all.map(number)) });
 
 export const CONVEX = {
   functions: {
-    argmin: { args: [1, 2], bind: BIND, functions: 2, f: (f, G) => lowestOf(f, G).points[0] }, // the lowest point, under the conditions G if they are given
+    argmin: { args: [1, 2], bind: BIND, functions: 2, f: (f, G) => { const [p] = lowestOf(f, G).points; return p.length === 1 ? p[0] : p; } }, // the lowest point, under the conditions G if they are given
     nearest: { args: 2, bind: BIND, f: (G, p) => nearestOf(G, p)[0] },
     gap: { args: 4, bind: BIND, f: (f, p, q, t) => { const chord = { f, p: pair(p), q: pair(q) }; return line(chord, number(t)) - height(chord, t); } }, // the chord over the function at the share t
     max: extreme(Math.max), min: extreme(Math.min),
@@ -268,7 +149,7 @@ export const CONVEX = {
     lowest: { // the lowest point of the land, under the conditions G if they are given
       args: [1, 2], bind: BIND, functions: 2, color: ink, make: ([f, G]) => ({ f, ...lowestOf(f, G) }),
       describe: ({ points, value, edge }) => (edge ? T`функция убывает до края поиска, дна не видно` : saidPoints(points, value)),
-      draw(plane, { points, edge }) { if (!edge) for (const p of points) markLowest(plane, plane.px(p)); },
+      draw(plane, { points, value, edge }) { if (!edge) for (const p of points) markLowest(plane, plane.px(p.length === 1 ? [p[0], value] : p)); },
       lift(plane, { f: g, points, edge }, { f, inside, over }) { if (g === f && !edge) for (const p of points) if (inside(p)) markLowest(plane, plane.px(over(p))); },
     },
   },

@@ -8,9 +8,7 @@ import { paintSurface } from './surface.js';
 
 /** f(x, y) with a number for a value; a map, a field or a surface r(u, v) gives several. */
 export const isLand = (it) => it.kind === 'func' && it.vars.length === 2 && (it.land ??= (() => { try { return isNumber(it.fn(0.37, 0.61)); } catch { return true; } })());
-/** The row that is the land: the first f(x, y) that is not just the condition of a region. */
-export const landRow = (items) => items.find((it) => isLand(it) && !items.some((one) => one.shape?.type === 'region' && one.shape.G === it.fn));
-export const landOf = (items) => landRow(items)?.fn;
+export const landOf = (items) => items.find(isLand)?.fn;
 
 const flooded = () => blend(colors.paper, colors.label, 0.45);
 const shade = (t) => blend(colors.paper, colors.series[1], 0.05 + 0.62 * Math.max(0, Math.min(1, t)));

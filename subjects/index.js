@@ -3,6 +3,7 @@ import { addTranslations } from '../engine/i18n.js';
 import { subject as functions } from './functions/subject.js';
 import { subject as matrices } from './matrices/subject.js';
 import { subject as surfaces } from './surfaces/subject.js';
+import { subject as descent } from './descent/subject.js';
 import { subject as flows } from './flows/subject.js';
 import { subject as chance } from './chance/subject.js';
 import { subject as bits } from './bits/subject.js';
@@ -17,4 +18,4 @@ addTranslations({
   'Биты': 'Bits', 'Распределения и коды: сколько бит несёт ответ': 'Distributions and codes: how many bits an answer carries',
 });
 
-export const SUBJECTS = [functions, matrices, surfaces, flows, chance, bits];
+export const SUBJECTS = [functions, matrices, surfaces, flows, chance, bits, descent];

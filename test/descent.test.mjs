@@ -1,11 +1,12 @@
-// Regions, chords and the search of the lowest point in the mode "Surfaces": answers that are known exactly, edges, corners, ties and empty regions.
+// Regions, chords and the search of the lowest point in the mode "Descent": answers that are known exactly, edges, corners, ties and empty regions.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { hullOf, lowestOf } from '../subjects/surfaces/convex.js';
-import { landOf } from '../subjects/surfaces/relief.js';
+import { lowestOf } from '../subjects/descent/search.js';
+import { hullOf, landOf } from '../subjects/descent/convex.js';
+import * as W from '../subjects/descent/ways.js';
 import { harness } from './harness.mjs';
 
-const { close, last, scene } = harness('surfaces'), value = (...rows) => last(...rows).value, error = (...rows) => scene(rows).items.at(-1).error;
+const { close, last, scene } = harness('descent'), value = (...rows) => last(...rows).value, error = (...rows) => scene(rows).items.at(-1).error;
 
 test('the lowest point of a land', () => {
   close(value('f(x, y) = (x - 1)^2 + 3(y + 2)^2', 'argmin(f)'), [1, -2], 'a bowl');
@@ -52,4 +53,23 @@ test('segments, chords and hulls', () => {
   close(last('chord(x^2, (0, 0), (2, 1))').shape.broken, 0, 'convex'); close(last('chord(-x^2, (0, 0), (2, 0))').shape.broken, 1, 'concave');
   assert.equal(hullOf([[0, 0], [2, 0], [2, 2], [0, 2], [1, 1], [1, 0]]).length, 4);
   close([value('max(1, 5, 3)'), value('min(4, 2)')], [5, 2], 'max and min');
+});
+
+test('methods of descent on problems with known answers', () => {
+  const bowl = (k) => (x, y) => (x * x + k * y * y) / 2, end = (r) => r.path.at(-1);
+  close(value('after((x^2 + 10y^2)/2, (2, 1), 0.1, 1)'), [1.8, 0], 'one step');
+  { const { path } = W.exact(bowl(10), [10, 1], 5), f = bowl(10); for (let k = 1; k < 6; k++) close(f(...path[k]) / f(...path[k - 1]), (9 / 11) ** 2, 'the worst start of the exact search', 1e-5); }
+  close(end(W.newton(bowl(100), [3, -2], 1, 1)), [0, 0], 'Newton on a bowl', 1e-6);
+  close(W.newton((x) => Math.sqrt(1 + x * x), [0.5], 1, 1).path[1], [-0.125], 'x -> -x^3', 1e-6);
+  close(end(W.conjugate((x, y) => 2 * x * x + x * y + 1.5 * y * y - x - 2 * y, [3, 3], 2)), [1 / 11, 7 / 11], 'conjugate gradients: two steps', 1e-4);
+  close(end(W.bfgs((x, y) => (1 - x) ** 2 + 100 * (y - x * x) ** 2, [-1.2, 1], 60)), [1, 1], 'BFGS in the banana', 1e-4);
+  const steps = (r, f, share) => r.path.findIndex((p) => Math.sqrt(f(...p)) <= share * Math.sqrt(f(...r.path[0])));
+  assert.equal(steps(W.descend(bowl(100), [1, 0.01], 2 / 101, 1000), bowl(100), 1e-6), 691);
+  const ball = steps(W.heavy(bowl(100), [1, 0.01], 4 / 121, 81 / 121, 200), bowl(100), 1e-6); assert.ok(ball > 69 && ball < 100, `${ball}`);
+  assert.equal(W.descend(bowl(10), [1, 1], 0.3, 100).lost, true);
+  assert.deepEqual(W.armijo((x) => x * x, [1], [-2], 4), [4, 2, 1, 0.5]);
+  close(value('eigenvalues((5x^2 + 6x y + 5y^2)/2, (0, 0))'), [2, 8], 'eigenvalues'); close(value('kappa((5x^2 + 6x y + 5y^2)/2, (1, 2))'), 4, 'kappa');
+  close(value('f(x) = |x - 1| + 2|x - 4|', 'argmin(f)'), 4, 'one variable, a corner'); close(value('f(x) = x^4 - 4x^2 + x', 'argmin(f)'), -1.47299, 'the deeper pit', 1e-5);
+  assert.equal(last('u(x) = |x|', 'support(u, 0, 0.5)').shape.below, true); assert.equal(last('u(x) = |x|', 'support(u, 1, 0.5)').shape.below, false);
+  close(last('u(x) = x^2', 'weigh(u, (-1, 3), (1, 3))').shape.center, [2, 7], 'center of mass');
 });

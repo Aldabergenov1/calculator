@@ -11,7 +11,6 @@ import { isVector, number, pair, show } from '../../engine/values.js';
 import { climbFrom, gradientAt, levelLine, mainRange, sample } from './terrain.js';
 import { drawGlass, drawLandNear, levelStepOn, strokes } from './relief.js';
 import { drawWarpNear, isMap } from './warp.js';
-import { drawChord } from './convex.js';
 import { BIND, add, compass, direction, ink, rate, size, walk } from './vector.js';
 
 /** Gradient at a point where the function has a value. */
@@ -176,10 +175,8 @@ export const roundPanel = {
 };
 
 export const sectionPanel = {
-  label: 'Разрез', title: 'Высота вдоль разреза или тропы', when: (items) => ofType(items, 'slice', 'trail', 'ride', 'chord').length > 0,
+  label: 'Разрез', title: 'Высота вдоль разреза или тропы', when: (items) => ofType(items, 'slice', 'trail', 'ride').length > 0,
   draw(plane, { items, view, s }) {
-    const [chord] = ofType(items, 'chord');
-    if (chord) return drawChord(plane, chord, s);
     const [slice] = ofType(items, 'slice'), [way] = [...ofType(items, 'trail'), ...ofType(items, 'ride')], shape = slice ?? way;
     if (!shape) return { empty: T`Напиши slice(f, p, 0), и здесь появится разрез поверхности.` };
     const scale = slice ? (2.2 * view.size) / plane.w : (1.25 * Math.abs(way.to - way.from)) / plane.w, reach = plane.w * scale;
