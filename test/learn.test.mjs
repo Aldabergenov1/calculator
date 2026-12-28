@@ -234,3 +234,19 @@ test('kernels: ridge regression as in the features, a mean with weights', () => 
   close(value('P = [0, 1]', 'value(kridge(P, 1, 1), 0)'), 0.5, 'one example', 1e-6); close(value('P = [0, 1; 2, 5]', 'value(kridge(P, 0.7, 0), 2)'), 5, 'no penalty', 1e-4);
   const q = [0.25, 0.75].map((d) => Math.exp(-d * d / 2)); close(value('P = [0, 0; 1, 4]', 'value(kmean(P, 1), 0.25)'), (4 * q[1]) / (q[0] + q[1])); close(value('P = [0, 0; 1, 4]', 'value(kmean(P, 0.01), 0.4)'), 0); refuses(['P = [0, 0; 1, 4]', 'attend(P, 0, 1)'], /больше нуля/);
 });
+
+test('a probability on functions: one example by hand, evidence, crossings of zero, what is not a kernel', () => {
+  const P = 'D = points((0, 1))', k = 'exp(-x^2/2)', text = (...rows) => [].concat(harness('learn').subject.describe(last(...rows), null, {})).join(' ');
+  close(value(P, `value(gp(${k}, D), 1)`), Math.exp(-0.5), 'the mean', 1e-6); close(value(P, `unsure(gp(${k}, D), 1)`) ** 2, 1 - Math.exp(-1), 'the variance', 1e-6); close(value(P, `value(gp(${k}, D, 1), 0)`), 0.5, 'with noise', 1e-6);
+  // two examples: the logarithm of the normal density of two related numbers
+  const c = Math.exp(-0.5), a = 1.25, det = a * a - c * c, q = (a * 1 - 2 * c * 2 + a * 4) / det; close(value('D = points((0, 1), (1, 2))', `evidence(${k}, D, 0.5)`), -q / 2 - Math.log(det) / 2 - Math.log(2 * Math.PI), 'evidence', 1e-6);
+  close(value('D = points((0, 1), (1, 2))', `match(${k}, D, 0.5) + simple(${k}, D, 0.5) - ln(2 pi)`), value('D = points((0, 1), (1, 2))', `evidence(${k}, D, 0.5)`), 'the terms', 1e-9);
+  assert.match(text('draws(exp(-x^2/(2*0.1^2)))'), /ноль снизу вверх 1\.[56]/); assert.match(text('draws(1 - x^2)'), /не ядро/); refuses(['D = points((0, 1), (1, 0), (2, 3))', 'gp(1 - x^2, D)'], /не ядро/);
+  // the mean is kernel ridge regression with the penalty equal to the variance of the noise
+  close(value('D = [0, 1; 2, 5; 3, -1]', 'value(gp(exp(-x^2/2), D, 0.6), 1.3)'), value('D = [0, 1; 2, 5; 3, -1]', 'value(kridge(D, 1, 0.36), 1.3)'), 'ridge', 1e-6);
+  close(value('f(x) = sin(x)', 'D = [-3, -0.14; 0, 0; 3, 0.14]', 'covers(f, gp(4 exp(-x^2/2), D, 0.5))'), 1, 'inside', 1e-6);
+});
+
+test('the belief about the weights of a line', () => {
+  const text = (...rows) => [].concat(harness('learn').subject.describe(last(...rows), null, {})).join(' '); assert.match(text('D = points((1, 2))', 'fan(D, 1, 1)'), /\(0\.667, 0\.667\).*\(0\.816, 0\.816\)/); assert.match(text('fan(2)'), /\(0, 0\).*\(2, 2\)/); refuses(['fan(points((1, 2)), 1)'], /разброс весов/);
+});

@@ -14,6 +14,7 @@
 //   neighbors.js   the k nearest, many features                            portraits.js every class by its center and spread: lda, qda, naive
 //   trees.js       one tree, its cuts and questions, a forest               boost.js     stumps on weighted examples, small trees on what is left
 //   margin.js      support vectors, with a kernel too                       kernels.js   regression with a kernel, a mean with weights
+//   process.js     a probability on functions and on the weights of a line
 //   solve.js       least squares and linear systems
 import { T, tr } from '../../engine/i18n.js';
 import { ofType, paint } from '../../engine/figures.js';
@@ -40,11 +41,12 @@ import { TREES, cuts, treePanel } from './trees.js';
 import { BOOST, boosting } from './boost.js';
 import { MARGIN, road } from './margin.js';
 import { KERNELS, attend } from './kernels.js';
+import { PROCESS, band, beliefPanel, draws, fan } from './process.js';
 import { EXAMPLES } from './examples.js';
 import { GUIDE } from './guide.js';
 import './i18n.js';
 
-const shapes = { areas, asked, bells, cuts, boosting, road, attend, ...LINEAR_SHAPES, ...LINE_SHAPES, ...PERCEPTRON_SHAPES, choice, worlds, paint: painted, longest, rise, swarm, school, graph, link, valley, paths, average, inside, outside, fresh, confusion, prcurve, calibration, samples, ...CURVE_SHAPES }; // in the order of drawing
+const shapes = { areas, asked, bells, cuts, boosting, road, attend, band, fan, draws, ...LINEAR_SHAPES, ...LINE_SHAPES, ...PERCEPTRON_SHAPES, choice, worlds, paint: painted, longest, rise, swarm, school, graph, link, valley, paths, average, inside, outside, fresh, confusion, prcurve, calibration, samples, ...CURVE_SHAPES }; // in the order of drawing
 const SAMPLES = 100; // for "on average": the learned thing is trained anew on every one of them
 
 const isSample = (v) => isClasses(v) || isGroups(v) || isTable(v), isPoint = (v) => isVector(v) && v.length === 2;
@@ -61,13 +63,13 @@ function told(value, options) {
 
 export const subject = {
   id: 'learn', label: 'Обучение', title: 'Выборка, модель и две её ошибки: на примерах и в мире', layout: 'beside',
-  language: { shapes, functions: { ...SAMPLE, ...LINES, ...PERCEPTRON, ...NOISE, ...CURVES, ...LINEAR, ...GROUPS, ...GLM, ...PAINT, ...TAME, ...FOLDS, ...WIDE, ...DRIFT, ...METRICS, ...NEIGHBORS, ...PORTRAITS, ...TREES, ...BOOST, ...MARGIN, ...KERNELS } },
+  language: { shapes, functions: { ...SAMPLE, ...LINES, ...PERCEPTRON, ...NOISE, ...CURVES, ...LINEAR, ...GROUPS, ...GLM, ...PAINT, ...TAME, ...FOLDS, ...WIDE, ...DRIFT, ...METRICS, ...NEIGHBORS, ...PORTRAITS, ...TREES, ...BOOST, ...MARGIN, ...KERNELS, ...PROCESS } },
   examples: EXAMPLES,
   guide: GUIDE,
   sample: 'D = classes(20, (0, 1, 1))',
   reservedColors: 2,
   keys: [['( , )', '(1, 1)'], ['( , , )', '(0, 1, 1)'], ['D', (texts) => { const k = [1, 2, 3, 4, 5, 6, 7, 8, 9].find((n) => !texts.some((t) => t.trim().startsWith(`D${n} `))) ?? 10; return [`D${k} = classes(20, (0, 1, 1))`]; }, 'Новая выборка: двадцать случайных точек']],
-  options: [{ key: 'seed', label: 'Другая выборка', title: 'Бросить точки заново: мир тот же, примеры другие', value: 1, next: true, when: (items) => items.some((it) => isHidden(it.value) || Object.values(it.shape ?? {}).some(isHidden)) }],
+  options: [{ key: 'seed', label: 'Другая выборка', title: 'Бросить точки заново: мир тот же, примеры другие', value: 1, next: true, when: (items) => items.some((it) => isHidden(it.value) || it.shape?.random || Object.values(it.shape ?? {}).some(isHidden)) }],
 
   draws: (it) => Boolean(it.shape) || (isHidden(it.value) ? isSample(current(it.value, {})) : isSample(it.value) || it.kind === 'point' && isPoint(it.value)),
   describe(it, scene, options) {
@@ -87,7 +89,7 @@ export const subject = {
     paint(plane, shapes, now, 'over');
     return { runs: tr(ofType(items, 'learning').length ? 'Учить' : ofType(items, 'paint').length ? 'Перебирать' : '') };
   },
-  panels: { race: racePanel, hits: hitsPanel, risk: riskPanel, shares: sharesPanel, colorings: paintPanel, questions: treePanel },
+  panels: { race: racePanel, hits: hitsPanel, risk: riskPanel, shares: sharesPanel, colorings: paintPanel, questions: treePanel, belief: beliefPanel },
   readout(z, { items, options }) {
     const at = `(${z.map((v) => show(v, 3)).join(', ')})`, [shape] = ofType(items, 'side'), w = shape && current(shape.w, options);
     return w ? T`${at}  счёт ${show(scoreAt(w, ...z), 3)}` : at;
