@@ -145,8 +145,8 @@ export const faces = { // faces(p): probabilities of 1, 2, …, n as bars on a s
   args: 1, color: needed,
   make([p]) { const law = lawOf(p); return { law, mean: average(p), H: entropy(law) }; },
   describe: ({ mean, H }) => [T`среднее: ${show(mean, 4)}`, T`энтропия: ${show(H, 4)}`],
-  draw(plane, { law, mean }, { item, nth }) {
-    const n = law.length, wide = 1 / n, unit = wide / plane.view.scale, color = nth ? item.color : needed(), at = (mean - 0.5) / n, r = 9;
+  draw(plane, { law, mean }, { nth }) {
+    const n = law.length, wide = 1 / n, unit = wide / plane.view.scale, color = nth ? extra() : needed(), at = (mean - 0.5) / n, r = 9;
     if (!nth) { ruler(plane); plane.line([[0, 0], [1, 0]], { color: colors.axis, width: 1.5 }); }
     law.forEach((p, k) => {
       if (nth) { plane.line([[(k + 0.06) * wide, p], [(k + 0.94) * wide, p]], { color, width: 4 }); return; }
