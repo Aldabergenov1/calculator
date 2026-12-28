@@ -5,6 +5,7 @@ import { ofType } from '../../engine/figures.js';
 import { isHidden, isMatrix, matrix, pair, show } from '../../engine/values.js';
 import { current, isGroups, mistake, remember } from './sample.js';
 import { drawAreas, tintOf } from './regions.js';
+import { dot, solve } from './solve.js';
 
 export const groupsOf = (D) => { if (!isGroups(D)) throw new Error(T`Нужны точки с номерами классов: data(kind(1, a), kind(2, b), kind(3, c))`); return D.m; };
 /** Scores of all classes at a point: of a matrix of weights or of a model with a rule of its own. */
@@ -14,16 +15,27 @@ export const shares = (scores) => { const top = Math.max(...scores), e = scores.
 const scoresAt = (W, x, y) => W.map(([a, b, c]) => a + b * x + c * y);
 export const largest = (v) => v.reduce((best, x, k) => (x > v[best] ? k : best), 0) + 1;
 
-/** Gradient descent on the mean cross-entropy with a slight penalty: without it the weights of divided classes would grow for ever. */
+/** The lowest point of the mean cross-entropy with a slight penalty, by Newton's method: without the penalty the weights of divided classes would grow for ever. */
 function train(points, ridge = 2e-3) {
-  const count = Math.max(...points.map((p) => p[2])), W = Array.from({ length: count }, () => [0, 0, 0]);
-  const rate = 1 / (0.5 * points.reduce((s, [x, y]) => s + 1 + x * x + y * y, 0) / points.length + ridge), last = W.map((r) => [...r]);
-  for (let t = 0; t < 1500; t++) {
-    const beta = t / (t + 3), ahead = W.map((r, k) => r.map((v, j) => v + beta * (v - last[k][j]))), g = W.map(() => [0, 0, 0]); // Nesterov
-    for (const [x, y, c] of points) shares(scoresAt(ahead, x, y)).forEach((q, k) => { const r = (q - (k + 1 === c)) / points.length; g[k][0] += r; g[k][1] += r * x; g[k][2] += r * y; });
-    W.forEach((r, k) => r.forEach((v, j) => { last[k][j] = v; r[j] = ahead[k][j] - rate * (g[k][j] + ridge * ahead[k][j]); }));
+  const count = Math.max(...points.map((p) => p[2])), size = 3 * count, n = points.length, rows = points.map(([x, y]) => [1, x, y]); let w = Array(size).fill(0);
+  const table = (v) => Array.from({ length: count }, (_, k) => v.slice(3 * k, 3 * k + 3));
+  const cost = (v) => { const W = table(v); return points.reduce((s, [x, y, c]) => s - Math.log(shares(scoresAt(W, x, y))[c - 1] + 1e-300), 0) / n + (ridge * dot(v, v)) / 2; };
+  let now = cost(w);
+  for (let t = 0; t < 60; t++) {
+    const W = table(w), g = w.map((v) => ridge * v), H = Array.from({ length: size }, (_, a) => Array.from({ length: size }, (__, b) => (a === b ? ridge : 0)));
+    points.forEach(([x, y, c], i) => {
+      const q = shares(scoresAt(W, x, y)), r = rows[i];
+      for (let k = 0; k < count; k++) for (let a = 0; a < 3; a++) {
+        g[3 * k + a] += ((q[k] - (k + 1 === c)) * r[a]) / n;
+        for (let l = 0; l < count; l++) for (let b = 0; b < 3; b++) H[3 * k + a][3 * l + b] += (q[k] * ((k === l) - q[l]) * r[a] * r[b]) / n;
+      }
+    });
+    if (Math.hypot(...g) < 1e-9) break;
+    const step = solve(H, g); let part = 1, next, then;
+    do { next = w.map((v, a) => v - part * step[a]); then = cost(next); part /= 2; } while (then > now + 1e-14 && part > 1e-6);
+    w = next; now = then;
   }
-  return W;
+  return table(w);
 }
 export const GROUPS = {
   softmax: { args: 1, f: (z) => shares(z) },

@@ -266,3 +266,9 @@ test('fewer numbers: directions, the loss on own and fresh points, a network ben
   const at = (...rows) => across(value('M = signals(30, 12, 3, 1)', ...rows), { seed: 1 }, 1)[0], own = [0, 1, 2, 3, 6, 12].map((k) => at(`lost(M, ${k})`)); assert.ok(own.every((v, j) => !j || v < own[j - 1])); close(own.at(-1), 0, 'everything is kept', 1e-9); assert.ok(at('lost(M, 6, signals(100, 12, 3, 1))') > at('lost(M, 6)')); close(at('spreads(M)').reduce((a, b) => a + b, 0), own[0], 'the whole spread', 1e-8);
   const X = 'D = data(yes((1, 1), (-1, -1)), no((1, -1), (-1, 1)))'; assert.equal(value(X, 'wrong(net(D, 2), D)'), 0); assert.ok(value(X, 'wrong(net(D, 1), D)') > 0); refuses([X, 'net(D, 20)'], /от 1 до 12/);
 });
+
+test('softmax regression stands at the bottom of its loss: the slope is zero, and a small step makes it no less', () => {
+  const D = `D = data(${[1, 2, 3].map((k) => `kind(${k}, ${Array.from({ length: 12 }, (_, i) => `(${(2 * Math.cos(2.1 * k) + 1.5 * Math.sin(i * 2.7 + k)).toFixed(2)}, ${(2 * Math.sin(2.1 * k) + 1.5 * Math.cos(i * 1.9 + k)).toFixed(2)})`).join(', ')})`).join(', ')})`, W = value(D, 'multi(D)').m, points = value(D).m;
+  const share = ([x, y]) => { const e = W.map(([a, b, c]) => Math.exp(a + b * x + c * y)), s = e.reduce((p, q) => p + q, 0); return e.map((v) => v / s); };
+  W.forEach((row, k) => row.forEach((w, j) => { const slope = points.reduce((s, p) => s + (share(p)[k] - (p[2] === k + 1)) * [1, p[0], p[1]][j], 0) / points.length + 2e-3 * w; assert.ok(Math.abs(slope) < 1e-8, `${k} ${j}: ${slope}`); }));
+});
