@@ -12,6 +12,9 @@ export function lawOf(p) {
   return p.map((x) => Math.max(0, x) / sum);
 }
 
+/** Where the columns begin and end on the unit segment: 0, p1, p1 + p2, … */
+export function edges(law) { const out = [0]; for (const p of law) out.push(out.at(-1) + p); return out; }
+
 /** Bits carried by an outcome of probability p; none outside (0, 1]. */
 export const weight = (p) => (p > 0 && p <= 1 + 1e-12 ? Math.max(0, -Math.log2(p)) : NaN);
 /** p log2(1/p), zero for an impossible outcome. */

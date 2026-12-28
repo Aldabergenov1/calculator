@@ -74,7 +74,7 @@ export const reader = { // reader(k, n): the letter number n of a passage and it
   make([k, n]) { whole(0, 6, k); return { k, n: Math.min(whole(1, 5000, n), passage().length) }; },
   describe({ k, n }) { const all = priced(k).slice(0, n); return [T`бит на букву за ${n} букв: ${show(sum(all) / n, 4)}`, T`вторая половина текста: ${show(sum(priced(k).slice(passage().length / 2)) / (passage().length / 2), 4)}`]; },
   draw(plane, { k, n }) {
-    const text = passage(), all = priced(k), shown = 36, from = clamp(n - 24, 0, Math.max(0, text.length - shown)), wide = 1 / shown;
+    const text = passage(), all = priced(k), shown = clamp(Math.floor(1 / plane.view.scale / 13), 12, 36), from = clamp(n - Math.round((2 * shown) / 3), 0, Math.max(0, text.length - shown)), wide = 1 / shown;
     ruler(plane); plane.line([[0, 0], [1, 0]], { color: colors.axis, width: 1.5 });
     for (let j = 0; j < shown; j++) { const at = from + j; box(plane, (j + 0.06) * wide, (j + 0.94) * wide, 0, all[at], { fill: at === n - 1 ? extra() : needed(), alpha: at < n ? 0.5 : 0.15, width: 0 }); put(plane, text[at] === ' ' ? '·' : text[at], [(j + 0.5) * wide, -13 * plane.scaleY], Infinity, at < n ? colors.ink : colors.label, clamp((1.25 * wide) / plane.view.scale, 9, 18)); }
     const mean = sum(all.slice(0, n)) / n; plane.line([[0, mean], [1, mean]], { dash: [7, 5], width: 2 }); plane.ctx.textAlign = 'left'; plane.ctx.textBaseline = 'middle'; plane.write(show(mean, 3), plane.px([1, 0])[0] + 8, plane.px([0, mean])[1], colors.ink, `italic 17px ${FONT}`);

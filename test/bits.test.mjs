@@ -144,3 +144,9 @@ test('the price of a model: polynomials and the degree that is paid for', () => 
   const line = Array.from({ length: 20 }, (_, k) => [k / 20, 2 + 3 * (k / 20) ** 2]), { f, square } = polynomial(line, 2); assert.ok(square < 1e-20 && Math.abs(f(0.33) - (2 + 3 * 0.33 ** 2)) < 1e-9 && Math.abs(polynomial(line, 9).f(0.5) - 2.75) < 1e-6);
   let cubic = 0; for (let seed = 1; seed <= 40; seed++) { const points = cloud(40, 0.1, seed), all = Array.from({ length: 10 }, (_, k) => { const b = bill(points, k, 0.1); return b.data + b.model; }); cubic += all.indexOf(Math.min(...all)) === 3; } assert.ok(cubic >= 32, `${cubic} of 40`);
 });
+
+test('two numbers are coins only between 0 and 1; the law must have as many outcomes as the channel has inputs', () => {
+  const { scene } = harness('bits'), error = (row) => scene([row]).items[0].error;
+  for (const row of ['cross(2, 1)', 'evidence(1, 40, 100)', 'compare(-1, 0.5)']) assert.match(error(row) ?? '', /от 0 до 1/, row);
+  assert.doesNotMatch(error('cascade((0, 0, 1), [0.9, 0.1; 0.1, 0.9], 5)') ?? 'Cannot', /Cannot/);
+});

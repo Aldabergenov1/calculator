@@ -3,11 +3,11 @@ import { T } from '../../engine/i18n.js';
 import { colors } from '../../engine/theme.js';
 import { isNumber, number, round, show } from '../../engine/values.js';
 import { FONT, box, clamp, extra, needed, put } from './columns.js';
-import { entropy, lawOf, letter, weight, whole } from './law.js';
+import { edges, entropy, lawOf, letter, weight, whole } from './law.js';
 
 /** Two distributions over the same outcomes; two numbers are two coins. */
 export function pairOf(p, q) {
-  if (isNumber(p) && isNumber(q)) return [[p, 1 - p], [q, 1 - q]];
+  if (isNumber(p) && isNumber(q)) { if (!(p >= 0 && p <= 1 && q >= 0 && q <= 1)) throw new Error(T`Вероятность лежит от 0 до 1`); return [[p, 1 - p], [q, 1 - q]]; }
   const both = [p, q].map(lawOf);
   if (both[0].length !== both[1].length) throw new Error(T`У двух распределений должно быть поровну исходов`);
   return both;
@@ -34,7 +34,7 @@ export function bell(n, m, s) {
 
 const HIGH = 40; // bits: a column of an impossible outcome goes out of sight
 /** What a picture of prices needs: widths p, heights cost. */
-export function priceOf(p, cost) { return { p, cost, ends: p.reduce((all, w) => [...all, all.at(-1) + w], [0]), H: entropy(p), paid: p.reduce((sum, a, k) => sum + (a ? a * cost[k] : 0), 0) }; }
+export function priceOf(p, cost) { return { p, cost, ends: edges(p), H: entropy(p), paid: p.reduce((sum, a, k) => sum + (a ? a * cost[k] : 0), 0) }; }
 /** Columns p wide: s = 0 with their own weights, s = 1 with the heights that are paid. */
 export function drawPrice(plane, { p, cost: paidFor, ends, H }, s) {
   const unit = 1 / plane.view.scale, high = p.map((a, k) => Math.min(HIGH, weight(a) + (Math.min(HIGH, paidFor[k]) - weight(a)) * s)), paid = p.reduce((sum, a, k) => sum + (a ? a * high[k] : 0), 0);
@@ -77,7 +77,7 @@ export const cross = { // cross(p, q): the width is the true probability, the he
 export const compare = { // compare(p, q): two distributions over many small pieces, as densities on the segment from 0 to 1
   args: 2, color: needed,
   make([p, q]) { const [a, b] = pairOf(p, q); return { p: a, q: b, there: KL(p, q), back: KL(q, p) }; },
-  describe: ({ there, back }) => [`KL(p, q) = ${show(there, 4)}`, `KL(q, p) = ${show(back, 4)}`],
+  describe: ({ there, back }) => [['KL(p, q)', there], ['KL(q, p)', back]].map(([name, x]) => `${name} = ${x === Infinity ? '∞' : show(x, 4)}`),
   draw(plane, { p, q }) {
     const n = p.length, steps = (law) => law.flatMap((a, k) => [[k / n, a * n], [(k + 1) / n, a * n]]);
     plane.line([[0, 0], ...steps(p), [1, 0]], { fill: needed(), alpha: 0.35, width: 0, closed: true });

@@ -5,7 +5,7 @@ import { isMatrix, matrix, number, show } from '../../engine/values.js';
 import { FONT, box, extra, needed, put } from '../bits/columns.js';
 import { H, lawOf, whole } from '../bits/law.js';
 import { I, joint, ofY, tableOf } from '../bits/tables.js';
-import { distances, randomCode } from './codes.js';
+import { distances, randomCode, randomCodes } from './codes.js';
 import { noiseOf } from './picture.js';
 
 export const erase = (d) => { noiseOf(d); return matrix([[1 - d, d, 0], [0, d, 1 - d]]); };
@@ -15,6 +15,11 @@ export const zed = (f) => { noiseOf(f); return matrix([[1, 0], [f, 1 - f]]); };
 export function optimum(W) {
   if (!isMatrix(W)) throw new Error(T`Нужна таблица условных вероятностей: [0.9, 0.1; 0.1, 0.9]`);
   const rows = W.m.map((row) => { try { return lawOf(row); } catch { throw new Error(T`В каждой строке сумма вероятностей должна быть 1`); } }); let p = rows.map(() => 1 / rows.length), C = 0;
+  if (rows.length === 2) { // one number to choose, and the information is concave in it; the steps below would crawl where the channel lets almost nothing through
+    const worth = (x) => { const out = rows[0].map((_, j) => (1 - x) * rows[0][j] + x * rows[1][j]); return rows.reduce((s, row, k) => s + (k ? x : 1 - x) * row.reduce((t, y, j) => t + (y > 0 ? (y * Math.log1p((y - out[j]) / out[j])) / Math.LN2 : 0), 0), 0); };
+    let a = 0, b = 1; for (let n = 0; n < 80; n++) { const u = a + (b - a) / 3, v = b - (b - a) / 3; if (worth(u) < worth(v)) a = u; else b = v; }
+    const x = worth((a + b) / 2) > 1e-15 ? (a + b) / 2 : 0.5; return { p: [1 - x, x], C: Math.max(0, worth(x)) };
+  }
   for (let step = 0; step < 4000; step++) {
     const out = rows[0].map((_, j) => rows.reduce((s, row, k) => s + p[k] * row[j], 0)), gain = rows.map((row) => row.reduce((s, x, j) => s + (x > 0 ? x * Math.log2(x / out[j]) : 0), 0)), most = Math.max(...gain), raw = p.map((x, k) => x * 2 ** gain[k]), sum = raw.reduce((a, b) => a + b, 0);
     C = Math.log2(sum); p = raw.map((x) => x / sum);
@@ -56,7 +61,7 @@ export const clouds = { // clouds(f, R, n): how far what is received lies from t
 
 export const cliff = { // cliff(f, n): the bound on the error of a random code against its rate; the vertical line is the capacity
   args: 2, color: needed,
-  make([f, n]) { noiseOf(f); whole(4, 3000, n); return { C: 1 - H(f), line: Array.from({ length: 101 }, (_, k) => [k / 100, randomCode(n, k / 100, f)]) }; },
+  make([f, n]) { noiseOf(f); whole(4, 3000, n); const miss = randomCodes(n, f); return { C: 1 - H(f), line: Array.from({ length: 101 }, (_, k) => [k / 100, miss(k / 100)]) }; },
   describe: ({ C }) => T`пропускная способность: ${show(C, 4)}`,
   draw(plane, { C, line }, { nth }) {
     plane.line(line, { color: needed(), width: nth ? 2 : 3, alpha: nth ? 0.6 : 1 });

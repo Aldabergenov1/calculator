@@ -56,7 +56,7 @@ export const given = { // given(J): the segment is divided between the values of
         from += wide;
       });
       plane.line([[left + w, 0], [left + w, HX + 60 * plane.scaleY]], { color: colors.axis, width: 1.5, dash: [3, 4] });
-      if (w * unit > 40) put(plane, `Y = ${j + 1}`, [left + w / 2, -14 * plane.scaleY], Infinity, colors.label, 14);
+      if (w * unit > 40) put(plane, `Y = ${j + 1}`, [left + w / 2, -32 * plane.scaleY], Infinity, colors.label, 14);
       left += w;
     });
     plane.line([[0, HX], [1, HX]], { dash: [7, 5], width: 2 });
@@ -102,6 +102,7 @@ export const cascade = { // cascade(p, W, n): how much is still known about the 
   args: 3, color: needed,
   make([p, W, n]) {
     const rows = channelOf(W), law = lawOf(p); whole(1, 40, n);
+    joint(law, W); // as many probabilities as inputs
     if (rows.length !== rows[0].length) throw new Error(T`Чтобы идти через канал снова, входов и выходов должно быть поровну`);
     const all = [entropy(law)]; let now = law.map((_, k) => law.map((__, j) => +(k === j)));
     for (let k = 0; k < n; k++) { now = now.map((row) => rows[0].map((_, j) => sum(row.map((x, i) => x * rows[i][j])))); all.push(I(joint(law, matrix(now)))); }

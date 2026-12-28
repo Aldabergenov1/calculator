@@ -6,7 +6,7 @@ import { niceStep } from '../../engine/plane.js';
 import { colors } from '../../engine/theme.js';
 import { round, show } from '../../engine/values.js';
 import { graph } from '../functions/graph.js';
-import { entropy, lawOf, leaves, lengths, letter, weight } from './law.js';
+import { edges, entropy, lawOf, leaves, lengths, letter, weight } from './law.js';
 
 /** Blue is bits that are needed, orange is what is paid above that or done in vain. Rows never get these two colors. */
 export const needed = () => colors.series[1];
@@ -42,7 +42,7 @@ export const flatness = (s) => { const t = clamp(Math.min(s, 1 - s) / 0.35, 0, 1
 export const bits = { // bits(p): columns of a distribution
   args: 1, color: needed,
   make([p]) {
-    const law = lawOf(p), H = entropy(law), ends = law.reduce((all, w) => [...all, all.at(-1) + w], [0]);
+    const law = lawOf(p), H = entropy(law), ends = edges(law);
     const handles = law.slice(1).map((_, k) => ({
       arg: 0, parts: [k, k + 1], at: [ends[k + 1], 0],
       value: ([x]) => { const two = p[k] + p[k + 1], least = Math.min(0.01, two / 2), left = round(clamp(x - ends[k], least, two - least), 2); return [left, Math.max(0, two - left)]; },

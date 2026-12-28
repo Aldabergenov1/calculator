@@ -18,7 +18,9 @@ export function decode(r) { const k = guilty(r); return k < 0 ? [...r] : r.map((
 /** log2 of the part of all words of n bits that lie within the distance k = 0, 1, …, n; plain numbers would vanish for long words. */
 function balls(n) { const out = []; let now = -Infinity; for (let k = 0; k <= n; k++) { const x = logFactorial(n) - logFactorial(k) - logFactorial(n - k) - n, top = Math.max(now, x); now = Math.min(0, top + Math.log2(2 ** (now - top) + 2 ** (x - top))); out.push(now); } return out; }
 /** The bound on the error of a random code with 2^(nR) words of n bits on a channel that flips bits with the probability f; the nearest word is chosen. */
-export const randomCode = (n, R, f) => Math.min(1, balls(n).reduce((sum, ball, k) => sum + chance(n, k, f) * Math.min(1, 2 ** Math.min(0, n * R + ball)), 0));
+export const randomCode = (n, R, f) => randomCodes(n, f)(R);
+/** The same for many rates: the balls and the numbers of errors do not depend on the rate and are counted once. */
+export function randomCodes(n, f) { const all = balls(n), errors = all.map((_, k) => chance(n, k, f)); return (R) => Math.min(1, all.reduce((sum, ball, k) => sum + errors[k] * Math.min(1, 2 ** Math.min(0, n * R + ball)), 0)); }
 /** Distances from what is received, as shares of n: to the word that was sent and to the nearest of the others: [{ true, other }] for 0…n. */
 export function distances(n, R, f) {
   let left = 1; // probability that none of the words so far is as near

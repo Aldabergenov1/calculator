@@ -39,3 +39,8 @@ test('sparse checks: a regular graph, a threshold near 0.43', () => {
   const say = (e) => harness('channel').subject.describe(last(`stairs(${e})`), null, {}); assert.match(say(0.429), /все биты/); assert.match(say(0.43), /застревает/);
   assert.ok(CAT.reduce((a, b) => a + b) > 800 && CAT.length === 4096);
 });
+
+test('almost useless channels: the best input of a Z channel tends to 1/e', () => {
+  const p = value('best(zed(0.9999))')[1]; assert.ok(Math.abs(p - 1 / Math.E) < 1e-3, `${p}`); const C = value('capacity(zed(0.9999))'); assert.ok(Math.abs(C - 5.31e-5) < 1e-7, `${C}`);
+  close(value('capacity([0.5, 0.5; 0.5, 0.5])'), 0, 'nothing', 1e-12); close(value('capacity([1, 0; 0, 1])'), 1, 'everything', 1e-9);
+});
