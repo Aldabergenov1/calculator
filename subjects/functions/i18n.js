@@ -72,6 +72,8 @@ export const EN = addTranslations({
   'Вырежи углы у листа 3 на 3 и согни стенки. При каком вырезе коробка вместит больше всего?': 'Cut the corners of a sheet 3 by 3 and fold the walls. Which cut gives the largest box?',
   'секущая через две точки графика': 'the secant through two points of the graph',
   'n шагов метода Ньютона из точки 3': 'n steps of Newton’s method from the point 3',
+  'Касательной с числом для наклона здесь нет': 'There is no tangent with a number for its slope here',
+  'точка ушла туда, где у функции нет значения': 'the point has gone where the function has no value',
   'паутинка: 10 шагов x = g(x) из точки 1': 'a cobweb: 10 steps of x = g(x) from the point 1',
   'прямоугольник u на v, стороны выросли на 0.3 и 0.2': 'a rectangle u by v, its sides have grown by 0.3 and 0.2',
   'шаг h на шкалах x, g и f': 'the step h on the rulers x, g and f',

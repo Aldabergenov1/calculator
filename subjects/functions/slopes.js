@@ -9,12 +9,23 @@ import { across, amount, between, clamp, defined, formula, graph, guide, height,
 
 // ---------- numbers ----------
 
+/** Derivative that also works next to the edge of the domain, as for sqrt(x) at 0.001: the step gets smaller until all its points are inside. */
+export function rateOf(f, x) {
+  let slope = derivative(f, x);
+  if (Number.isFinite(slope)) return slope;
+  const by = (h) => (8 * (f(x + h) - f(x - h)) - (f(x + 2 * h) - f(x - 2 * h))) / (12 * h);
+  for (let h = 1e-4 * Math.max(1, Math.abs(x)); !Number.isFinite(slope) && h > 1e-13; h /= 10) if (Number.isFinite(by(h))) slope = by(h / 10); // at h itself the edge is still too near
+  return slope;
+}
+
 /** Slope of f at a. At a corner the one-sided slopes stay different however small the step is. */
 export function slopeAt(f, a) {
   const sides = (h) => [(f(a) - f(a - h)) / h, (f(a + h) - f(a)) / h], unit = Math.max(1, Math.abs(a));
   const [far, near] = [1e-4, 1e-5].map((h) => sides(h * unit)), gap = Math.abs(near[1] - near[0]);
   if (gap > 0.5 * Math.abs(far[1] - far[0]) && gap > 1e-3 * Math.max(1, ...near.map(Math.abs))) throw new Error(T`Касательной нет: слева наклон ${show(near[0], 3)}, справа ${show(near[1], 3)}`);
-  return derivative(f, a);
+  const slope = rateOf(f, a);
+  if (!Number.isFinite(slope)) throw new Error(T`Касательной с числом для наклона здесь нет`);
+  return slope;
 }
 const hasSlope = (f, x, slope) => { try { return Math.abs(slopeAt(f, x) - slope) < 1e-3 * Math.max(1, Math.abs(slope)); } catch { return false; } };
 
@@ -219,7 +230,7 @@ export const slopePanel = {
   draw(plane, { items, scene, options, main }) {
     const [point] = ofType(items, 'tangent', 'lens'), f = point?.f || items.find(isGraph)?.fn;
     if (!f) return { empty: T`Напиши функцию, и здесь появится график её наклона.` };
-    const xs = across(main), ys = slopes(f, xs), at = point?.at, slope = point && derivative(f, at), title = T`Наклон графика ${nameOf(scene, f)}`;
+    const xs = across(main), ys = slopes(f, xs), at = point?.at, slope = point && rateOf(f, at), title = T`Наклон графика ${nameOf(scene, f)}`;
     shareScale(plane, main, ys, [at ?? main.view.x, slope]);
     plane.axes({ grid: options.grid });
     if (!point) { plane.line(xs.map((x, k) => [x, ys[k]]), { color: rate(), width: 3 }); return { title }; }

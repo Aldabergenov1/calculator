@@ -1,7 +1,7 @@
 // The integral: areas, columns, substitution, parts, lengths and bodies.
 import { T } from '../../engine/i18n.js';
 import { ofType } from '../../engine/figures.js';
-import { derivative } from '../../engine/scene.js';
+import { rateOf } from './slopes.js';
 import { blend, colors, css } from '../../engine/theme.js';
 import { show } from '../../engine/values.js';
 import { across, amount, bar, between, borderOf, defined, formula, graph, guide, height, numbers, onGraph, rate, shareScale, split, trail } from './graph.js';
@@ -71,7 +71,7 @@ export const AREAS = {
     args: [5, 6], bind: 'x', functions: 2, color: amount,
     make: ([f, g, a, b, n, c]) => {
       numbers(a, b, n, c ?? a);
-      const h = (x) => f(g(x)) * derivative(g, x), value = areaOf(h, a, b);
+      const h = (x) => f(g(x)) * rateOf(g, x), value = areaOf(h, a, b);
       const strips = split(a, b, n).map(([from, to]) => ({ from, to, y: h((from + to) / 2), image: { from: g(from), to: g(to), y: f(g((from + to) / 2)) } }));
       if (c === undefined) return { f, g, h, a, b, value, strips };
       return { f, g, h, a, b, value, strips, marked: strips.find(({ from, to }) => (c - from) * (c - to) <= 0), handles: [{ arg: 5, at: [c, h(c)], value: (z) => z[0] }] };
@@ -103,7 +103,7 @@ export const AREAS = {
   },
   parts: { // the curve (u, v) divides a rectangle into the integrals of v du and u dv
     args: 4, bind: 'x', functions: 2, color: amount,
-    make: ([u, v, a, b]) => { numbers(a, b); return { curve: between(a, b).map((x) => [u(x), v(x)]), under: areaOf((x) => v(x) * derivative(u, x), a, b), left: areaOf((x) => u(x) * derivative(v, x), a, b) }; },
+    make: ([u, v, a, b]) => { numbers(a, b); return { curve: between(a, b).map((x) => [u(x), v(x)]), under: areaOf((x) => v(x) * rateOf(u, x), a, b), left: areaOf((x) => u(x) * rateOf(v, x), a, b) }; },
     describe: ({ under, left }) => T`под кривой ${show(under)}, слева ${show(left)}, вместе ${show(under + left)}`,
     under(plane, { curve }) {
       const [u0, v0] = curve[0], [u1, v1] = curve.at(-1), middle = curve[Math.floor(curve.length / 2)];

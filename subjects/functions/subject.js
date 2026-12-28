@@ -29,13 +29,13 @@ export const language = {
     sum: { // sum(1/n^2, 1, 50)
       args: 3, bind: 'n', repeats: true, f: (f, from, to) => {
         numbers(from, to);
-        if (to - from > 1e5) throw new Error(T`Слишком много слагаемых`);
+        if (to - from > 1e5 || Math.max(Math.abs(from), Math.abs(to)) > 1e15) throw new Error(T`Слишком много слагаемых`); // above 2^53 n + 1 is n again
         let s = 0;
         for (let n = Math.ceil(from); n <= to; n++) s += f(n);
         return s;
       },
     },
-    factorial: { args: 1, f: (n) => { numbers(n); if (n < 0 || !Number.isInteger(n)) return NaN; let p = 1; for (let k = 2; k <= n; k++) p *= k; return p; } },
+    factorial: { args: 1, f: (n) => { numbers(n); if (n < 0 || !Number.isInteger(n)) return NaN; if (n > 170) return Infinity; let p = 1; for (let k = 2; k <= n; k++) p *= k; return p; } },
     piece: { args: 4, f: (x, at, left, right) => (x < at ? left : right) }, // piece(x, 1, x^2, 2 - x): one formula before 1, another after it
   },
 };

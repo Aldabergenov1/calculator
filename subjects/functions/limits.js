@@ -83,7 +83,7 @@ export const LIMITS = {
   },
   cobweb: { // x, g(x), g(g(x)), … between the graph of g and the line y = x: up to the graph, across to the line
     args: 3, bind: 'x', make: ([g, first, n]) => { numbers(first, n); const terms = [first]; while (terms.length <= Math.min(n, 200)) terms.push(g(terms.at(-1))); return { terms, handles: [{ arg: 1, at: [first, 0], value: (z) => z[0] }] }; },
-    describe: ({ terms }) => T`шагов ${terms.length - 1}, точка ${show(terms.at(-1), 9)}`,
+    describe: ({ terms }) => (Number.isFinite(terms.at(-1)) ? T`шагов ${terms.length - 1}, точка ${show(terms.at(-1), 9)}` : T`точка ушла туда, где у функции нет значения`),
     draw(plane, { terms }, { item: { color } }) {
       const web = terms.flatMap((x, k) => (k ? [[terms[k - 1], x], [x, x]] : [[x, 0]]));
       plane.line(web.map((p) => (p.every((v) => Math.abs(v) < 1e6) ? p : null)), { color, width: 2 });

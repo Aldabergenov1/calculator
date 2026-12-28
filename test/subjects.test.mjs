@@ -125,3 +125,26 @@ test('a land of one height is drawn at once', () => { // its range is zero, and 
   for (const rows of [['f(x, y) = 1'], ['f(x, y) = 0', 'sweepy(f, y, 2 - y, 0, 1)']]) drawAll(surfaces, rows);
   assert.ok(performance.now() - from < 5000);
 });
+
+const functions = SUBJECTS.find((s) => s.id === 'functions'), said = (...rows) => buildScene(rows.map((text, id) => ({ id, text })), functions.language).items.at(-1);
+
+test('integrals with a narrow peak, a wall and a pole', () => {
+  for (const [row, right] of [['integral(exp(-x), 0, 10000)', 1], ['integral(exp(-(x - 3)^2), -1000, 1000)', Math.sqrt(Math.PI)], ['integral(1/x^0.9, 0, 1)', 10], ['integral(1/x^(2/3), 0, 1)', 3], ['integral(1/(2 - x)^0.8, 1, 2)', 5], ['integral(x, 2, 0)', -2]]) {
+    const { value } = said(row);
+    assert.ok(Math.abs(value - right) < 1e-6, `${row}: ${value}`);
+  }
+  for (const row of ['tan(x), 0, pi', '1/x, 0, 1', '1/x, -1, 2', '1/x^1.1, 0, 1', '1/(x - 1), 0, 3']) assert.ok(!Number.isFinite(said(`integral(${row})`).value), row);
+});
+
+test('a slope next to the edge of the domain', () => {
+  assert.ok(Math.abs(said('tangent(sqrt(x), 0.0001)').shape.slope - 50) < 1e-3);
+  assert.match(said('tangent(sqrt(x), 0)').error, /нет/);
+  for (let k = 0.3; k < 4; k += 0.1) { const { under, left } = said(`parts(x, x^${k.toFixed(1)}, 0, 1)`).shape; assert.ok(Math.abs(under + left - 1) < 1e-4, `k = ${k}: ${under} + ${left}`); }
+});
+
+test('huge numbers do not hang the page', () => {
+  const from = performance.now();
+  assert.equal(said('factorial(10^12)').value, Infinity);
+  assert.match(said('sum(n, 10^17, 10^17 + 10)').error, /Слишком много/);
+  assert.ok(performance.now() - from < 1000);
+});
