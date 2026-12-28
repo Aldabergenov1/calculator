@@ -218,3 +218,19 @@ test('a forest and boosting: three examples by hand, weights, steps', () => {
   { const S5 = `D = data(yes((-2, 2), (-1, 0.5), (0.5, 1.5), (0, -1), (1, 0.2)), no((2.5, 2), (2, -0.5), (3, -2), (-2.5, -2), (1, -2.5)))`, rows = [S5, 'g = adaboost(D, 1)', 'h = adaboost(D, 9)', '(wrong(g, D), wrong(h, D))']; close(value(...rows), [2, 0]); close(value(S5, 'a = forest(D, 1, 3)', 'b = forest(D, 9, 3)', 'score(a, (1, 0.2)) - score(forest(D, 1, 3), (1, 0.2))'), 0); }
   refuses([D, 'gradboost(D, 5, 2)'], /между 0 и 1/); refuses(['D = data(yes((1, 0)), no((3, 0)))', 'missof(D, 5)'], /не понадобилось/);
 });
+
+test('the widest road: two points by hand, the conditions of the dual problem, violations', () => {
+  close(value('D = data(no((0, 0)), yes((2, 2)))', 'svm(D)'), [-1, 0.5, 0.5], 'two points', 1e-5); assert.equal(value('D = data(no((0, 0)), yes((2, 2), (5, 5)))', 'supports(D)'), 2);
+  const text = (...rows) => [].concat(harness('learn').subject.describe(last(...rows), null, {})).join(' '); assert.match(text('D = data(no((0, 0)), yes((2, 2)))', 'road(D)'), /2.828, опорных точек 2/); assert.match(text('D = data(no((0, 0), (3, 3)), yes((2, 2)))', 'road(D)'), /дороги нет/);
+  // ½|w|² + C Σ violations is at its bottom: no small step makes it less
+  const pts = Array.from({ length: 30 }, (_, i) => [+(Math.sin(i * 4.7) * 3).toFixed(3), +(Math.cos(i * 1.9) * 3).toFixed(3), Math.sin(i * 4.7) + 0.6 * Math.sin(i * 2.3) > 0 ? 1 : -1]), S = `D = [${pts.map((p) => p.join(', ')).join('; ')}]`, cost = (w) => (w[1] ** 2 + w[2] ** 2) / 2 + 2 * pts.reduce((s, [x, y, c]) => s + Math.max(0, 1 - c * (w[0] + w[1] * x + w[2] * y)), 0), w = value(S, 'svm(D, 2)'), low = cost(w);
+  for (const j of [0, 1, 2]) for (const d of [-0.01, 0.01]) assert.ok(cost(w.map((x, i) => x + (i === j ? d : 0))) >= low - 1e-5, `${j} ${d}`); close(value(S, 'slacks(D, 2)'), (low - (w[1] ** 2 + w[2] ** 2) / 2) / 2, 'violations', 1e-4);
+  // the kernel (1 + x·z/16)¹ is the plane again, with a price 16 times as high, and a narrow bell remembers everything
+  const [a, b] = ['svmpoly(D, 32, 1)', 'svm(D, 2)'].map((m) => value(S, `score(${m}, (1, 2))`)); assert.ok(Math.abs(a - b) < 1e-3, `${a} ${b}`); assert.equal(value(S, 'wrong(svm(D, 1000, 0.3), D)'), 0); refuses(['svm(data(yes((1, 1))), 1)'], /обоих классов/);
+});
+
+test('kernels: ridge regression as in the features, a mean with weights', () => {
+  close(value('bell((0, 0), (1, 1))'), Math.exp(-1)); close(value('bell(0, 2, 2)'), Math.exp(-0.5));
+  close(value('P = [0, 1]', 'value(kridge(P, 1, 1), 0)'), 0.5, 'one example', 1e-6); close(value('P = [0, 1; 2, 5]', 'value(kridge(P, 0.7, 0), 2)'), 5, 'no penalty', 1e-4);
+  const q = [0.25, 0.75].map((d) => Math.exp(-d * d / 2)); close(value('P = [0, 0; 1, 4]', 'value(kmean(P, 1), 0.25)'), (4 * q[1]) / (q[0] + q[1])); close(value('P = [0, 0; 1, 4]', 'value(kmean(P, 0.01), 0.4)'), 0); refuses(['P = [0, 0; 1, 4]', 'attend(P, 0, 1)'], /больше нуля/);
+});
