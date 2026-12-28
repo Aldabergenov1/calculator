@@ -69,7 +69,7 @@ export const NOISE = {
     },
     sgd: way(6, 0, (f, p, h, sigma, n, seed) => sgd(f, p, number(h), number(sigma), count(n), number(seed))),
     cool: way(6, 3, (f, p, h, sigma, n, seed) => cool(f, p, number(h), number(sigma), count(n), number(seed))),
-    adagrad: scaled('adagrad', 4), rmsprop: scaled('rmsprop', 3), adam: scaled('adam', 2),
+    adagrad: scaled('adagrad', 2), rmsprop: scaled('rmsprop', 3), adam: scaled('adam', 4),
     votes: { // where every example pulls, and the mean of a random batch next to the mean of all
       args: [2, 4], color: rate,
       make([d, p, b, seed = 1]) { const rows = rowsOf(d), at = pair(p), all = rows.map((r) => pull(r, at).map((x) => -x)), part = b === undefined ? [] : batches(rows, Math.max(1, Math.min(rows.length, Math.round(number(b)))), dice(number(seed))).next().value; return { at, all, whole: mean(all), part: part.map((r) => pull(r, at).map((x) => -x)) }; },

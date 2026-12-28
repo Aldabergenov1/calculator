@@ -141,7 +141,7 @@ export function chain(u, n, a, seed, skip = false) {
 const deep = (skip) => ({
   args: 4, bind: 'x', color: rate,
   make([u, n, a, seed]) { const layers = Math.max(1, Math.min(60, count(n))); return { deep: true, u, layers, ...chain(u, layers, number(a), number(seed), skip) }; },
-  describe: ({ slopes }) => (!Number.isFinite(slopes[0]) ? T`величины выросли за пределы чисел` : T`градиент у входа составляет ${show(slopes[0], 2)} от градиента у выхода`),
+  describe: ({ slopes }) => (!Number.isFinite(slopes[0]) ? T`величины выросли за пределы чисел` : T`градиент у входа составляет ${slopes[0] < 1e-9 ? `10^${Math.round(Math.log10(slopes[0]))}`.replace('-', '−') : show(slopes[0], 2)} от градиента у выхода`),
   draw(plane, { u, ins }, { s }) { const k = Math.round(s * (ins.length - 1)); for (const z of ins[k]) if (Number.isFinite(u(z))) plane.dot([z, u(z)], 4, rate(), colors.paper, 1); plane.tag(T`слой ${k + 1}`, plane.at(plane.w - 100, 24), 0, 0, colors.label); },
 });
 const deepItems = (items) => items.filter((it) => it.shape?.deep);
