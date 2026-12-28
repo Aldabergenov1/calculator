@@ -5,6 +5,7 @@ import { grips, moved } from '../engine/scene.js';
 import { H, entropy, lawOf, leaves, lengths, weight } from '../subjects/bits/law.js';
 import { ask, order } from '../subjects/bits/search.js';
 import { flatness } from '../subjects/bits/columns.js';
+import { roads } from '../subjects/bits/luck.js';
 import { message } from '../subjects/bits/average.js';
 import { harness } from './harness.mjs';
 
@@ -63,4 +64,23 @@ test('columns stand at the ends of the motion and are level in the middle', () =
 test('an answer may use log2 but not H', () => {
   assert.equal(checkAnswer({ answer: 'log2(5)', wrong: [] }, '2.32').status, 'right'); assert.equal(checkAnswer({ answer: '2.3219', wrong: [] }, 'log2 5').status, 'right');
   assert.match(checkAnswer({ answer: '1', wrong: [] }, 'H(0.5)').say, /посчитает/);
+});
+
+test('a wrong model: the price, the excess, what is infinite', () => {
+  close(value('CE(0.9, 0.5)'), 1, 'half'); close(value('CE(0.9, 0.1)'), 3.0049355947431306, 'opposite'); close(value('KL(0.5, 0.9)'), 0.7369655941662061, 'one way'); close(value('KL(0.9, 0.5)'), 0.5310044064107189, 'the other way');
+  close(value('p = (0.5, 0.3, 0.2)', 'q = (0.2, 0.3, 0.5)', 'CE(p, q) - H(p) - KL(p, q)'), 0, 'the sum'); close(value('KL((0, 1), (0.5, 0.5))'), 1, 'zero in p');
+  assert.match(scene(['KL((0.5, 0.5), (0, 1))']).items[0].error, /ноль/); assert.match(scene(['CE((0.5, 0.5), (0.2, 0.3, 0.5))']).items[0].error, /поровну/);
+  const { fn } = last('y = KL(0.3, x)'); assert.ok(Number.isNaN(fn(1.5)) && !Number.isFinite(fn(0)) && Math.abs(fn(0.3)) < 1e-12);
+  close(value('bell(3, 0.5, 100)').reduce((a, b) => a + b, 0), 1, 'bell');
+});
+
+test('the top of a column changes the model and keeps its sum', () => {
+  const all = grips(scene(['p = (0.5, 0.5)', 'q = (0.25, 0.75)', 'cross(p, q)'])), top = all.find((g) => g.at[1] === 2);
+  assert.equal(moved('q = (0.25, 0.75)', top, [0, 1], 2), 'q = (0.5, 0.5)');
+});
+
+test('fortunes and evidence grow at the mean speed', () => {
+  const { shape } = last('wealth(0.6, 0.2, 2000)'); close(shape.mean, 0.029049405545331, 'Kelly');
+  const ends = roads(shape.law, shape.steps, 2000, 1, 60).map((r) => r.at(-1)); assert.ok(Math.abs(ends.reduce((a, b) => a + b, 0) / 60 - 58) < 10);
+  close(last('evidence(0.6, 0.5, 10)').shape.mean, 0.029049405545331, 'the same number'); assert.equal(last('wealth(0.6, 1, 10)').shape.mean, -Infinity);
 });

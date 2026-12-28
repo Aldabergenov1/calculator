@@ -8,15 +8,17 @@ import { number } from '../../engine/values.js';
 import { graph } from '../functions/graph.js';
 import { coin, stream } from './average.js';
 import { bits, treePanel } from './columns.js';
+import { evidence, wealth } from './luck.js';
+import { CE, KL, bell, compare, cross, mark } from './models.js';
 import { questions, search, surprise } from './search.js';
 import { H, weight } from './law.js';
 import { EXAMPLES } from './examples.js';
 import { GUIDE } from './guide.js';
 import './i18n.js';
 
-const shapes = { bits, questions, search, stream, coin, surprise };
+const shapes = { bits, cross, compare, questions, search, stream, wealth, evidence, coin, surprise, mark };
 /** Figures that draw their own scales, and the names of the motions. */
-const BARE = ['questions', 'search', 'stream'], MOTIONS = { bits: () => T`Разровнять`, questions: () => T`Спрашивать`, search: () => T`Открывать`, stream: () => T`Получать` };
+const BARE = ['questions', 'search', 'stream', 'wealth', 'evidence'], MOTIONS = { bits: () => T`Разровнять`, questions: () => T`Спрашивать`, search: () => T`Открывать`, stream: () => T`Получать`, cross: () => T`Подменить модель`, wealth: () => T`Играть`, evidence: () => T`Наблюдать` };
 
 export const subject = {
   id: 'bits', label: 'Биты', title: 'Распределения и коды: сколько бит несёт ответ', layout: 'under',
@@ -24,14 +26,14 @@ export const subject = {
     places: false,
     graph: { name: 'y', of: ['x'] },
     shapes,
-    functions: { h: { args: 1, f: (p) => weight(number(p)) }, H: { args: 1, f: H } },
+    functions: { h: { args: 1, f: (p) => weight(number(p)) }, H: { args: 1, f: H }, KL: { args: 2, f: KL }, CE: { args: 2, f: CE }, bell: { args: 3, f: bell } },
   },
   examples: EXAMPLES,
   guide: GUIDE,
   sample: 'p = (0.5, 0.25, 0.25)',
   reservedColors: 2,
   keys: [['p = ( )', (texts) => (texts.some((t) => t.trim()) ? ['p = (0.5, 0.25, 0.25)'] : ['p = (0.5, 0.25, 0.25)', 'bits(p)']), 'Новое распределение'], ['bits( )', 'bits('], ['H( )', 'H('], ['log₂', 'log2(']],
-  options: [{ key: 'seed', label: 'Другое сообщение', title: 'Другие случайные буквы с теми же вероятностями', value: 1, next: true, when: (items) => ofType(items, 'stream').length > 0 }],
+  options: [{ key: 'seed', label: 'Другой случай', title: 'Другие случайные исходы с теми же вероятностями', value: 1, next: true, when: (items) => ofType(items, 'stream', 'wealth', 'evidence').length > 0 }],
 
   draws: (it) => it.kind === 'shape' || (it.kind === 'func' && it.vars.length === 1),
 

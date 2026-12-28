@@ -2,6 +2,7 @@
 // The panel has the same x: there a word of n letters takes 2^-n of the segment.
 import { T } from '../../engine/i18n.js';
 import { ofType } from '../../engine/figures.js';
+import { niceStep } from '../../engine/plane.js';
 import { colors } from '../../engine/theme.js';
 import { round, show } from '../../engine/values.js';
 import { entropy, lawOf, leaves, lengths, letter, weight } from './law.js';
@@ -9,6 +10,7 @@ import { entropy, lawOf, leaves, lengths, letter, weight } from './law.js';
 /** Blue is bits that are needed, orange is what is paid above that or done in vain. Rows never get these two colors. */
 export const needed = () => colors.series[1];
 export const extra = () => colors.series[0];
+export const FONT = '"CMU Serif", "Cambria Math", Cambria, Georgia, serif';
 export const clamp = (x, a, b) => Math.max(a, Math.min(b, x));
 export const box = (plane, a, b, y0, y1, look) => plane.line([[a, y0], [a, y1], [b, y1], [b, y0]], { closed: true, ...look });
 /** Text in the middle of a place, if there is room for it. */
@@ -16,7 +18,15 @@ export function put(plane, text, z, room = Infinity, color = colors.ink, size = 
   if (room < 8 * text.length) return;
   const [x, y] = plane.px(z);
   plane.ctx.textAlign = 'center'; plane.ctx.textBaseline = 'middle';
-  plane.write(text, x, y, color, `${size}px "CMU Serif", "Cambria Math", Cambria, Georgia, serif`);
+  plane.write(text, x, y, color, `${size}px ${FONT}`);
+}
+
+/** A scale of heights at the left end of the unit segment, for pictures whose width is not a number. */
+export function ruler(plane) {
+  const step = niceStep(plane.scaleY, 45), [, , y0, y1] = plane.bounds, digits = Math.max(0, -Math.floor(Math.log10(step) + 1e-9));
+  plane.line([[0, y0], [0, y1]], { color: colors.axis, width: 1 });
+  plane.ctx.textAlign = 'right'; plane.ctx.textBaseline = 'middle';
+  for (let k = Math.ceil(y0 / step); k * step <= y1; k++) plane.write((k * step).toFixed(digits).replace('-', '−'), plane.px([0, 0])[0] - 7, plane.px([0, k * step])[1]);
 }
 
 /** How flat the columns are at the moment s: they stand at both ends of the motion and lie level in the middle of it. */
@@ -51,11 +61,11 @@ export const bits = { // bits(p): columns of a distribution
 };
 
 export const treePanel = {
-  label: 'Вопросы', title: 'Самые выгодные вопросы «да или нет»: дерево Хаффмана', when: (items) => ofType(items, 'bits').length > 0,
+  label: 'Вопросы', title: 'Самые выгодные вопросы «да или нет»: дерево Хаффмана', when: (items) => ofType(items, 'bits', 'cross').length > 0,
   draw(plane, { items, main }) {
-    const [shape] = ofType(items, 'bits');
+    const [shape] = ofType(items, 'bits', 'cross');
     if (!shape) return { empty: T`Напиши bits(p), и здесь появится дерево вопросов.` };
-    const depth = lengths(shape.law), all = leaves(depth), deep = Math.max(1, ...depth), top = 40, row = Math.min(54, (plane.h - top - 26) / deep);
+    const law = shape.law ?? shape.p, depth = lengths(shape.q ?? law), all = leaves(depth), deep = Math.max(1, ...depth), top = 40, row = Math.min(54, (plane.h - top - 26) / deep);
     plane.view = { x: main.view.x, y: 0, scale: main.view.scale };
     const at = (x, d) => [x, plane.at(0, top + d * row)[1]], seen = new Set(), unit = 1 / plane.view.scale;
     for (const { from, length } of all) for (let d = 0; d < length; d++) { // edges from a question to both answers
@@ -76,6 +86,6 @@ export const treePanel = {
       box(plane, from + 1.5 / unit, from + wide - 1.5 / unit, y - half, y + half, { color: needed(), width: 1.5 });
       if (wide * unit > 14) put(plane, letter(k), [x, y]);
     }
-    return { title: T`Вопросов в среднем ${show(shape.law.reduce((sum, p, k) => sum + p * depth[k], 0), 4)}, энтропия ${show(shape.H, 4)}` };
+    return { title: T`Вопросов в среднем ${show(law.reduce((sum, p, k) => sum + p * depth[k], 0), 4)}, энтропия ${show(shape.H, 4)}` };
   },
 };
