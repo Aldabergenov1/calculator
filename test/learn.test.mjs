@@ -250,3 +250,19 @@ test('a probability on functions: one example by hand, evidence, crossings of ze
 test('the belief about the weights of a line', () => {
   const text = (...rows) => [].concat(harness('learn').subject.describe(last(...rows), null, {})).join(' '); assert.match(text('D = points((1, 2))', 'fan(D, 1, 1)'), /\(0\.667, 0\.667\).*\(0\.816, 0\.816\)/); assert.match(text('fan(2)'), /\(0, 0\).*\(2, 2\)/); refuses(['fan(points((1, 2)), 1)'], /разброс весов/);
 });
+
+test('groups: a bad start, shares of clouds, merges, islands, silhouettes', () => {
+  const R = 'D = points((0, 0), (0, 1), (3, 0), (3, 1))', L = 'D = points((0, 0), (1, 0), (3, 0), (6, 0), (7.5, 0))'; close(value(R, 'apart(kmeans(D, 10, (1.5, 0), (1.5, 1)), D)'), 9); close(value(R, 'apart(kmeans(D, 10, (0, 0), (3, 1)), D)'), 1); close(value(R, 'apart(bestmeans(D, 2), D)'), 1); close(value(R, 'apart(bestmeans(D, 4), D)'), 0);
+  close(value('D = points((0, 0))', 'sharesat(em(D, 0, (0, 0), (4, 0)), (1, 0))'), [1 / (1 + Math.exp(-4)), 1 / (1 + Math.exp(4))]); close(value(R, 'loglik(em(D, 0, (0, 0), (3, 1)), D)'), [[0, 0], [0, 1], [3, 0], [3, 1]].reduce((s, [x, y]) => s + Math.log((Math.exp(-(x * x + y * y) / 2) + Math.exp(-((x - 3) ** 2 + (y - 1) ** 2) / 2)) / (4 * Math.PI)), 0) / 4);
+  // no round of expectation and maximization makes the points less probable
+  const P = `D = [${Array.from({ length: 40 }, (_, i) => `${(3 * Math.sin(i * 2.3)).toFixed(3)}, ${(2 * Math.cos(i * 1.7) + (i % 2 ? 2 : -2)).toFixed(3)}`).join('; ')}]`; let before = -Infinity; for (const n of [0, 1, 2, 3, 5, 8, 13]) { const now = value(P, `loglik(em(D, ${n}, (0, 1), (1, -1)), D)`); assert.ok(now > before - 1e-3, `${n}: ${now} ${before}`); before = now; }
+  close(value(L, 'heights(D, 1)'), [1, 1.5, 2, 3]); close(value(L, 'heights(D, 2)'), [1, 1.5, 3, 7.5]); close(value(L, 'heights(D, 3)'), [1, 1.5, 2.5, (6 + 5 + 3 + 7.5 + 6.5 + 4.5) / 6]); assert.equal(value(L, 'parts(D, 1, 2)'), 2); assert.equal(value(L, 'islands(D, 1.5, 2)'), 2); assert.equal(value(L, 'islands(D, 2, 2)'), 2); assert.equal(value(L, 'islands(D, 3, 2)'), 1);
+  // two groups on a line: own distance 1, the others 4 and 5 away
+  close(value('D = points((0, 0), (1, 0), (5, 0), (6, 0))', 'silhouette(D, kmeans(D, 5, (0, 0), (6, 0)))'), (2 * (4.5 / 5.5) + 2 * (3.5 / 4.5)) / 4); refuses([L, 'silhouette(D, bestmeans(D, 1))'], /две группы/);
+});
+
+test('fewer numbers: directions, the loss on own and fresh points, a network bends the plane', () => {
+  close(value('D = points((2, 1), (-2, -1))', 'pca(D)'), [2 / Math.sqrt(5), 1 / Math.sqrt(5)]); close(value('D = points((2, 1), (-2, -1))', 'lost(D, 1, points((3, -1)))'), 5); close(value('D = points((3, 0), (-3, 0), (0, 1), (0, -1))', 'spreads(D)'), [4.5, 0.5]); close(value('D = points((3, 0), (-3, 0), (0, 1), (0, -1))', 'kept(D, 1)'), 0.9);
+  const at = (...rows) => across(value('M = signals(30, 12, 3, 1)', ...rows), { seed: 1 }, 1)[0], own = [0, 1, 2, 3, 6, 12].map((k) => at(`lost(M, ${k})`)); assert.ok(own.every((v, j) => !j || v < own[j - 1])); close(own.at(-1), 0, 'everything is kept', 1e-9); assert.ok(at('lost(M, 6, signals(100, 12, 3, 1))') > at('lost(M, 6)')); close(at('spreads(M)').reduce((a, b) => a + b, 0), own[0], 'the whole spread', 1e-8);
+  const X = 'D = data(yes((1, 1), (-1, -1)), no((1, -1), (-1, 1)))'; assert.equal(value(X, 'wrong(net(D, 2), D)'), 0); assert.ok(value(X, 'wrong(net(D, 1), D)') > 0); refuses([X, 'net(D, 20)'], /от 1 до 12/);
+});

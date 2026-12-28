@@ -127,6 +127,6 @@ export function mark(plane, [x, y], answer, r = 9) {
   for (const k of [1, -1]) plane.line([[x - arm * a, y - arm * k * b], [x + arm * a, y + arm * k * b]], { width: 2.6 });
 }
 export const drawSample = (plane, { m }) => {
-  const r = m.length > 150 ? 4 : m.length > 40 ? 6 : m.length > 20 ? 7.5 : 9, coded = m[0].length === 2 && m.every(([, y]) => y === 0 || y === 1);
+  const r = m.length > 150 ? 4 : m.length > 40 ? 6 : m.length > 20 ? 7.5 : 9, coded = m[0].length === 2 && m.every(([, y]) => y === 0 || y === 1) && m.some(([, y]) => y === 1); // points on the axis are only points
   for (const row of m) if (row.length === 3) mark(plane, row, row[2], r); else if (coded) mark(plane, row, row[1] || -1, r); else plane.dot(row, Math.min(r, 6), seen());
 };
