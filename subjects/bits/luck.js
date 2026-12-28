@@ -43,7 +43,7 @@ export const wealth = { // wealth(p, f, n): n bets of the share f of the fortune
   },
   describe(shape, item, scene, options) {
     const { mean, n, law, steps } = shape, half = middle(roads(law, steps, n, seedOf(options), 201).map((r) => r.at(-1)));
-    return [Number.isFinite(mean) ? T`рост за ставку, бит: ${show(mean, 3)}` : T`первый же проигрыш разоряет`, Number.isFinite(half) ? T`у среднего игрока капитал умножился на ${show(2 ** half, 3)}` : T`средний игрок разорён`];
+    return [Number.isFinite(mean) ? T`рост за ставку, бит: ${show(mean, 3)}` : T`первый же проигрыш разоряет`, Number.isFinite(half) ? T`у медианного игрока капитал умножился на ${show(2 ** half, 3)}` : T`медианный игрок разорён`];
   },
   draw(plane, shape, now) { draw(plane, shape, now, needed()); },
 };

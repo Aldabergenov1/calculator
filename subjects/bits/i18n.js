@@ -78,7 +78,7 @@ export const EN = addTranslations({
   'Бесконечно: q даёт ноль тому, что случается': 'Infinite: q gives zero to something that happens', 'бесконечно: q даёт ноль тому, что случается': 'infinite: q gives zero to something that happens',
   'Отклонение должно быть больше нуля': 'The deviation must be above zero', 'Доля ставки лежит от 0 до 1': 'The share of a bet lies between 0 and 1',
   'платим, бит в среднем: {}': 'paid, bits on average: {}', 'энтропия: {}, лишних: {}': 'entropy: {}, extra: {}',
-  'рост за ставку, бит: {}': 'growth per bet, bits: {}', 'первый же проигрыш разоряет': 'the first loss is ruin', 'у среднего игрока капитал умножился на {}': 'the median player has multiplied the fortune by {}', 'средний игрок разорён': 'the median player is ruined',
+  'рост за ставку, бит: {}': 'growth per bet, bits: {}', 'первый же проигрыш разоряет': 'the first loss is ruin', 'у медианного игрока капитал умножился на {}': 'the median player has multiplied the fortune by {}', 'медианный игрок разорён': 'the median player is ruined',
   'в среднем за опыт, бит: {}': 'per trial on average, bits: {}', 'перевес больше 1000 : 1 набрали {} из 201': 'a lead above 1000 : 1 in {} of 201',
   'сколько бит платят в среднем, если исходы из p, а веса по модели q; сколько из них лишние; для двух монет': 'bits paid on average when outcomes come from p and are weighed by the model q; how many of them are extra; for two coins',
   'колокол на 20 кусках отрезка: центр 0.5, отклонение 0.1': 'a bell on 20 pieces of the segment: center 0.5, deviation 0.1',
