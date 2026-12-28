@@ -64,7 +64,7 @@ export function start(subjects, home = subjects[0].id) {
     language: { ...subject.language, foreign: (name) => { const other = subjects.find((s) => s !== subject && (name in (s.language.functions || {}) || name in (s.language.shapes || {}))); return other && tr(other.label); }, get plotter() { return plotter && tr(plotter.label); }, get solver() { return solver && tr(solver.label); } },
   }]));
   let mode = modes.get(home); // the subject of the open scene
-  const lessons = createChecker(mode.language);
+  const lessons = createChecker(mode.language); // for typed answers; a task on the plane is checked in the mode of its scene
 
   let nextId = 1;
   const makeRow = (text = '', { min, max, step } = PLAIN) => ({ id: nextId++, text, min, max, step }); // step 0: chosen automatically
@@ -585,7 +585,7 @@ export function start(subjects, home = subjects[0].id) {
     },
     sleep(on) { if (asleep === on) return; asleep = on; if (on) stop(); else requestDraw(); },
     code: () => encode(snapshot()), lang: useLang, theme: useTheme, checkAnswer: lessons.checkAnswer,
-    checkScene: (checks, keep) => lessons.checkScene(state.rows.map((r) => r.text), checks, keep),
+    checkScene: (checks, keep) => createChecker(mode.language).checkScene(state.rows.map((r) => r.text), checks, keep),
     changedRows: (keep) => changedRows(state.rows.map((r) => r.text), keep),
   };
   new ResizeObserver(requestDraw).observe($('plane'));
