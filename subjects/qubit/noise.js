@@ -49,9 +49,9 @@ export const through = { // through(C) or through(C, a): the ball of states afte
 
 const seen = memo((white, black, seed) => { const u = randoms(seed, 'qubits', CAT.length); return CAT.map((b, k) => +(u[k] >= (b ? black : white))); });
 const wrong = (bits) => bits.reduce((n, b, k) => n + (b !== CAT[k]), 0) / bits.length;
-export const read = { // read(a, b, d): white dots are sent as a, black ones as b, every qubit is measured along d: yes is read as white
+export const read = { // read(a, b, d): dots of the background are sent as a, dots of the cat as b, every qubit is measured along d: yes is read as background
   args: 3, color: needed, make([a, b, d]) { return { white: chance(a, axisOf(d)), black: chance(b, d) }; },
-  describe: ({ white, black }, item, scene, options) => [T`неверных точек: ${show(100 * wrong(seen(white, black, seedOf(options))), 3)} %`, T`белая принята верно с вероятностью ${show(white, 4)}, чёрная ${show(1 - black, 4)}`],
+  describe: ({ white, black }, item, scene, options) => [T`неверных точек: ${show(100 * wrong(seen(white, black, seedOf(options))), 3)} %`, T`точка фона прочитана верно с вероятностью ${show(white, 4)}, точка кота ${show(1 - black, 4)}`],
   draw(plane, { white, black }, { options, s }) {
     pane(plane, CAT, 0); pane(plane, seen(white, black, seedOf(options)), 1.12, s);
     [T`послано`, T`прочитано`].forEach((text, k) => put(plane, text, [0.5 + 1.12 * k, -14 * plane.view.scale], Infinity, colors.label, 15));
