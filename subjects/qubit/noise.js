@@ -32,7 +32,7 @@ export function capacity(C) {
   if (size(c) < 1e-12) return 1 - H((1 - long) / 2);
   if (Math.hypot(c[0], c[1]) > 1e-12) throw new Error(T`Нужен канал: depolar(0.2), dephase(0.2) или damp(0.2)`);
   const side = Math.max(Math.abs(k[0]), Math.abs(k[1])), up = (z) => k[2] * z + c[2], level = (z) => S([0, 0, up(z)]) - S([side * Math.sqrt(Math.max(0, 1 - z * z)), 0, up(z)]), ends = [1, -1].map((z) => S([0, 0, up(z)])), poles = (z) => S([0, 0, up(z)]) - ((1 + z) / 2) * ends[0] - ((1 - z) / 2) * ends[1];
-  const most = (f) => { let a = -1, b = 1; for (let n = 0; n < 60; n++) { const u = a + (b - a) / 3, v = b - (b - a) / 3; if (f(u) < f(v)) a = u; else b = v; } return f((a + b) / 2); };
+  const most = (f) => { let a = -1, b = 1; for (let n = 0; n < 26; n++) { const u = a + (b - a) / 3, v = b - (b - a) / 3; if (f(u) < f(v)) a = u; else b = v; } return f((a + b) / 2); };
   return Math.max(0, most(level), most(poles));
 }
 
