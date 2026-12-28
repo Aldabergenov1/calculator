@@ -95,4 +95,16 @@ export const EN = addTranslations({
   'шаг, свой для каждой координаты; последние два числа — шум и зерно': 'a step of its own for every coordinate; the last two numbers are the noise and the seed',
   'куда тянет каждая точка таблицы D; среднее всех и случайного батча из 4': 'where every point of the table D pulls; the mean of all and of a random batch of 4',
   'спуск по батчам из 4 точек подгоняет прямую y = kx + b, p = (k, b)': 'descent by batches of 4 points fits the line y = kx + b, p = (k, b)',
+
+  'Граф умеет + − · / степень с числом, sin, cos, exp, ln, sqrt, tanh и функции одной переменной из других строк': 'The graph can do + − · / a power with a number, sin, cos, exp, ln, sqrt, tanh and functions of one variable from other rows',
+  'Граф': 'Graph', 'Граф операций: синие значения идут вперёд, оранжевые производные назад': 'The graph of operations: blue values go forward, orange derivatives go back',
+  'Напиши tape(f, p), и здесь появится граф вычислений.': 'Write tape(f, p) to see the graph of the computation here.', 'Вперёд: значения': 'Forward: the values', 'Назад: каждая производная умножается на местную': 'Back: every derivative is multiplied by the local one',
+  'Значение {}, производные {} за один проход назад': 'The value {}, the derivatives {} in one pass back', 'значение {}, производные {}': 'the value {}, the derivatives {}',
+  'градиент у входа составляет {} от градиента у выхода': 'the gradient at the input is {} of the gradient at the output', 'слой {}': 'layer {}', 'величины выросли за пределы чисел': 'the sizes have grown beyond the numbers',
+  'Слои': 'Layers', 'Размер значений и градиента по слоям: по вертикали десятичный логарифм': 'The size of the values and of the gradient by layers: the decimal logarithm on the vertical axis',
+  'Напиши deep(u, 20, 1, 1), и здесь появятся величины по слоям.': 'Write deep(u, 20, 1, 1) to see the sizes by layers here.',
+  'Синее: значения после слоя. Оранжевое: градиент, на оси −3 значит 0.001': 'Blue: the values after a layer. Orange: the gradient, −3 on the axis means 0.001',
+  'граф операций: значения вперёд, производные назад': 'the graph of operations: values forward, derivatives back',
+  'двадцать случайных слоёв tanh(Wx), веса с масштабом 1, зерно 1; второй прибавляет вход: x + tanh(Wx)': 'twenty random layers tanh(Wx), weights of the scale 1, the seed 1; the second one adds the input: x + tanh(Wx)',
+  'гиперболический тангенс': 'the hyperbolic tangent',
 });

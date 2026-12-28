@@ -4,6 +4,7 @@ import assert from 'node:assert/strict';
 import { lowestOf } from '../subjects/descent/search.js';
 import { hullOf, landOf } from '../subjects/descent/convex.js';
 import * as W from '../subjects/descent/ways.js';
+import { tapeOf } from '../subjects/descent/network.js';
 import { harness } from './harness.mjs';
 
 const { close, last, scene } = harness('descent'), value = (...rows) => last(...rows).value, error = (...rows) => scene(rows).items.at(-1).error;
@@ -105,4 +106,17 @@ test('noise: the same seed, the spread near the bottom, steps of their own', () 
   close(path('adagrad(3x + 4y, (0, 0), 0.5, 2)').at(-1), [-0.5 - 0.5 / Math.SQRT2, -0.5 - 0.5 / Math.SQRT2], 'AdaGrad', 1e-6);
   const D = 'D = [0, 1; 1, 2; 2, 4; 3, 4; 4, 7]'; close(last(D, 'votes(D, (1, 1))').shape.whole, value(D, 'grad(miss(D, (x, y)), (1, 1))').map((x) => -x), 'the mean pull is minus the gradient', 1e-5);
   close(last(D, 'learn(D, (0, 0), 0.02, 5, 1, 1)').shape.path[1], value(D, 'after(miss(D, (x, y)), (0, 0), 0.02, 1)'), 'the full batch is the plain descent', 1e-6);
+});
+
+test('a network: the graph of operations and a chain of layers', () => {
+  const graph = (...rows) => { const { items, byName } = scene(rows), it = items.at(-1), row = byName.get('f'); return tapeOf(row.ast, row.vars, it.shape.p, byName); };
+  { const { list, end, depth } = graph('f(x, y) = (x + y) y', 'tape(f, (2, 1))'); assert.equal(list.length, 4); assert.equal(depth, 2); close([list[end].value, list[0].back, list[1].back], [3, 1, 4], '(x + y) y'); }
+  for (const [f, p] of [['(x y - 3)^2 + x^2/2', '(1, 2)'], ['exp(x)/(1 + exp(x)) + ln(y) sqrt(y)', '(0.4, 2)'], ['|x - 2y| sin(x y) - cos(y)^3', '(1, 0.3)'], ['tanh(2x + y) - 3/x', '(0.5, -0.2)'], ['-(x + y)^2 + xy', '(1, 2)']]) {
+    const { list } = graph(`f(x, y) = ${f}`, `tape(f, ${p})`), { slopes } = last(`f(x, y) = ${f}`, `tape(f, ${p})`).shape; close([list[0].back, list[1].back], slopes, f, 1e-5);
+  }
+  { const { list } = graph('s(t) = 1/(1 + exp(-t))', 'c = 2', 'f(w, b) = (s(c w + b) - 1)^2', 'tape(f, (1, -1))'); assert.deepEqual(list.map((n) => n.label), ['w', 'b', '2 ×', '+', 's', '− 1', '( )²']); }
+  const slopes = (u, how, n, a) => last(`u(x) = ${u}`, `${how}(u, ${n}, ${a}, 1)`).shape;
+  assert.ok(slopes('1/(1 + exp(-x))', 'deep', 10, 1).slopes[0] < 4 ** -9); assert.ok(slopes('tanh(x)', 'deep', 30, 0.5).slopes[0] < 1e-6); assert.ok(slopes('tanh(x)', 'deep', 30, 1).slopes[0] > 0.02); assert.ok(slopes('max(x, 0)', 'deep', 30, 3).slopes[0] > 1e6);
+  { const { sizes, slopes: g } = slopes('0.5x', 'deep', 1, 2); assert.equal(sizes.length, 2); assert.equal(g.at(-1), 1); }
+  assert.ok(slopes('tanh(x)', 'deepskip', 30, 0.2).slopes[0] > 0.5);
 });
