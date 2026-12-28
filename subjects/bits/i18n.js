@@ -29,7 +29,7 @@ export const EN = addTranslations({
   'ширина по p, высота по модели q; оранжевое — лишнее. Границы и верх столбиков таскаются': 'the width comes from p, the height from the model q; orange is extra. The borders and the tops can be dragged',
   'два распределения рядом: p синее, q оранжевое': 'two distributions together: p is blue, q is orange',
   'сто ставок по 0.2 капитала, выигрыш с вероятностью 0.6 один к одному; высота — логарифм капитала': 'a hundred bets of 0.2 of the fortune, won with probability 0.6 and paid one to one; the height is the logarithm of the fortune',
-  'исходы приходят из первого распределения; высота — счёт против второго в битах': 'outcomes come from the first distribution; the height is the score against the second one in bits', 'точка': 'a point',
+  'исходы приходят из первого распределения; высота — счёт против второго в битах': 'outcomes come from the first distribution; the height is the score against the second one in bits', 'точка': 'a point', 'исходов: {}': 'outcomes: {}',
   'Чужая модель': 'Somebody else’s model', 'Исходы приходят из p, а веса назначает q. Оранжевое — переплата. Тащи верх столбиков.': 'Outcomes come from p, and q sets the weights. Orange is overpaid. Drag the tops of the columns.',
   'Ставки': 'Bets', 'Сорок игроков ставят одну и ту же долю f. Двигай f и нажимай «Играть».': 'Forty players bet the same share f. Move f and press “Play”.',
 

@@ -4,7 +4,7 @@
 import { T } from '../../engine/i18n.js';
 import { ofType, paint } from '../../engine/figures.js';
 import { colors } from '../../engine/theme.js';
-import { number } from '../../engine/values.js';
+import { isVector, number } from '../../engine/values.js';
 import { graph } from '../functions/graph.js';
 import { coin, stream } from './average.js';
 import { bits, treePanel } from './columns.js';
@@ -36,6 +36,11 @@ export const subject = {
   options: [{ key: 'seed', label: 'Другой случай', title: 'Другие случайные исходы с теми же вероятностями', value: 1, next: true, when: (items) => ofType(items, 'stream', 'wealth', 'evidence').length > 0 }],
 
   draws: (it) => it.kind === 'shape' || (it.kind === 'func' && it.vars.length === 1),
+
+  describe(it, scene, options) {
+    if (it.shape) return shapes[it.shape.type].describe?.(it.shape, it, scene, options) ?? [];
+    return isVector(it.value) && it.value.length > 9 ? T`исходов: ${it.value.length}` : undefined;
+  },
 
   draw(plane, now) {
     const types = now.items.map((it) => it.shape?.type);
