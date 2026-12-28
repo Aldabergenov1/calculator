@@ -1,7 +1,7 @@
 // Colors for canvas. The same themes for the markup are set by variables in style.css.
 const THEMES = {
   light: {
-    paper: '#fff', ink: '#1b2330', grid: '#e4e8ed', axis: '#a3adba', label: '#5b6675',
+    paper: '#fff', ink: '#1b2330', grid: '#e4e8ed', axis: '#8490a0', label: '#5b6675',
     series: ['#c2410c', '#0369a1', '#7e22ce', '#15803d', '#a16207', '#be185d', '#0f766e', '#6b5e52'], // colors of the rows, in this order
   },
   dark: {

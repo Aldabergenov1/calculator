@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import { readFileSync, readdirSync } from 'node:fs';
 import { buildScene } from '../engine/scene.js';
 import { decode, encode } from '../engine/link.js';
-import { Plane } from '../engine/plane.js';
+import { Plane, freePlace } from '../engine/plane.js';
 import { colors } from '../engine/theme.js';
 import { addTranslations } from '../engine/i18n.js';
 import { SUBJECTS } from '../subjects/index.js';
@@ -18,6 +18,7 @@ let strokes = 0;
 const context = () => new Proxy({}, {
   get(target, name) {
     if (name in target) return target[name];
+    if (name === 'measureText') return (text) => ({ width: 8 * String(text).length });
     if (name === 'getTransform') return () => ({ a: 1 });
     if (name === 'createImageData') return (width, height) => ({ width, height, data: new Uint8ClampedArray(4 * width * height) });
     return (...args) => {
@@ -160,4 +161,12 @@ test('surfaces: great heights, far views, poles and wrong limits', () => {
   assert.ok(Math.abs(last('volume(exp(-x^2 - y^2), -20, 20, -20, 20)').value - Math.PI) < 1e-6);
   assert.match(last('volume(x + y, 0, y, 0, 2)').error, /volumey/); assert.ok(Math.abs(last('volumey(x + y, 0, y, 0, 2)').value - 4) < 1e-9);
   assert.match(last('tangent(sqrt(x^2 + y^2), (0, 0))').error, /излом/); assert.ok(!last('tangent(x^2 y, (1, 2))').error);
+});
+
+test('names in a picture do not lie on each other or behind the edge', () => {
+  const at = [100, 100], page = { w: 200, h: 200 }, taken = [];
+  const first = freePlace(taken, at, [10, -12], 20, page), second = freePlace(taken, at, [10, -12], 20, page), third = freePlace(taken, at, [10, -12], 20, page);
+  assert.deepEqual([first, second, third], [[110, 88], [110, 112], [70, 88]]);
+  assert.ok(taken.every(([a, b, c, d], i) => taken.every(([p, q, r, s], j) => i === j || c <= p || a >= r || d <= q || b >= s)));
+  assert.deepEqual(freePlace([], [195, 5], [10, -12], 20, page), [165, 17], 'away from the corner');
 });
