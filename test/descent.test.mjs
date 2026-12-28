@@ -85,3 +85,13 @@ test('conditions: projection, forces, corners, prices, the barrier', () => {
   close(value('center(x + 0*y + y^2, 1 - x, 20)'), [1.05, 0], 'the barrier: 1 + 1/t', 1e-6);
   const w = last('central(-3x - 2y, (x + y - 4, x + 3y - 9, x - 3, -x, -y), 1000)').shape; assert.ok(-3 * w.way.at(-1).p[0] - 2 * w.way.at(-1).p[1] + 11 <= 5 / 1000 + 1e-9);
 });
+
+test('corners: supporting slopes, the proximal step, sparse solutions', () => {
+  const fan = last('u(x) = |x - 1| + 2|x - 4|', 'fan(u, 4)').shape; close([fan.left, fan.right], [-1, 3], 'slopes at a corner', 1e-3);
+  close([value('u(x) = |x|', 'prox(u, 3, 1)'), value('u(x) = |x|', 'prox(u, 0.6, 1)'), value('u(x) = x^2/2', 'prox(u, 6, 2)')], [2, 0, 2], 'proximal points', 1e-6);
+  close(value('soft((3, -0.4, -2), 0.5)'), [2.5, 0, -1.5], 'soft threshold');
+  const f = 'f(x, y) = ((x - 3)^2 + (y - 1)^2)/2'; close([0.5, 1, 2.5, 4].map((l) => value(f, `lassopoint(f, ${l})`)).flat(), [2.5, 0.5, 2, 0, 0.5, 0, 0, 0], 'separate weights', 1e-6);
+  close(last(f, 'ista(f, 1, (0, 3), 0.5, 80)').shape.path.at(-1), [2, 0], 'the proximal descent', 1e-6);
+  const wide = 'f(x, y) = (x^2 + 30y^2)/2 - 3x', end = (row) => { const { f: g, path } = last(wide, row).shape; return g(...path.at(-1)); }; assert.ok(end('fista(f, 1, (-2, 2), 1/30, 60)') < end('ista(f, 1, (-2, 2), 1/30, 60)'));
+  const { path } = last('u(x) = |x|', 'descend(u, 1.03, 0.1, 60)').shape; assert.ok(path.slice(-6).every(([x]) => Math.abs(x) < 0.11) && Math.abs(path.at(-1)[0]) > 0.01); assert.ok(Math.abs(last('u(x) = |x|', 'melt(u, 1.03, 0.5, 900)').shape.path.at(-1)[0]) < 0.02);
+});

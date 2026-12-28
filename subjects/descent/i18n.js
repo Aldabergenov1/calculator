@@ -75,4 +75,16 @@ export const EN = addTranslations({
   'множители Лагранжа в самой низкой точке области': 'Lagrange multipliers at the lowest point of the region', 'обход углов многоугольника, пока становится ниже': 'a walk over the corners of a polygon while it gets lower',
   'путь самых низких точек функции с барьером, вес функции 5': 'the path of the lowest points of the function with a barrier, the weight of the function is 5', 'барьер: минус сумма логарифмов расстояний до границ': 'the barrier: minus the sum of the logarithms of the distances to the borders',
   'оценка снизу, если за нарушение g > 0 платить по цене 1': 'the lower bound if a violation g > 0 is paid for at the price 1', 'цена, при которой эта оценка лучшая': 'the price that makes this bound the best',
+
+  'наклон один: {}': 'one slope: {}', 'наклоны от {} до {}{}': 'slopes from {} to {}{}', ', ноль среди них': ', zero is among them',
+  'Число λ должно быть больше нуля': 'The number λ must be greater than zero', 'из {} в {}': 'from {} to {}', 'веса {}': 'weights {}',
+  'Веса': 'Weights', 'Оба веса в зависимости от цены λ: сплошные при модулях, пунктир при квадратах': 'Both weights as functions of the price λ: solid for moduli, dashed for squares',
+  'Напиши lasso(f, 1), и здесь появятся веса.': 'Write lasso(f, 1) to see the weights here.', 'Цена {}: веса {}': 'Price {}: weights {}',
+  'все прямые, которые подпирают график в точке 1': 'all straight lines that support the graph at the point 1',
+  'субградиентный спуск, шаг тает как 0.5/√k': 'subgradient descent, the step melts as 0.5/√k',
+  'проксимальный шаг из 3 с λ = 1: функция плюс парабола': 'the proximal step from 3 with λ = 1: the function plus a parabola',
+  'та же функция со скруглёнными изломами': 'the same function with rounded corners',
+  'сдвиг к нулю на 1, ближние становятся нулём': 'a shift towards zero by 1, those that are closer become zero',
+  'спуск для f(x, y) + 1·(|x| + |y|): шаг по градиенту f и сдвиг к нулю; второй с инерцией': 'descent for f(x, y) + 1·(|x| + |y|): a step along the gradient of f and a shift towards zero; the second one has momentum',
+  'самая низкая точка f(x, y) + 1·(|x| + |y|) и её путь при всех ценах': 'the lowest point of f(x, y) + 1·(|x| + |y|) and its way for all prices',
 });
