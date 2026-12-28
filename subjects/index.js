@@ -7,6 +7,7 @@ import { subject as descent } from './descent/subject.js';
 import { subject as flows } from './flows/subject.js';
 import { subject as chance } from './chance/subject.js';
 import { subject as bits } from './bits/subject.js';
+import { subject as channel } from './channel/subject.js';
 
 addTranslations({
   'Чертёж': 'Sketch', 'Режим': 'Mode',
@@ -15,7 +16,8 @@ addTranslations({
   'Поверхности': 'Surfaces', 'Функции двух переменных, поверхности и векторные поля': 'Functions of two variables, surfaces and vector fields',
   'Траектории': 'Trajectories', 'Дифференциальные уравнения: поле и его траектории': 'Differential equations: a field and its trajectories',
   'Случай': 'Chance', 'События и случайные величины: точный ответ и тысяча опытов': 'Events and random values: the exact answer and a thousand experiments',
+  'Канал': 'Channel', 'Сообщение, помехи и коды, которые их исправляют': 'A message, the noise and the codes that mend it',
   'Биты': 'Bits', 'Распределения и коды: сколько бит несёт ответ': 'Distributions and codes: how many bits an answer carries',
 });
 
-export const SUBJECTS = [functions, matrices, surfaces, flows, chance, bits, descent];
+export const SUBJECTS = [functions, matrices, surfaces, flows, chance, bits, descent, channel];
