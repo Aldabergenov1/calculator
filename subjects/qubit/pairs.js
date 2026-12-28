@@ -26,7 +26,7 @@ export const pair = { // pair(t, u, v): two balls, each with its half of the pai
   make([t, u = 0, v = 0]) { const J = answers(t, u, v); return { r: half(t), u: ket(u), v: ket(v), J, same: agree(J) }; },
   describe: ({ r, J, same }) => [T`вся пара: 0 бит, половина: ${show(S(r), 4)}`, T`ответы совпадают с вероятностью ${show(same, 4)}, общая информация ${show(I(J), 4)}`],
   draw(plane, { r, u, v, J }, { turn }) {
-    [[-APART, u, first(), 'A'], [APART, v, second(), 'B']].forEach(([x, d, color, name]) => { const here = shifted(plane, [x, 0]); globe(here, turn); axis(here, turn, d, color); arrow(here, turn, r, needed()); plane.tag(name, [x, 1], -46, -6, color); });
+    [[-APART, u, first(), 'A'], [APART, v, second(), 'B']].forEach(([x, d, color, name]) => { const here = shifted(plane, [x, 0]); globe(here, turn); axis(here, turn, d, color); arrow(here, turn, r, needed()); plane.tag(name, [x - 0.85, 0.85], -10, -6, color); });
     J.m.forEach((row, i) => row.forEach((p, j) => {
       const x = 0.62 * (j - 0.5), y = -1.72 - 0.62 * (i - 0.5), side = 0.3 * Math.sqrt(p);
       box(plane, x - 0.3, x + 0.3, y - 0.3, y + 0.3, { color: colors.axis, width: 1 }); box(plane, x - side, x + side, y - side, y + side, { fill: i === j ? needed() : extra(), alpha: 0.45, width: 0 });

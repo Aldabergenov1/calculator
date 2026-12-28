@@ -31,10 +31,10 @@ export function ball(plane, turn, { k = [1, 1, 1], c = [0, 0, 0], color = colors
     draw(false, { alpha: 0.35, dash: [3, 5] }); draw(true, { alpha: 0.8 });
   }
 }
-const POLES = [['|0⟩', [0, 0, 1], -10, -14], ['|1⟩', [0, 0, -1], -10, 16], ['|+⟩', [1, 0, 0], 8, 0], ['|−⟩', [-1, 0, 0], -40, 0]];
+const POLES = [['|0⟩', [0, 0, 1], -36, -12], ['|1⟩', [0, 0, -1], -36, 12], ['|+⟩', [1, 0, 0], 12, 0], ['|−⟩', [-1, 0, 0], -40, 0]];
 export function globe(plane, turn) {
   ball(plane, turn, { fill: colors.label, alpha: 0.05 });
-  for (const [name, at, dx, dy] of POLES) { plane.dot(flat(turn, at), 2.5, colors.label, null); plane.tag(name, flat(turn, at), dx, dy, colors.label); }
+  for (const [name, at, dx, dy] of POLES) { plane.dot(flat(turn, at), 2.5, colors.label, null); plane.tag(name, flat(turn, at.map((x, k) => (k < 2 ? 1.08 : 1) * x)), dx, dy, colors.label); }
 }
 export function arrow(plane, turn, r, color, { name, width = 3.5 } = {}) {
   const tip = flat(turn, r);
