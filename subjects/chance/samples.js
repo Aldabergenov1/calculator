@@ -21,7 +21,7 @@ const SAMPLE = {
     whole(1, 2000, n);
     if (!isHidden(value)) throw new Error(T`Нужна случайная величина, например X = die(6)`);
     const name = hash(label);
-    return many((world) => Array.from({ length: n }, (_, j) => inWorld(value, world.copy(name, j))), [value], { value, n, label });
+    return many((world) => world.list?.(value, name, n) ?? Array.from({ length: n }, (_, j) => inWorld(value, world.copy(name, j))), [value], { value, n, label });
   },
 };
 const RESAMPLE = { // as many numbers as in the data, each taken at random from all of them
