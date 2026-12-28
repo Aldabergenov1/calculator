@@ -309,9 +309,9 @@ function ofNormals(parts, given) {
   const root = rootOf(given.map(aboutOne)), forms = [...parts, root].map(formOf), about = given.map(aboutOne);
   if (!root || !forms.every(({ terms }) => [...terms.keys()].every((t) => t.law?.family === 'normal'))) return null;
   const c = forms.at(-1), dot = (f, g) => [...f.terms].reduce((s, [t, k]) => s + k * (g.terms.get(t) ?? 0) * t.law.s ** 2, 0), center = (f) => [...f.terms].reduce((s, [t, k]) => s + k * t.law.m, f.c), v = dot(c, c), m = center(c), law = normalLaw(m, Math.sqrt(v));
-  const { value: [cm, cv] } = asSource(root, law, () => { const { value: [x, xx], ...rest } = means([root], about, (z) => [z - m, (z - m) ** 2]); return { value: [x, xx - x * x], ...rest }; });
+  const { value: [cm, cv], exact } = asSource(root, law, () => { const { value: [x, xx], ...rest } = means([root], about, (z) => [z - m, (z - m) ** 2]); return { value: [x, xx - x * x], ...rest }; });
   const by = forms.slice(0, -1).map((f) => dot(f, c) / v), mid = forms.slice(0, -1).map((f, i) => center(f) + by[i] * cm), cov = (i, j) => dot(forms[i], forms[j]) + by[i] * by[j] * (cv - v);
-  return { mean: { value: mid[0], exact: true }, joint: parts.length > 1 && { value: [mid[0], mid[1], cov(0, 0), cov(1, 1), cov(0, 1)], exact: true } };
+  return { mean: { value: mid[0], exact }, joint: parts.length > 1 && { value: [mid[0], mid[1], cov(0, 0), cov(1, 1), cov(0, 1)], exact } };
 }
 
 // ---------- laws ----------
@@ -330,7 +330,7 @@ function anyLaw(value, given) {
   const split = groupsOf([value], given), mine = split?.groups.filter((g) => isHidden(g.parts[0])) ?? [];
   if (split && (mine.length > 1 || (mine.length === 1 && mine[0].parts[0] !== value && (split.constants[0] !== 0 || single(mine[0].parts[0]))))) {
     split.groups.forEach((g) => { if (!isHidden(g.parts[0])) possible(g.given); });
-    const law = sumOf(split.constants[0], mine.map(({ parts: [part], given: here }) => { const one = !here.length && single(part), own = one ? lawOf(one[0]) : anyLaw(part, here); return own && (one ? shifted(own, one[1], 0) : own); }));
+    const law = sumOf(split.constants[0], mine.map(({ parts: [part], given: here }) => { const one = single(part), own = one ? lawOf(one[0], here) : anyLaw(part, here); return own && (one ? shifted(own, one[1], 0) : own); }));
     if (law) return law;
   }
   const without = split && !split.groups.some((g) => isHidden(g.parts[0]) && g.given.length); // the conditions concern other sources
@@ -480,8 +480,11 @@ function weighed(value, given) {
   return cellLaw(a, h, masses.map((p) => p / all));
 }
 const lawIn2 = (s, known) => { const law = lawIn(s, { known }); known.set(s.label, law.pick(0.5, 0.5)); return law; };
+/** Values that differ only in the last digits, like 1/3 reached by two sums, are one value. */
 function pointsOf(list) {
-  const points = list.map(([x, p]) => ({ x, p })).sort((a, b) => a.x - b.x), m = points.reduce((s, { x, p }) => s + x * p, 0);
+  const points = [], all = list.map(([x, p]) => ({ x, p })).sort((a, b) => a.x - b.x), step = 1e-10 * Math.max(...all.map(({ x }) => Math.abs(x)));
+  for (const q of all) { const last = points.at(-1); if (last && q.x - last.x <= step) { last.p += q.p; last.x = +(step * Math.round(last.x / step)).toPrecision(10); } else points.push(q); }
+  const m = points.reduce((s, { x, p }) => s + x * p, 0);
   return { points, mean: m, sd: Math.sqrt(points.reduce((s, { x, p }) => s + p * (x - m) ** 2, 0)) };
 }
 

@@ -17,6 +17,12 @@ export function trialsOf({ value, given = [], event }, options, n) {
   const seed = seedOf(options), xs = outcomes(value, seed, n), conditions = given.map((g) => outcomes(g, seed, n)), marks = event && outcomes(event, seed, n);
   return xs.map((x, k) => ({ x, trial: k + 1, marked: Boolean(marks?.[k]) })).filter((_, k) => conditions.every((c) => c[k]));
 }
+/** The value of a law next to x: what an experiment gives may differ from it in the last digits. */
+function nearest(points, x) {
+  let a = 0, b = points.length - 1;
+  while (b - a > 1) { const m = (a + b) >> 1; if (points[m].x <= x) a = m; else b = m; }
+  return Math.abs(points[a].x - x) <= Math.abs(points[b].x - x) ? points[a].x : points[b].x;
+}
 const gapOf = (xs) => { let gap = 1; for (let k = 1; k < xs.length; k++) gap = Math.min(gap, xs[k] - xs[k - 1]); return gap; };
 /** 1, 2 or 5 times a power of ten, not less than x. */
 const nice = (x) => { const p = 10 ** Math.floor(Math.log10(x)); return p * [1, 2, 5, 10].find((m) => m * p >= x * (1 - 1e-9)); };
@@ -38,7 +44,7 @@ export const hist = { // hist(X), hist(X, A) with an event marked, hist(X, 0.5) 
     const trials = trialsOf(shape, options, shownOf({ options, s }, shape.value, ...shape.given)), n = trials.length, { law, event, value } = shape, few = shape.width !== undefined ? false : law ? Boolean(law.points) : new Set(trials.slice(0, 400).map((t) => t.x)).size < 41;
     const box = (a, b, from, to, alpha, fill = thrown()) => plane.line([[a, from], [a, to], [b, to], [b, from]], { closed: true, fill, width: 0, alpha });
     const columns = new Map(), wide = few ? 0 : shape.width ?? nice((6 * (law?.sd < Infinity ? law.sd : 1)) / 28);
-    for (const { x, marked } of trials) { const key = few ? +x.toPrecision(12) : Math.floor(x / wide + 1e-9), c = columns.get(key) || { all: 0, marked: 0 }; c.all++; c.marked += marked; columns.set(key, c); }
+    for (const { x, marked } of trials) { const key = few ? (law ? nearest(law.points, x) : +x.toPrecision(12)) : Math.floor(x / wide + 1e-9), c = columns.get(key) || { all: 0, marked: 0 }; c.all++; c.marked += marked; columns.set(key, c); }
     if (!few) {
       const [x0, x1] = plane.bounds, unit = n * wide, gap = Math.min(1, 0.06 * (wide / plane.view.scale)) * plane.view.scale;
       const curve = law && !law.points && options.exact ? Array.from({ length: Math.ceil(plane.w / 1.5) + 1 }, (_, k) => { const x = x0 + ((x1 - x0) * k) / Math.ceil(plane.w / 1.5); return [x, law.pdf(x)]; }) : [], inside = eventAt(event, value);

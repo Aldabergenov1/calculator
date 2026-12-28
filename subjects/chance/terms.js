@@ -145,6 +145,6 @@ export function rootOf(values) {
 /** Does something while a node is a source with a law of its own. */
 export function asSource(node, law, work) {
   const own = { ...node }, label = '#root';
-  Object.assign(node, { label, law, args: [], of: [], inside: undefined, lawOf: undefined, at: (world) => world.known.get(label) });
+  Object.assign(node, { label, law, args: [], of: [], inside: undefined, lawOf: undefined, at: (world) => (world.known ? world.known.get(label) : own.at(world)) });
   try { return work(); } finally { for (const key of Object.keys(node)) if (!(key in own)) delete node[key]; Object.assign(node, own); }
 }

@@ -260,3 +260,10 @@ test('the harness of a course works with this mode', () => {
   assert.equal(checkAnswer({ answer: '1/6' }, 'P(1 = 1)').status, 'error');
   assert.equal(checkAnswer({ answer: '1/6' }, '0.1667').status, 'right');
 });
+
+test('one value reached by several sums is one column, conditions on a normal value do not break its law', () => {
+  const signs = ['A', 'B', 'C', 'D', 'F', 'G'].map((n) => `${n} = 2 coin(0.5) - 1`), third = lawOf(last(...signs, 'T = (3 A + B + 4 C + 2 D + 5 F - G)/6').value).points;
+  assert.equal(third.length, 17); third.forEach(({ x }, k) => near(x, (k - 8) / 3, 1e-9)); near(third.reduce((s, { p }) => s + p, 0), 1);
+  const items = build('G = coin(0.3)', 'X = normal(4 G, 1)', 'A = G = 1').items, given = lawOf(items[1].value, [items[2].value]); near(given.mean, 4, 1e-9); near(given.sd, 1, 1e-9);
+  assert.ok(Math.abs(last('C = normal(0, 1)', 'X = C + normal(0, 1)/2', 'Y = C + normal(0, 1)/2', 'corr(X, Y | -0.1 < C < 0.1)').value - 0.0132) < 0.002);
+});
