@@ -1,0 +1,171 @@
+// Learning: numbers known by hand, the perceptron on the four points of the lesson, thrown samples that depend on the seed alone.
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { harness } from './harness.mjs';
+import { isHidden } from '../engine/values.js';
+import { across, current } from '../subjects/learn/sample.js';
+import { proof, train } from '../subjects/learn/perceptron.js';
+
+const { last, scene, close } = harness('learn'), value = (...rows) => last(...rows).value, refuses = (rows, why) => assert.match(scene(rows).items.at(-1).error ?? '', why, rows.at(-1));
+const FOUR = 'D = data(yes((2, 1), (0, 3)), no((3, 0), (1, -1)))';
+
+test('a sample is typed as points or as a table', () => {
+  assert.deepEqual(value('a = (2, 1)', 'data(yes(a, (0, 3)), no((3, 0)))').m, [[2, 1, 1], [0, 3, 1], [3, 0, -1]]);
+  assert.deepEqual(value('[2, 1, 1; 3, 0, -1]').m, value('data(yes((2, 1)), no((3, 0)))').m);
+  refuses(['D = [1, 2, 3; 4, 5, 6]', 'Ein((0, 1, 1), D)'], /двумя классами/);
+});
+
+test('a line, its score and its errors', () => {
+  const w = value('through((0, 0), (1, 1))'); // the left side of the way is up
+  assert.deepEqual(w, [0, -1, 1]);
+  close(value('g = through((0, -1), (2, 3))', '(score(g, (0, -1)), score(g, (2, 3)))'), [0, 0], 'points of the line');
+  assert.ok(value('score(through((0, 0), (1, 0)), (0, 1))') > 0);
+  assert.equal(value(FOUR, 'wrong((0, 0, 1), D)'), 1); // y = 0 is not an answer
+  assert.equal(value(FOUR, 'Ein((0, 0, 0), D)'), 1);
+  assert.equal(value(FOUR, 'Ein((1, -1, 2), D)'), 0);
+  refuses(['through((1, 1), (1, 1))'], /разные/); refuses(['side((1, 2))'], /три веса/);
+});
+
+test('the error in the world is an area', () => {
+  close(value('Eout((0, 1, 0), (0, 0, 1))'), 0.5, 'perpendicular lines');
+  close(value('Eout((0, 1, 0), (0, -1, 0))'), 1, 'opposite answers'); close(value('Eout((1, 2, 3), (2, 4, 6))'), 0, 'the same line');
+  close(value('Eout((0, 1, 0), (-1, 1, 0))'), 1 / 8, 'a strip of the width 1'); close(value('Eout((0, 1, 0), (0, 1, -1))'), 1 / 8 + 1 / 8, 'two triangles');
+  close(value('Eout((0, 1, 0), (-1, 1, 0), 0.1)'), 0.9 / 8 + 0.1 * 7 / 8, 'with noise');
+  close(value('Eout((0, 1, 0), (-1, 1, 0), 0.5)'), 0.5, 'a coin'); close(value('Eout((0, 0, 0), (0, 1, 0))'), 1, 'no weights');
+});
+
+test('the perceptron on four points', () => {
+  const D = value(FOUR), { path, done } = train(D);
+  assert.deepEqual([path.length - 1, path.at(-1), done], [7, [1, -1, 4], true]);
+  assert.equal(value(FOUR, 'corrections(D)'), 7); assert.deepEqual(value(FOUR, 'perceptron(D, 1)'), [1, 2, 1]); assert.deepEqual(value(FOUR, 'perceptron(D, 50)'), [1, -1, 4]);
+  const bound = proof(D, [1, -1, 2]);
+  close(bound.rho, 1, 'ρ'); close(bound.most, 60, 'R² = 10, |f|² = 6');
+  path.forEach((w, t) => { const along = w[0] - w[1] + 2 * w[2]; assert.ok(along >= t * bound.rho - 1e-9 && along <= bound.radius * bound.size * Math.sqrt(t) + 1e-9); });
+  const cross = 'D = data(yes((1, 1), (-1, -1)), no((1, -1), (-1, 1)))';
+  refuses([cross, 'corrections(D)'], /не закончил/); refuses([FOUR, 'race(D, (0, 0, 1))'], /сама ошибается/);
+});
+
+test('thrown samples: the seed decides, a longer sample continues a shorter one', () => {
+  const at = (rows, seed) => current(value(...rows), { seed }), f = 'f = (0.5, 1, -1)';
+  assert.ok(isHidden(value(f, 'D = classes(20, f)')));
+  const [a, b] = [at([f, 'D = classes(20, f)'], 3), at([f, 'D = classes(50, f)'], 3)];
+  assert.deepEqual(a.m, b.m.slice(0, 20)); assert.notDeepEqual(a.m, at([f, 'D = classes(20, f)'], 4).m);
+  assert.ok(b.m.every(([x, y, answer]) => Math.abs(x) <= 4 && Math.abs(y) <= 4 && answer === (0.5 + x - y > 0 ? 1 : -1)));
+  const rows = [f, 'D = classes(20, f)', 'g = perceptron(D, 3000)'], errors = across(value(...rows, 'Ein(g, D)'), {}, 50);
+  assert.ok(errors.every((e) => e === 0));
+  const mean = (row) => across(value(f, row), {}, 400).reduce((s, x) => s + x, 0) / 400;
+  assert.ok(Math.abs(mean('Ein(f, classes(50, f, 0.1))') - 0.1) < 0.01, 'noise is the error of the best rule');
+  assert.ok(Math.abs(mean('Ein((0, 1, 0), classes(50, f))') - value(f, 'Eout((0, 1, 0), f)')) < 0.01, 'the error on a sample is around the error in the world');
+  refuses([f, 'classes(0, f)'], /целое/); refuses(['classes(20, classes(5, (0, 1, 1)))'], /числами/);
+});
+
+const mean = (n, ...rows) => across(value(...rows), {}, n).reduce((s, x) => s + x, 0) / n;
+
+test('regression: a fit by hand, two errors and the number of weights', () => {
+  const five = 'D = [-2, 4; -1, 3; 0, 0; 1, 0; 2, 8]';
+  close(value(five, 'poly(D, 2)'), [0, 0.5, 1.5], 'parabola', 1e-9); close(value(five, 'value(poly(D, 4), 3)'), 29, 'through all five', 1e-9); close(value(five, 'Ein(poly(D, 4), D)'), 0, 'no misses', 1e-9);
+  refuses([five, 'poly(D, 5)'], /Данных мало/);
+  close(value('Eworld(x^2, (1, 0), 0.5)'), 0.25 + 256 / 5 - 2 * 16 / 3 + 1, 'an integral by hand', 1e-8);
+  const rows = ['D = around(1 + x/2, 20, 1)', 'c = poly(D, 4)'];
+  assert.ok(Math.abs(mean(600, ...rows, 'Ein(c, D)') - 0.75) < 0.03); assert.ok(Math.abs(mean(600, ...rows, 'Eagain(1 + x/2, c, D, 1)') - 1.25) < 0.03);
+});
+
+test('logistic regression: slope, minimum, separable points', () => {
+  close(value('slope((0, 0), [-1, 0; 1, 1; 2, 1])'), [-1 / 6, -2 / 3], 'by hand'); refuses(['logistic([-1, 0; 1, 1; 2, 1])'], /разделимы/);
+  const Q = 'Q = [-2, 0; -1, 0; 0, 1; 1, 0; 2, 1]';
+  close(value(Q, 'slope(logistic(Q), Q)'), [0, 0], 'the slope at the minimum', 1e-8); close(value(Q, 'downhill(Q, 5000, 1)'), value(Q, 'logistic(Q)'), 'descent comes there too', 1e-6);
+  close(value('prob((0, 1, 1), (1, 1))'), 1 / (1 + Math.exp(-2)), 'probability');
+  const ring = 'D = data(yes((2, 0), (0, 2), (-2, 0), (0, -2), (1, 1)), no((0, 0), (0.5, 0), (0, 0.5), (1.2, 1)))'; assert.equal(value(ring, 'squares(D, 2)').length, 6);
+});
+
+test('losses are above the error 0/1', () => {
+  const { shape } = last('losses(-1)'); assert.equal(shape.m, -1);
+  const said = harness('learn').subject.describe(last('losses(-1)'), null, {}).join(' '); for (const part of ['2', '4', '1.895']) assert.ok(said.includes(part), said);
+});
+
+test('boundaries of the second degree', () => {
+  assert.ok(Math.abs(value('Eout((-4, 0, 0, 1, 0, 1), (1, 0, 0))') - Math.PI / 16) < 1e-3); assert.equal(value('score((-4, 0, 0, 1, 0, 1), (1, 1))'), -2);
+  const xor = 'D = data(yes((1, 0), (0, 1)), no((0, 0), (1, 1)))'; assert.equal(value(xor, 'wrong(perceptron(D, 3000, 2), D)'), 0);
+  assert.equal(value('D = data(yes((2, 1), (0, 3), (2, -1)), no((3, 0), (1, -1)))', 'wrong(pocket(D, 50), D)'), 1);
+});
+
+test('many classes and generalized linear models', () => {
+  close(value('softmax((2, 1, 0))'), [0.6652409558, 0.2447284711, 0.0900305732], 'shares', 1e-8);
+  const three = 'T = data(kind(1, (2, 1), (3, 1)), kind(2, (-2, 1), (-3, 2)), kind(3, (0, -2), (0, -3)))'; assert.equal(value(three, 'misses(multi(T), T)'), 0);
+  assert.deepEqual(value('pull(3, (0, 0), [0, 0; 1, 2; 2, 7])'), [6, 13]);
+  const P = 'P = [0, 0; 1, 2; 2, 7]'; close(value(P, 'glm(1, P)'), value(P, 'poly(P, 1)'), 'the normal law is least squares', 1e-9); close(value(P, 'pull(3, glm(3, P), P)'), [0, 0], 'no pull at the best weights', 1e-7);
+  const Q = 'Q = [-2, 0; -1, 0; 0, 1; 1, 0; 2, 1]'; close(value(Q, 'glm(2, Q)'), value(Q, 'logistic(Q)'), 'a coin is logistic regression', 1e-7);
+  const m = mean(300, 'Ein(1, counts(1, 50))'); assert.ok(Math.abs(m - 1) < 0.05, `the variance of a counter with the mean 1: ${m}`);
+});
+
+test('colorings: counts of points by hand and growth functions', () => {
+  assert.equal(value('colorings(3, (0, 0), (1, 0), (0, 1))'), 8); assert.equal(value('colorings(3, (0, 0), (1, 0), (2, 0))'), 6); // three points on a line
+  for (const four of ['(0, 0), (1, 0), (0, 1), (1, 1.1)', '(0, 0), (4, 0), (0, 4), (1, 1.2)']) assert.equal(value(`colorings(3, ${four})`), 14);
+  assert.equal(value('colorings(3, (0, 3), (3, 1), (2, -2), (-2, -2), (-3, 1))'), 22); assert.equal(value('growth(3, 5)'), 22);
+  assert.equal(value('colorings(1, (0, 0), (1, 0), (2, 0), (3, 0))'), 5); assert.equal(value('colorings(2, (0, 0), (1, 0), (2, 0), (3, 0))'), 11); assert.equal(value('growth(2, 10)'), 56);
+  assert.equal(value('colorings(4, (0, 2), (2, 0), (0, -2), (-2, 0))'), 16); assert.equal(value('colorings(4, (0, 2), (2, 0), (0, -2), (-2, 0), (0, 0))'), 16 + 5); // all with the middle point in, and with it out only the empty one and the single points
+  assert.equal(value('colorings(5, (0, 3), (3, 1), (2, -2), (-2, -2), (-3, 1))'), 32); refuses(['growth(4, 3)'], /прямоугольник/); refuses(['colorings(3, (0, 0), (0, 0))'], /разными/);
+  assert.equal(value('sauer(10, 2)'), 56); assert.equal(last('longest(4, 3)').shape.list.length, 11);
+});
+
+test('the bound of Vapnik and Chervonenkis', () => {
+  close(value('vcbar(100, 1, 0.1)'), Math.sqrt(0.08 * Math.log(8040)), 'a hundred examples', 1e-9); assert.ok(Math.abs(value('vcneed(3, 0.1, 0.1)') - 29300) < 30);
+});
+
+test('bias and variance: two points of a parabola', () => {
+  const by = (k) => harness('learn').subject.describe(last('f(x) = x^2/16', 'D = around(f, 2, 0)', `swarm(f, poly(D, ${k}))`), null, {}).join(' ').replaceAll('−', '-').match(/\d+\.?\d*/g).map(Number);
+  const [b0, v0] = by(0), [b1, v1] = by(1); // by hand: 4/45 and 2/45 for a constant, 1/5 and 1/3 for a line
+  for (const [x, y] of [[b0, 4 / 45], [v0, 2 / 45], [b1, 1 / 5], [v1, 1 / 3]]) assert.ok(Math.abs(x - y) < 0.025, `${x} ${y}`);
+});
+
+test('learning curves: exact means', () => {
+  const at = (n) => last(`school(1 + x/2, 4, 1, ${n})`).shape.here; close(at(20).inside, 0.75, 'on the sample', 1e-9); assert.ok(at(20).outside > 1.25 && at(20).outside < 1.45); assert.ok(at(1000).outside < 1.01);
+  const bent = last('school(x^2/16, 1, 0, 1000)').shape.here; assert.ok(Math.abs(bent.outside - 4 / 45) < 1e-3, 'a line never learns a parabola');
+});
+
+test('functions that agree with the examples', () => {
+  const { shape } = last('worlds((0, 1, 1, 0, 1, 0, 0, 1), 5, (0, 1, 1, 0, 1, 1, 1, 1))');
+  assert.deepEqual([shape.count, [...shape.hits].sort()], [8, [0, 1, 1, 1, 2, 2, 2, 3]]);
+  refuses(['worlds((0, 1, 2, 0), 2, (0, 1, 1, 0))'], /нулей/); refuses(['worlds((0, 1, 1, 0), 9, (0, 1, 1, 0))'], /целое/);
+});
+
+test('a threshold and the price of errors', () => {
+  close(value('risk(0.5, 1)'), 0.5, 'a coin'); close(value('risk((x + 4)/8, 0)'), 0.25, 'two triangles', 1e-5);
+  const best = (a, b) => { let least = Infinity, t = 0; for (let k = -40; k <= 40; k++) { const r = value(`risk((x + 4)/8, ${k / 10}, ${a}, ${b})`); if (r < least) [least, t] = [r, k / 10]; } return t; };
+  assert.equal(best(1, 1), 0); assert.equal(best(1, 3), -2); assert.equal(best(3, 1), 2); // p = a/(a + b)
+  refuses(['choice(x, 0)'], /от 0 до 1/); refuses(['choice(0.5, 0, -1, 1)'], /отрицательной/);
+});
+
+test('penalties: one weight by hand, two weights, what is left of them', () => {
+  const P = 'P = [-4, -3; 0, 0; 4, 3]'; // the feature x/4 is −1, 0, 1: the weight is 6/(2 + λ) with squares and (6 − λ/2)/2 with absolute values
+  close(value(P, 'dot(ridge(P, 1, 1), (0, 4))'), 2); close(value(P, 'dot(lasso(P, 1, 4), (0, 4))'), 2, 'absolute values', 1e-7); close(value(P, 'dot(lasso(P, 1, 12), (0, 4))'), 0, 'gone', 1e-7);
+  close(value(P, 'freedom(P, 1, 1)'), 1 + 2 / 3); close(value(P, 'freedom(P, 1, 0)'), 2); close(value(P, 'dot(early(P, 1, 500), (0, 4))'), 3, 'long enough', 1e-6);
+  close(value('shrunk((2, 1), (1, 2), 1, 1)'), [1.5, 0.75]); close(value('shrunk((2, 1), (1, 2), 1, 2)'), [1, 2 / 3]); close(value('shrunk((0.4, -3), (1, 1), 1, 1)'), [0, -2.5]);
+  const R = 'R = [-3, 1; -1, 2; 0, -1; 2, 0.5; 3, 3]', at = (w, l, q) => { const rows = [[-3, 1], [-1, 2], [0, -1], [2, 0.5], [3, 3]]; return rows.reduce((s, [x, y]) => s + (w[0] + w[1] * x + w[2] * x * x - y) ** 2, 0) + l * (Math.abs(4 * w[1]) ** q + Math.abs(16 * w[2]) ** q); };
+  for (const [name, q] of [['ridge', 2], ['lasso', 1]]) { const w = value(R, `${name}(R, 2, 0.7)`), low = at(w, 0.7, q); for (const j of [0, 1, 2]) for (const d of [-0.01, 0.01]) assert.ok(at(w.map((x, i) => x + (i === j ? d : 0)), 0.7, q) >= low - 1e-9, `${name}: the bottom`); }
+  refuses(['P = [1, 2; 2, 3]', 'ridge(P, 1, -1)'], /не меньше нуля/); refuses(['valley((1, 1), (1, 1), 1, 3)'], /Степень/);
+});
+
+test('parts and cross-validation: five points by hand', () => {
+  const P = 'P = [1, 2; 2, 4; 3, 5; 4, 4; 5, 6]'; assert.equal(value(P, 'part(P, 2, 5)').m.length, 1); assert.equal(value(P, 'without(P, 1, 2)').m.length, 2); close(value(P, 'take(P, 2, 3)'), { m: [[2, 4], [3, 5]] });
+  const h = [0.6, 0.3, 0.2, 0.3, 0.6]; // the shortcut e/(1 − h)
+  const xs = [1, 2, 3, 4, 5], ys = [2, 4, 5, 4, 6], b = xs.reduce((s, x, i) => s + (x - 3) * ys[i], 0) / 10, a = 4.2 - 3 * b; close(value(P, 'Ecv(P, 1, 5)'), xs.reduce((s, x, i) => s + ((ys[i] - a - b * x) / (1 - h[i])) ** 2, 0) / 5);
+  close(value(P, 'Ecv(P, 0, 5)'), ys.reduce((s, y) => s + ((y - 4.2) / 0.8) ** 2, 0) / 5); assert.equal(value(P, 'place(Ecv(P, t, 5), 0, 2)'), 1); close(value(P, 'least(Ecv(P, t, 5), 0, 1)'), value(P, 'Ecv(P, 1, 5)'));
+  refuses([P, 'Ecv(P, 1, 6)'], /Частей/);
+});
+
+test('errors against t, more weights than examples, another world', () => {
+  const text = (...rows) => [].concat(harness('learn').subject.describe(last(...rows), null, {})).join(' ');
+  assert.match(text('S = around(sin(x), 30, 0.3)', 'outside(Eworld(sin(x), poly(S, t), 0.3), 0, 7)'), /t = [35]/); assert.match(text('inside((t - 2)^2 + 1, 0, 5)'), /t = 2: 1/);
+  close(value('P = [-4, 1; 0, 2; 4, 0]', 'Ein(wide(P, 40), P)'), 0, 'no errors', 1e-9); assert.match(text('P = [-4, 1; 0, 2; 4, 0]', 'wide(P, 40)'), /весов 40/);
+  const far = value('P = [-4, 1; 0, 2; 4, 0]', 'wide(P, 6)'), near = value('P = [-4, 1; 0, 2; 4, 0]', 'wide(P, 7)'); assert.ok(Math.hypot(...near) <= Math.hypot(...far) + 1e-12, 'with more weights the shortest answer is not longer');
+  close(value('P = [0, 0; 1, 1; 2, 0]', 'weigh(1, P, 1)'), value('P = [0, 0; 1, 1; 2, 0]', 'poly(P, 1)')); close(value('P = [0, 0; 1, 1; 2, 0]', 'weigh((x - 2)^2, P, 1)'), [0, 1], 'the last example is not counted', 1e-9);
+  assert.ok(+text('peek(40, 200, 5)').match(/выборкам ([\d.]+)/)[1] < 0.25); assert.ok(+text('honest(40, 200, 5)').match(/выборкам ([\d.]+)/)[1] > 0.46);
+});
+
+test('the glued page: every name that a module takes from another one is there', async () => {
+  const { readdirSync, readFileSync } = await import('node:fs'), root = new URL('../subjects/learn/', import.meta.url), text = (file) => readFileSync(new URL(file, root), 'utf8');
+  for (const file of readdirSync(root)) for (const [, list, from] of text(file).matchAll(/^import \{([^}]+)\} from '(.+?)';$/gm)) { // bundle.mjs sees only the first name after "export const"
+    const code = text(from); for (const name of list.split(',').map((x) => x.trim().split(' as ')[0])) assert.match(code, new RegExp(`^export (const|function|class) ${name}\\b`, 'm'), `${file}: ${name} from ${from}`);
+  }
+});
