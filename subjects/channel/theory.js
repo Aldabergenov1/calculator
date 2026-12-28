@@ -47,7 +47,7 @@ export const clouds = { // clouds(f, R, n): how far what is received lies from t
   make([f, R, n]) { noiseOf(f); if (!(number(R) >= 0 && R <= 1)) throw new Error(T`Скорость лежит от 0 до 1`); whole(4, 2000, n); return { f, R, n, all: distances(n, R, f), miss: randomCode(n, R, f) }; },
   describe: ({ f, R, n, miss }) => [T`пропускная способность: ${show(1 - H(f), 4)}, слов: 2^${show(n * R, 4)}`, T`ошибка не больше ${show(miss, 3)}`],
   draw(plane, { all, n }) {
-    const most = Math.max(...all.map((x) => Math.max(x.true, x.other))), wide = 1 / (n + 1), shape = (key) => all.flatMap((x, k) => [[k * wide, x[key] / most], [(k + 1) * wide, x[key] / most]]);
+    const wide = 1 / (n + 1), shape = (key) => { const most = Math.max(...all.map((x) => x[key])); return all.flatMap((x, k) => [[k * wide, x[key] / most], [(k + 1) * wide, x[key] / most]]); }; // each curve is raised to one: a narrow one would hide the other
     plane.line([[0, 0], [1, 0]], { color: colors.axis, width: 1.5 });
     for (const x of [0, 0.25, 0.5, 0.75, 1]) put(plane, String(x), [x, -13 * plane.scaleY], Infinity, colors.label, 14);
     for (const [key, color] of [['other', extra()], ['true', needed()]]) { plane.line([[0, 0], ...shape(key), [1, 0]], { closed: true, fill: color, alpha: 0.4, width: 0 }); plane.line(shape(key), { color, width: 2 }); }
