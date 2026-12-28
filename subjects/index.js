@@ -8,6 +8,7 @@ import { subject as flows } from './flows/subject.js';
 import { subject as chance } from './chance/subject.js';
 import { subject as bits } from './bits/subject.js';
 import { subject as channel } from './channel/subject.js';
+import { subject as qubit } from './qubit/subject.js';
 
 addTranslations({
   'Чертёж': 'Sketch', 'Режим': 'Mode',
@@ -17,7 +18,8 @@ addTranslations({
   'Траектории': 'Trajectories', 'Дифференциальные уравнения: поле и его траектории': 'Differential equations: a field and its trajectories',
   'Случай': 'Chance', 'События и случайные величины: точный ответ и тысяча опытов': 'Events and random values: the exact answer and a thousand experiments',
   'Канал': 'Channel', 'Сообщение, помехи и коды, которые их исправляют': 'A message, the noise and the codes that mend it',
+  'Кубит': 'Qubit', 'Состояния кубита, измерения, запутанность и квантовые каналы': 'States of a qubit, measurements, entanglement and quantum channels',
   'Биты': 'Bits', 'Распределения и коды: сколько бит несёт ответ': 'Distributions and codes: how many bits an answer carries',
 });
 
-export const SUBJECTS = [functions, matrices, surfaces, flows, chance, bits, descent, channel];
+export const SUBJECTS = [functions, matrices, surfaces, flows, chance, bits, descent, channel, qubit];
