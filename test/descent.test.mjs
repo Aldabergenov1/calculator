@@ -95,3 +95,14 @@ test('corners: supporting slopes, the proximal step, sparse solutions', () => {
   const wide = 'f(x, y) = (x^2 + 30y^2)/2 - 3x', end = (row) => { const { f: g, path } = last(wide, row).shape; return g(...path.at(-1)); }; assert.ok(end('fista(f, 1, (-2, 2), 1/30, 60)') < end('ista(f, 1, (-2, 2), 1/30, 60)'));
   const { path } = last('u(x) = |x|', 'descend(u, 1.03, 0.1, 60)').shape; assert.ok(path.slice(-6).every(([x]) => Math.abs(x) < 0.11) && Math.abs(path.at(-1)[0]) > 0.01); assert.ok(Math.abs(last('u(x) = |x|', 'melt(u, 1.03, 0.5, 900)').shape.path.at(-1)[0]) < 0.02);
 });
+
+test('noise: the same seed, the spread near the bottom, steps of their own', () => {
+  const ends = last('cloud((x^2 + y^2)/2, (3, 0), 0.1, 1, 200, 300)').shape.all.map((w) => w.at(-1)[0]), mid = ends.reduce((a, b) => a + b) / 300, v = ends.reduce((s, x) => s + (x - mid) ** 2, 0) / 300;
+  assert.ok(Math.abs(v - 1 / 19) < 0.012 && Math.abs(mid) < 0.05, `${v}, ${mid}`); close(value('spread(0.1, 1, 1)'), 1 / 19, 'the formula');
+  const path = (row) => last(row).shape.path; assert.deepEqual(path('sgd(x^2 + y^2, (1, 2), 0.1, 1, 9, 5)'), path('sgd(x^2 + y^2, (1, 2), 0.1, 1, 9, 5)')); assert.notDeepEqual(path('sgd(x^2 + y^2, (1, 2), 0.1, 1, 9, 5)'), path('sgd(x^2 + y^2, (1, 2), 0.1, 1, 9, 6)'));
+  close(path('sgd(x^2 + y^2, (1, 2), 0.1, 0, 3, 1)').at(-1), [0.512, 1.024], 'without noise', 1e-6);
+  for (const k of [1, 1000]) close(path(`adam(${k}(x^2 + 50y^2), (-3, 1), 0.1, 1)`)[1], [-2.9, 0.9], 'the first step of Adam', 1e-5);
+  close(path('adagrad(3x + 4y, (0, 0), 0.5, 2)').at(-1), [-0.5 - 0.5 / Math.SQRT2, -0.5 - 0.5 / Math.SQRT2], 'AdaGrad', 1e-6);
+  const D = 'D = [0, 1; 1, 2; 2, 4; 3, 4; 4, 7]'; close(last(D, 'votes(D, (1, 1))').shape.whole, value(D, 'grad(miss(D, (x, y)), (1, 1))').map((x) => -x), 'the mean pull is minus the gradient', 1e-5);
+  close(last(D, 'learn(D, (0, 0), 0.02, 5, 1, 1)').shape.path[1], value(D, 'after(miss(D, (x, y)), (0, 0), 0.02, 1)'), 'the full batch is the plain descent', 1e-6);
+});

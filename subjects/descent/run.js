@@ -100,9 +100,9 @@ export const RUN = {
 };
 
 export const errorPanel = {
-  label: 'Ошибка', title: 'Насколько метод ещё выше дна: по горизонтали шаги, по вертикали десятичный логарифм', when: (items) => items.some((it) => isWay(it) && it.shape.path.length > 1),
+  label: 'Ошибка', title: 'Насколько метод ещё выше дна: по горизонтали шаги, по вертикали десятичный логарифм', when: (items) => items.some((it) => isWay(it) && !it.shape.swarm && it.shape.path.length > 1),
   draw(plane, { items, s }) {
-    const ways = waysOf(items);
+    const ways = waysOf(items).filter((it) => !it.shape.swarm);
     if (!ways.length) return { empty: T`Напиши descend(f, p, 0.1, 30), и здесь появится ошибка по шагам.` };
     const longest = longestOf(items), lg = (e) => (e > 1e-15 ? Math.log10(e) : -15), all = ways.map((it) => errorsOf(it.shape).map(lg)), flat = all.flat();
     const high = Math.min(8, Math.max(...flat)) + 0.4, low = Math.max(-15, Math.min(high - 2.5, Math.min(...flat))) - 0.4, scale = (1.16 * longest) / plane.w;

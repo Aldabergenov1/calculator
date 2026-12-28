@@ -87,4 +87,12 @@ export const EN = addTranslations({
   'сдвиг к нулю на 1, ближние становятся нулём': 'a shift towards zero by 1, those that are closer become zero',
   'спуск для f(x, y) + 1·(|x| + |y|): шаг по градиенту f и сдвиг к нулю; второй с инерцией': 'descent for f(x, y) + 1·(|x| + |y|): a step along the gradient of f and a shift towards zero; the second one has momentum',
   'самая низкая точка f(x, y) + 1·(|x| + |y|) и её путь при всех ценах': 'the lowest point of f(x, y) + 1·(|x| + |y|) and its way for all prices',
+
+  'в конце: среднее {}, дисперсии {}': 'at the end: mean {}, variances {}', 'все {}, батч {}': 'all {}, batch {}', 'среднее {}': 'mean {}',
+  'спуск с шумом: шаг 0.1, отклонение шума 2, 60 шагов, зерно 1': 'descent with noise: the step 0.1, the deviation of the noise 2, 60 steps, the seed 1',
+  'то же, а шаг тает как 0.1/(1 + k/10)': 'the same, and the step melts as 0.1/(1 + k/10)', 'сто таких спусков сразу, точки после одного числа шагов': 'a hundred such descents at once, the points after the same number of steps',
+  'дисперсия у дна 2x²/2 при шаге 0.1 и шуме 1': 'the variance near the bottom of 2x²/2 with the step 0.1 and the noise 1',
+  'шаг, свой для каждой координаты; последние два числа — шум и зерно': 'a step of its own for every coordinate; the last two numbers are the noise and the seed',
+  'куда тянет каждая точка таблицы D; среднее всех и случайного батча из 4': 'where every point of the table D pulls; the mean of all and of a random batch of 4',
+  'спуск по батчам из 4 точек подгоняет прямую y = kx + b, p = (k, b)': 'descent by batches of 4 points fits the line y = kx + b, p = (k, b)',
 });

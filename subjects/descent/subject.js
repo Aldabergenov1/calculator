@@ -6,7 +6,7 @@ import { isVector, show } from '../../engine/values.js';
 import { drawMap, isLand } from '../surfaces/relief.js';
 import { drawLand } from '../surfaces/standing.js';
 import { LAND, sectionPanel } from '../surfaces/land.js';
-import { EXTREMA } from '../surfaces/extrema.js';
+import { EXTREMA, dataPanel } from '../surfaces/extrema.js';
 import { body } from '../surfaces/vector.js';
 import { CONVEX, drawChord, landOf, landRow } from './convex.js';
 import { RUN, errorPanel, isWay } from './run.js';
@@ -15,12 +15,13 @@ import { LINE, drawLines, isLine } from './line.js';
 import { LIMITS } from './limits.js';
 import { DUAL, dualPanel, pricePanel } from './dual.js';
 import { CORNERS, routePanel } from './corners.js';
+import { NOISE } from './noise.js';
 import { EXAMPLES } from './examples.js';
 import { GUIDE } from './guide.js';
 import './i18n.js';
 
-const { region, hull, ...convex } = CONVEX.shapes, { level, segment, slice, tangent, gradient } = LAND.shapes, { taylor, normal, critical } = EXTREMA.shapes, { grad, height } = LAND.functions;
-const shapes = { region, hull, level, segment, slice, ...LINE.shapes, ...CORNERS.shapes, tangent, taylor, ...BOWL.shapes, normal, ...DUAL.shapes, ...LIMITS.shapes, ...convex, ...RUN.shapes, critical, gradient }; // in the order of drawing
+const { region, hull, ...convex } = CONVEX.shapes, { level, segment, slice, tangent, gradient } = LAND.shapes, { taylor, normal, critical, fit } = EXTREMA.shapes, { grad, height } = LAND.functions;
+const shapes = { region, hull, level, segment, slice, ...LINE.shapes, ...CORNERS.shapes, tangent, taylor, ...BOWL.shapes, normal, ...DUAL.shapes, ...LIMITS.shapes, fit, ...NOISE.shapes, ...convex, ...RUN.shapes, critical, gradient }; // in the order of drawing
 
 const isPoint = (it) => isVector(it.value) && it.value.length === 2;
 /** What is blue: the land, and among graphs the one called f. */
@@ -40,7 +41,7 @@ export const subject = {
   language: {
     shapes,
     graph: { name: 'z', of: ['x', 'y'] },
-    functions: { grad, height, hessian: EXTREMA.functions.hessian, ...CONVEX.functions, ...RUN.functions, ...BOWL.functions, ...LINE.functions, ...LIMITS.functions, ...DUAL.functions, ...CORNERS.functions },
+    functions: { grad, height, hessian: EXTREMA.functions.hessian, ...CONVEX.functions, ...RUN.functions, ...BOWL.functions, ...LINE.functions, ...LIMITS.functions, ...DUAL.functions, ...CORNERS.functions, ...NOISE.functions },
   },
   examples: EXAMPLES,
   guide: GUIDE,
@@ -58,7 +59,7 @@ export const subject = {
     for (const it of items) if (isPoint(it) && it.kind === 'value') { plane.dot(it.value, 5, it.color); if (it.name) plane.tag(it.name, it.value); }
     return { runs: tr(items.some(isWay) ? 'Скатиться' : ofType(items, 'chord').length ? 'Пройти' : '') };
   },
-  panels: { surface: surfacePanel, section: cutPanel, error: errorPanel, step: stepPanel, dual: dualPanel, pairs: pricePanel, route: routePanel },
+  panels: { surface: surfacePanel, section: cutPanel, error: errorPanel, step: stepPanel, dual: dualPanel, pairs: pricePanel, route: routePanel, data: dataPanel },
   draws: (it) => Boolean(it.shape) || isLand(it) || isLine(it) || isPoint(it),
   colorOf: (it) => (isMain(it) ? body() : undefined),
   readout(z, { items }) {
