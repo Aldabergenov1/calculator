@@ -36,8 +36,8 @@ export function layer(name, plane, key, paint) {
 
 /** Heights over the visible part of the plane and the levels to be drawn. */
 function survey(plane, f) {
-  const cell = plane.rough ? 12 : 8, grid = sample(f, plane.bounds, Math.ceil(plane.w / cell), Math.ceil(plane.h / cell)), range = mainRange(grid.z);
-  return { grid, low: range[0], high: range[1] > range[0] ? range[1] : range[0] + 1, step: levelStep(range) };
+  const cell = plane.rough ? 12 : 8, grid = sample(f, plane.bounds, Math.ceil(plane.w / cell), Math.ceil(plane.h / cell)), [low, top] = mainRange(grid.z), high = top > low ? top : low + 1; // a flat land: levels of its zero range would be countless
+  return { grid, low, high, step: levelStep([low, high]) };
 }
 
 let sheet = null; // small canvas for the tints

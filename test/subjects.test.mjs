@@ -119,3 +119,9 @@ test('every interface string has a translation', () => {
   const page = read('../index.html').replace(/<(\w+)[^>]*data-raw[^>]*>[^<]*<\/\1>/g, '');
   for (const m of [...page.matchAll(/>([^<>]+)</g), ...page.matchAll(/(?:title|aria-label)="([^"]+)"/g)]) known(m[1].trim(), 'index.html');
 });
+
+test('a land of one height is drawn at once', () => { // its range is zero, and steps between levels must not be
+  const surfaces = SUBJECTS.find((s) => s.id === 'surfaces'), from = performance.now();
+  for (const rows of [['f(x, y) = 1'], ['f(x, y) = 0', 'sweepy(f, y, 2 - y, 0, 1)']]) drawAll(surfaces, rows);
+  assert.ok(performance.now() - from < 5000);
+});
