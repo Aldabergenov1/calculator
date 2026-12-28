@@ -1,5 +1,5 @@
 /** Scenes of the list in the header. title and hint are translated in i18n.js; the rest is a scene, see load() in engine/workbench.js. */
-const BESIDE = { x: 0.58, y: 0, size: 1.65 };
+const BESIDE = { x: 0.62, y: 0, size: 1.8 };
 export const EXAMPLES = [
   { title: 'Спросить кубит', hint: 'Двигай углы состояния t и вопроса u. Сто опытов складываются в два столбика.', rows: [['t = 60', 0, 180, 1], ['u = 0', 0, 180, 1], 'a = ket(t deg)', 'd = ket(u deg)', 'measure(a, d)'], ...BESIDE },
   { title: 'Смесь двух состояний', hint: 'Двигай p. Чем ближе точка к центру, тем больше площадь столбиков.', rows: [['p = 0.5', 0, 1, 0.01], ['t = 90', 0, 180, 1], 'a = ket(0)', 'b = ket(t deg)', 'mixture(p, a, b)'], ...BESIDE },
