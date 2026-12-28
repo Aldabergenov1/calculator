@@ -169,3 +169,12 @@ test('the glued page: every name that a module takes from another one is there',
     const code = text(from); for (const name of list.split(',').map((x) => x.trim().split(' as ')[0])) assert.match(code, new RegExp(`^export (const|function|class) ${name}\\b`, 'm'), `${file}: ${name} from ${from}`);
   }
 });
+
+test('a classifier: four parts, order of the scores, calibration, one number in many samples', () => {
+  close(value('precision(0.01, 0.9, 0.05)'), 9 / 58.5); close(value('fmeasure(0.5, 1)'), 2 / 3); refuses(['precision(0.1, 0, 0)'], /Никто/);
+  const Q = 'Q = [5, 1; 4, 0; 3, 1; 2, 1; 1, 0]'; close(value(Q, 'avgprec(Q)'), (1 + 2 / 3 + 3 / 4) / 3); close(value(Q, 'auc(Q)'), 4 / 6); close(value('Q = [1, 1; 1, 0]', 'auc(Q)'), 0.5, 'equal scores');
+  const text = (...rows) => [].concat(harness('learn').subject.describe(last(...rows), null, {})).join(' '); assert.match(text(Q, 'prcurve(Q, 2.5)'), /полнота 0.667, точность 0.667/); assert.match(text(Q, 'prcurve(Q, 9)'), /никто не отмечен/);
+  close(value('B = [0, 1; 0, 0; 1, 1; 1, 1]', 'ece(0.5 + x/4, B, 10)'), 0.125); close(value('B = [0, 1; 0, 0; 1, 1; 1, 1]', 'brier(0.5 + x/4, B)'), (0.25 + 0.25 + 2 * 0.0625) / 4);
+  close(value('tvalue((0.02, 0.01, 0.03, 0, 0.04))'), 0.02 / (Math.sqrt(0.001 / 4) / Math.sqrt(5)));
+  const spread = +text('C = classes(100, (0, 1, 1), 0.1)', 'samples(Ein((0, 1, 1), C))').match(/разброс ([\d.]+)/)[1]; assert.ok(Math.abs(spread - 0.03) < 0.004, `${spread}`); refuses(['samples(0.5)'], /зависит от выборки/);
+});

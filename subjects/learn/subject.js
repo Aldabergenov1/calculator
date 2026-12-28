@@ -10,6 +10,7 @@
 //   swarm.js       one model on many samples: bias, variance, learning curves
 //   tame.js        penalties and early stopping                            folds.js    held-out parts, cross-validation, errors against anything
 //   wide.js        more weights than examples                              drift.js    another world, choosing by looking at everything
+//   metrics.js     four parts of the answers, precision and recall, calibration, one number in many samples
 //   solve.js       least squares and linear systems
 import { T, tr } from '../../engine/i18n.js';
 import { ofType, paint } from '../../engine/figures.js';
@@ -29,11 +30,12 @@ import { TAME, paths, valley } from './tame.js';
 import { FOLDS, average, fresh, inside, outside } from './folds.js';
 import { WIDE } from './wide.js';
 import { DRIFT } from './drift.js';
+import { METRICS, calibration, confusion, prcurve, samples } from './metrics.js';
 import { EXAMPLES } from './examples.js';
 import { GUIDE } from './guide.js';
 import './i18n.js';
 
-const shapes = { areas, ...LINEAR_SHAPES, ...LINE_SHAPES, ...PERCEPTRON_SHAPES, choice, worlds, paint: painted, longest, rise, swarm, school, graph, link, valley, paths, average, inside, outside, fresh, ...CURVE_SHAPES }; // in the order of drawing
+const shapes = { areas, ...LINEAR_SHAPES, ...LINE_SHAPES, ...PERCEPTRON_SHAPES, choice, worlds, paint: painted, longest, rise, swarm, school, graph, link, valley, paths, average, inside, outside, fresh, confusion, prcurve, calibration, samples, ...CURVE_SHAPES }; // in the order of drawing
 const SAMPLES = 100; // for "on average": the learned thing is trained anew on every one of them
 
 const isSample = (v) => isClasses(v) || isGroups(v) || isTable(v), isPoint = (v) => isVector(v) && v.length === 2;
@@ -50,7 +52,7 @@ function told(value, options) {
 
 export const subject = {
   id: 'learn', label: 'Обучение', title: 'Выборка, модель и две её ошибки: на примерах и в мире', layout: 'beside',
-  language: { shapes, functions: { ...SAMPLE, ...LINES, ...PERCEPTRON, ...NOISE, ...CURVES, ...LINEAR, ...GROUPS, ...GLM, ...PAINT, ...TAME, ...FOLDS, ...WIDE, ...DRIFT } },
+  language: { shapes, functions: { ...SAMPLE, ...LINES, ...PERCEPTRON, ...NOISE, ...CURVES, ...LINEAR, ...GROUPS, ...GLM, ...PAINT, ...TAME, ...FOLDS, ...WIDE, ...DRIFT, ...METRICS } },
   examples: EXAMPLES,
   guide: GUIDE,
   sample: 'D = classes(20, (0, 1, 1))',
@@ -71,7 +73,7 @@ export const subject = {
     if (!ofType(items, 'worlds', 'longest').length) plane.axes();
     paint(plane, shapes, now, 'under');
     paint(plane, shapes, now);
-    if (!ofType(items, 'inside', 'outside', 'average', 'paths').length) for (const it of items) { const D = current(it.value, options); if (isSample(D)) { plane.fade = it.fade; drawSample(plane, D); } }
+    if (!ofType(items, 'inside', 'outside', 'average', 'paths', 'prcurve', 'calibration', 'samples').length) for (const it of items) { const D = current(it.value, options); if (isSample(D)) { plane.fade = it.fade; drawSample(plane, D); } }
     plane.fade = 1;
     paint(plane, shapes, now, 'over');
     return { runs: tr(ofType(items, 'learning').length ? 'Учить' : ofType(items, 'paint').length ? 'Перебирать' : '') };
