@@ -71,7 +71,7 @@ export function heavy(f, start, h, b, n) {
 export function nesterov(f, start, h, b, n) {
   let before = start;
   const ahead = [];
-  return { ...walkOn(start, n, (p, k) => { const y = add(p, add(p, before, -1), b ?? k / (k + 3)); ahead.push(y); before = p; return add(y, slope(f, y), -h); }), ahead };
+  return { ...walkOn(start, n, (p, k) => { const y = add(p, add(p, before, -1), b ?? Math.max(0, k - 1) / (k + 2)); ahead.push(y); before = p; return add(y, slope(f, y), -h); }), ahead };
 }
 
 /** Newton: the share t of the way to the bottom of the bowl that agrees with f up to the second derivatives. models[k]: the matrix of that bowl. */
