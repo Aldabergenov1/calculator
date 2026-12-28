@@ -42,7 +42,7 @@ const steps = (n) => { if (!Number.isInteger(number(n)) || n < 0 || n > 20000) t
 export const LINEAR = {
   sigma: { args: 1, f: (s) => sigma(number(s)) },
   prob: { args: 2, f: (w, p) => sigma(isNumber(p) ? w.reduceRight((s, v) => s * p + v, 0) : scoreAt(weights(w), ...p)) },
-  logistic: { args: [1, 2], f: remember((D, q = 1) => logistic(designOf(D, degree(q)))) },
+  logistic: { args: [1, 3], f: remember((D, q = 1, l = 0) => { if (!(number(l) >= 0)) throw new Error(T`Множитель штрафа не меньше нуля`); return logistic(designOf(D, degree(q)), l); }) },
   loss: { args: 2, f: (w, D) => lossOf(designFor(w, D), w) },
   slope: { args: 2, f: (w, D) => slopeOf(designFor(w, D), w) },
   downhill: { // n steps of gradient descent from zero weights

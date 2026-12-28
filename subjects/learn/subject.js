@@ -11,6 +11,7 @@
 //   tame.js        penalties and early stopping                            folds.js    held-out parts, cross-validation, errors against anything
 //   wide.js        more weights than examples                              drift.js    another world, choosing by looking at everything
 //   metrics.js     four parts of the answers, precision and recall, calibration, one number in many samples
+//   neighbors.js   the k nearest, many features                            portraits.js every class by its center and spread: lda, qda, naive
 //   solve.js       least squares and linear systems
 import { T, tr } from '../../engine/i18n.js';
 import { ofType, paint } from '../../engine/figures.js';
@@ -31,11 +32,13 @@ import { FOLDS, average, fresh, inside, outside } from './folds.js';
 import { WIDE } from './wide.js';
 import { DRIFT } from './drift.js';
 import { METRICS, calibration, confusion, prcurve, samples } from './metrics.js';
+import { NEIGHBORS, asked } from './neighbors.js';
+import { PORTRAITS, bells } from './portraits.js';
 import { EXAMPLES } from './examples.js';
 import { GUIDE } from './guide.js';
 import './i18n.js';
 
-const shapes = { areas, ...LINEAR_SHAPES, ...LINE_SHAPES, ...PERCEPTRON_SHAPES, choice, worlds, paint: painted, longest, rise, swarm, school, graph, link, valley, paths, average, inside, outside, fresh, confusion, prcurve, calibration, samples, ...CURVE_SHAPES }; // in the order of drawing
+const shapes = { areas, asked, bells, ...LINEAR_SHAPES, ...LINE_SHAPES, ...PERCEPTRON_SHAPES, choice, worlds, paint: painted, longest, rise, swarm, school, graph, link, valley, paths, average, inside, outside, fresh, confusion, prcurve, calibration, samples, ...CURVE_SHAPES }; // in the order of drawing
 const SAMPLES = 100; // for "on average": the learned thing is trained anew on every one of them
 
 const isSample = (v) => isClasses(v) || isGroups(v) || isTable(v), isPoint = (v) => isVector(v) && v.length === 2;
@@ -52,7 +55,7 @@ function told(value, options) {
 
 export const subject = {
   id: 'learn', label: 'Обучение', title: 'Выборка, модель и две её ошибки: на примерах и в мире', layout: 'beside',
-  language: { shapes, functions: { ...SAMPLE, ...LINES, ...PERCEPTRON, ...NOISE, ...CURVES, ...LINEAR, ...GROUPS, ...GLM, ...PAINT, ...TAME, ...FOLDS, ...WIDE, ...DRIFT, ...METRICS } },
+  language: { shapes, functions: { ...SAMPLE, ...LINES, ...PERCEPTRON, ...NOISE, ...CURVES, ...LINEAR, ...GROUPS, ...GLM, ...PAINT, ...TAME, ...FOLDS, ...WIDE, ...DRIFT, ...METRICS, ...NEIGHBORS, ...PORTRAITS } },
   examples: EXAMPLES,
   guide: GUIDE,
   sample: 'D = classes(20, (0, 1, 1))',

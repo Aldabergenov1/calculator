@@ -178,3 +178,21 @@ test('a classifier: four parts, order of the scores, calibration, one number in 
   close(value('tvalue((0.02, 0.01, 0.03, 0, 0.04))'), 0.02 / (Math.sqrt(0.001 / 4) / Math.sqrt(5)));
   const spread = +text('C = classes(100, (0, 1, 1), 0.1)', 'samples(Ein((0, 1, 1), C))').match(/разброс ([\d.]+)/)[1]; assert.ok(Math.abs(spread - 0.03) < 0.004, `${spread}`); refuses(['samples(0.5)'], /зависит от выборки/);
 });
+
+test('neighbours: votes by hand, a line, three classes, many features', () => {
+  const D = 'D = data(yes((1, 0), (0, 2), (-1, -1)), no((2, 2), (3, 1)))'; assert.equal(value(D, 'score(knn(D, 3), (2, 1))'), -1); assert.equal(value(D, 'Ein(knn(D, 1), D)'), 0); assert.equal(value(D, 'score(knn(D, 5), (9, 9))'), 1); assert.ok(value(D, 'score(knn(D, 2), (2, 0))') !== 0, 'an even vote');
+  close(value('D = [0, 1; 1, 3; 2, 2; 4, 6; 5, 7]', 'value(knn(D, 2), 3)'), 4); assert.equal(value('D = data(kind(1, (0, 0), (1, 0)), kind(2, (5, 5), (5, 4)), kind(3, (-5, 5), (-5, 4)))', 'misses(knn(D, 2), D)'), 0); refuses([D, 'knn(D, 6)'], /Соседей/);
+  // the quick choice of the nearest against plain sorting
+  const pts = Array.from({ length: 60 }, (_, i) => [Math.sin(i * 7.1) * 4, Math.cos(i * 3.3) * 4, i % 3 ? 1 : -1]), S = `D = [${pts.map((p) => p.map((x) => x.toFixed(6)).join(', ')).join('; ')}]`;
+  for (const k of [1, 5, 17, 41]) for (const q of [[0, 0], [2.5, -1], [-3, 3]]) assert.equal(Math.sign(value(S, `score(knn(D, ${k}), (${q}))`)), Math.sign([...pts].sort((a, b) => Math.hypot(a[0] - q[0], a[1] - q[1]) - Math.hypot(b[0] - q[0], b[1] - q[1])).slice(0, k).reduce((s, p) => s + p[2], 0)));
+  const mean = (row) => +[].concat(harness('learn').subject.describe(last(row), null, {})).join(' ').match(/выборкам ([\d.]+)/)[1]; assert.ok(mean('nearfar(100, 2)') < 0.1 && mean('nearfar(100, 100)') > 0.7); assert.ok(mean('drowned(100, 2, 5)') < 0.1 && mean('drowned(100, 40, 5)') > 0.25);
+});
+
+test('portraits of classes: centers, spreads and shares by hand', () => {
+  const square = (x, y) => `(${x + 1}, ${y}), (${x - 1}, ${y}), (${x}, ${y + 1}), (${x}, ${y - 1})`, D = `D = data(yes(${square(2, 0)}), no(${square(-2, 0)}))`; // the spread is 1/2 along both axes
+  close(value(D, 'lda(D)'), [0, 8, 0]); close(value(D, 'qda(D)'), [0, 8, 0, 0, 0, 0]); close(value(D, 'naive(D)'), [0, 8, 0, 0, 0, 0]);
+  const more = value(`D = data(yes(${square(2, 0)}), no(${square(-2, 0)}, ${square(-2, 0)}))`, 'lda(D)'); close(more, [-Math.log(2), 8, 0]);
+  close(value(D.replace('data(', 'data(kind(3, (0, 5), (1, 6), (0, 7)), ').replace('yes(', 'kind(1, ').replace('no(', 'kind(2, '), 'misses(qda(D), D)'), 0);
+  refuses(['D = data(yes((0, 0), (1, 1)), no((5, 5), (6, 6)))', 'qda(D)'], /на одной прямой/); refuses(['blobs(9, 0.5, (0, 0), [1, 2; 2, 1], (1, 1), [1, 0; 0, 1])'], /ковариаций/);
+  const B = harness('learn').subject.describe(last('E = blobs(4000, 0.25, (1, 2), [1, 0.6; 0.6, 2], (0, 0), [1, 0; 0, 1])'), null, {}); assert.match([B].flat().join(), /\+1: 1000/);
+});

@@ -40,7 +40,7 @@ export const LINES = {
     args: [2, 3],
     f(g, f, noise = 0) {
       if (!(number(noise) >= 0 && noise <= 1)) throw new Error(T`Доля лежит от 0 до 1`);
-      const share = weights(g).length + weights(f).length > 6 ? shareOf((x, y) => scoreAt(g, x, y) * scoreAt(f, x, y) <= 0) : apart(g, f);
+      const share = weights(g).score || g.length + weights(f).length > 6 ? shareOf((x, y) => scoreAt(g, x, y) * scoreAt(f, x, y) <= 0, g.score ? 40 : 120) : apart(g, f);
       return share + noise * (1 - 2 * share);
     },
   },
@@ -54,7 +54,7 @@ function lineIn(plane, w) {
   return { foot, points: [[foot[0] - u[0], foot[1] - u[1]], [foot[0] + u[0], foot[1] + u[1]]], along: [a, b].map((x) => x / Math.sqrt(n)) };
 }
 export function drawSide(plane, w, { color = seen(), width = 3, dash, tint = 0.13, alpha = 1 } = {}) {
-  if (w.length > 3) { drawScore(plane, (x, y) => scoreAt(w, x, y), { color, width, dash, tint, alpha }); return null; }
+  if (w.score || w.length > 3) { drawScore(plane, (x, y) => scoreAt(w, x, y), { color, width, dash, tint, alpha }); return null; }
   const line = lineIn(plane, w);
   if (tint && !isZero(w)) { const part = clip(box(plane.bounds), w); if (part.length) plane.line(part, { closed: true, fill: color, width: 0, alpha: tint }); }
   if (line) plane.line(line.points, { color, width, dash, alpha });
@@ -64,7 +64,7 @@ export function drawSide(plane, w, { color = seen(), width = 3, dash, tint = 0.1
 export function ringWrong(plane, w, { items, options }) {
   for (const it of items) { const D = current(it.value, options); if (isClasses(D)) for (const e of D.m) if (isWrong(w, e)) plane.dot(e, D.m.length > 40 ? 9 : 13, 'transparent', mistake(), 2.6); }
 }
-const show3 = (w) => (isHidden(w) ? w : weights(w));
+const show3 = (w) => (isHidden(w) || w?.score ? w : weights(w));
 
 export const LINE_SHAPES = {
   target: { // the rule of the world, and the square from which the inputs come
@@ -81,13 +81,13 @@ export const LINE_SHAPES = {
     args: 1, color: seen, fixed: true,
     make([w]) {
       show3(w);
-      const n = isHidden(w) || w.length > 3 ? 0 : w[1] ** 2 + w[2] ** 2;
+      const n = isHidden(w) || w.score || w.length > 3 ? 0 : w[1] ** 2 + w[2] ** 2;
       return { w, handles: n ? [{ arg: 0, part: 0, at: [(-w[0] * w[1]) / n, (-w[0] * w[2]) / n], value: (z) => -(w[1] * z[0] + w[2] * z[1]) }] : [] };
     },
-    describe({ w }) { return isHidden(w) || w.length > 3 || w[1] || w[2] ? [] : [T`прямой нет: оба веса при входах нулевые`]; },
+    describe({ w }) { return isHidden(w) || w.score || w.length > 3 || w[1] || w[2] ? [] : [T`прямой нет: оба веса при входах нулевые`]; },
     under(plane, { w }, now) { const at = current(w, now.options); if (at) drawSide(plane, at); },
     draw(plane, { w }, now) {
-      const at = current(w, now.options), line = at?.length === 3 && lineIn(plane, at);
+      const at = current(w, now.options), line = at?.length === 3 && !at.score && lineIn(plane, at);
       if (line) plane.arrow(line.foot, line.foot.map((x, i) => x + 42 * plane.view.scale * line.along[i]), { color: seen(), width: 2.4 }); // it looks where the answer is +1
     },
     over(plane, { w }, now) { const at = current(w, now.options); if (at) ringWrong(plane, at, now); },

@@ -56,11 +56,12 @@ export function thrown(label, n, row) {
 /** Features of a point up to the degree q: 1, x, y, x², xy, y², x³, … */
 export function featuresOf(x, y, q) { const out = []; for (let d = 0; d <= q; d++) for (let k = 0; k <= d; k++) out.push(x ** (d - k) * y ** k); return out; }
 const DEGREE = { 3: 1, 6: 2, 10: 3, 15: 4, 21: 5, 28: 6 }; // by the number of weights
-export const weights = (w) => { if (!isVector(w) || !(w.length in DEGREE)) throw new Error(T`Нужны три веса: (w₀, w₁, w₂)`); return w; };
+export const weights = (w) => { if (w?.score) return w; if (!isVector(w) || !(w.length in DEGREE)) throw new Error(T`Нужны три веса: (w₀, w₁, w₂)`); return w; };
 export const degreeOf = (w) => DEGREE[w.length];
 export const degree = (q) => { if (!Number.isInteger(number(q)) || q < 1 || q > 6) throw new Error(T`Нужно целое число от ${1} до ${6}`); return q; };
 /** The score w₀ + w₁x + w₂y + w₃x² + w₄xy + w₅y² + …: its sign is the answer. */
 export function scoreAt(w, x, y) {
+  if (w.score) return w.score(x, y); // a model with a rule of its own, see model() in wide.js
   let s = w[0] + w[1] * x + w[2] * y;
   for (let d = 2, at = 3; at < w.length; d++) for (let k = 0; k <= d; k++) s += w[at++] * x ** (d - k) * y ** k;
   return s;

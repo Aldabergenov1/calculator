@@ -7,6 +7,8 @@ import { current, isGroups, mistake, remember } from './sample.js';
 import { drawAreas, tintOf } from './regions.js';
 
 export const groupsOf = (D) => { if (!isGroups(D)) throw new Error(T`Нужны точки с номерами классов: data(kind(1, a), kind(2, b), kind(3, c))`); return D.m; };
+/** Scores of all classes at a point: of a matrix of weights or of a model with a rule of its own. */
+const judge = (W) => (W?.scores ? W.scores : (x, y) => scoresAt(rowsOf(W), x, y));
 const rowsOf = (W) => { if (!isMatrix(W) || W.m[0].length !== 3 || W.m.length < 2) throw new Error(T`Нужна строка из трёх весов для каждого класса`); return W.m; };
 export const shares = (scores) => { const top = Math.max(...scores), e = scores.map((s) => Math.exp(s - top)), sum = e.reduce((a, b) => a + b, 0); return e.map((v) => v / sum); };
 const scoresAt = (W, x, y) => W.map(([a, b, c]) => a + b * x + c * y);
@@ -26,16 +28,16 @@ function train(points, ridge = 2e-3) {
 export const GROUPS = {
   softmax: { args: 1, f: (z) => shares(z) },
   multi: { args: 1, f: remember((D) => matrix(train(groupsOf(D)))) },
-  sharesat: { args: 2, f: (W, p) => shares(scoresAt(rowsOf(W), ...pair(p))) },
-  misses: { args: 2, f: (W, D) => groupsOf(D).filter(([x, y, c]) => largest(scoresAt(rowsOf(W), x, y)) !== c).length },
+  sharesat: { args: 2, f: (W, p) => shares(judge(W)(...pair(p))) },
+  misses: { args: 2, f: (W, D) => groupsOf(D).filter(([x, y, c]) => largest(judge(W)(x, y)) !== c).length },
 };
 export const areas = {
   args: [1, 2], fixed: true,
-  make([W, p]) { if (!isHidden(W)) rowsOf(W); return { W, p: p === undefined ? null : isHidden(p) ? null : pair(p) }; },
-  under(plane, { W }, { options }) { const at = current(W, options); if (at) drawAreas(plane, (x, y) => scoresAt(at.m, x, y), at.m.length); },
+  make([W, p]) { if (!isHidden(W) && !W?.scores) rowsOf(W); return { W, p: p === undefined ? null : isHidden(p) ? null : pair(p) }; },
+  under(plane, { W }, { options }) { const at = current(W, options); if (at) drawAreas(plane, judge(at), at.classes ?? at.m.length); },
   over(plane, { W }, { items, options }) {
     const at = current(W, options);
-    if (at) for (const it of items) { const D = current(it.value, options); if (isGroups(D)) for (const e of D.m) if (largest(scoresAt(at.m, e[0], e[1])) !== e[2]) plane.dot(e, D.m.length > 40 ? 9 : 13, 'transparent', mistake(), 2.6); }
+    if (at) for (const it of items) { const D = current(it.value, options); if (isGroups(D)) for (const e of D.m) if (largest(judge(at)(e[0], e[1])) !== e[2]) plane.dot(e, D.m.length > 40 ? 9 : 13, 'transparent', mistake(), 2.6); }
   },
 };
 export const sharesPanel = {
@@ -43,7 +45,7 @@ export const sharesPanel = {
   draw(plane, { items, options }) {
     const shape = ofType(items, 'areas').find((s) => s.p), W = shape && current(shape.W, options);
     if (!W) return { empty: T`Напиши areas(W, p), и здесь появятся вероятности классов в точке p.` };
-    const q = shares(scoresAt(W.m, ...shape.p)), scale = (1.25 * q.length) / plane.w;
+    const q = shares(judge(W)(...shape.p)), scale = (1.25 * q.length) / plane.w;
     plane.view = { x: (q.length + 1) / 2, y: 0.46, scale, tall: (plane.h * scale) / 1.35 };
     plane.line([[0, 0], [q.length + 1, 0]], { color: colors.axis, width: 1 });
     plane.ctx.textAlign = 'center'; plane.ctx.textBaseline = 'middle';
