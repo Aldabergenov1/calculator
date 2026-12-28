@@ -7,6 +7,8 @@ import { ask, order } from '../subjects/bits/search.js';
 import { flatness } from '../subjects/bits/columns.js';
 import { groups, wordOf } from '../subjects/bits/codes.js';
 import { cut, price } from '../subjects/bits/streams.js';
+import { bill, cloud, letters, polynomial } from '../subjects/bits/learning.js';
+import { PASSAGE } from '../subjects/bits/texts.js';
 import { roads } from '../subjects/bits/luck.js';
 import { message } from '../subjects/bits/average.js';
 import { harness } from './harness.mjs';
@@ -123,4 +125,22 @@ test('densities and the most uncertain die', () => {
   assert.ok(Math.abs(last('slices(bell(200, 0.5, 0.05))').shape.h - (0.5 * Math.log2(2 * Math.PI * Math.E) + Math.log2(0.05))) < 2e-3); close(last('slices((0, 1, 0, 0))').shape.h, -2, 'a quarter');
   close(value('average(tilted(6, 4.5))'), 4.5, 'mean'); close(value('tilted(6, 4.5)')[5], 0.3474940657740612, 'six'); close(value('H(tilted(6, 3.5))'), Math.log2(6), 'fair'); close(value('average(tilted(10, 1.01))'), 1.01, 'an edge');
   const best = value('H(tilted(6, 4.5))'); for (let k = 0; k < 300; k++) { const raw = Array.from({ length: 6 }, (_, j) => Math.abs(Math.sin(k * 3.7 + j * 1.9)) + 0.01), all = raw.reduce((a, b) => a + b), p = raw.map((x) => x / all), m = p.reduce((a, x, j) => a + (j + 1) * x, 0); if (Math.abs(m - 4.5) < 0.05) assert.ok(H(p) < best + 0.05); }
+});
+
+test('learning: softmax and its gradient, chains, the bound', () => {
+  const p = value('softmax((2, 1, 0))'); close(p.reduce((a, b) => a + b), 1, 'softmax'); close(p[0] / p[1], Math.E, 'ratio'); close(value('softmax((2, 1, 0), 0.5)')[0] / value('softmax((2, 1, 0), 0.5)')[1], Math.E ** 2, 'colder');
+  const loss = (z) => Math.log2(1 / value(`softmax((${z.join(', ')}))`)[1]) * Math.LN2, h = 1e-5, z = [0.3, -0.2, 1.1], law = value(`softmax((${z.join(', ')}))`); z.forEach((_, k) => { const at = (d) => loss(z.map((x, j) => x + (j === k ? d : 0))); assert.ok(Math.abs((at(h) - at(-h)) / (2 * h) - (law[k] - (k === 1))) < 1e-6); });
+  close(value('steady([0.9, 0.1; 0.5, 0.5])'), [5 / 6, 1 / 6], 'shares', 1e-9); close(value('pace([0.9, 0.1; 0.5, 0.5])'), (5 * H(0.1) + 1) / 6, 'pace', 1e-9); close(value('steady([0, 1; 1, 0])'), [0.5, 0.5], 'in circles', 1e-9);
+  close(value('elbo((0.3, 0.1), (0.5, 0.5))'), Math.log2(0.4) - value('KL((0.5, 0.5), (0.75, 0.25))'), 'the gap is a divergence'); close(value('p = (0.2, 0.05, 0.1)', 'elbo(p, posterior(p))'), Math.log2(0.35), 'no gap');
+  const { handles } = last('pull((2, 1, 0), 1)').shape; handles.forEach((g, k) => close(g.value(g.at), [2, 1, 0][k], 'a column at rest', 0.006));
+});
+
+test('a reader with a memory pays less, and the prices are those of a real model', () => {
+  for (const text of Object.values(PASSAGE)) { const mean = [0, 1, 2, 3].map((k) => letters(text, k).reduce((a, b) => a + b) / text.length); assert.ok(text.length > 1000 && /^[a-zа-яё ]+$/.test(text)); assert.ok(mean[0] > mean[1] && mean[1] > mean[2] - 0.1 && mean[0] < 4.7, `${mean}`); }
+  close(letters('aaaa', 0)[0], 0, 'one letter'); assert.ok(letters('abababababab', 1).at(-1) < letters('abababababab', 0).at(-1));
+});
+
+test('the price of a model: polynomials and the degree that is paid for', () => {
+  const line = Array.from({ length: 20 }, (_, k) => [k / 20, 2 + 3 * (k / 20) ** 2]), { f, square } = polynomial(line, 2); assert.ok(square < 1e-20 && Math.abs(f(0.33) - (2 + 3 * 0.33 ** 2)) < 1e-9 && Math.abs(polynomial(line, 9).f(0.5) - 2.75) < 1e-6);
+  let cubic = 0; for (let seed = 1; seed <= 40; seed++) { const points = cloud(40, 0.1, seed), all = Array.from({ length: 10 }, (_, k) => { const b = bill(points, k, 0.1); return b.data + b.model; }); cubic += all.indexOf(Math.min(...all)) === 3; } assert.ok(cubic >= 32, `${cubic} of 40`);
 });
