@@ -196,3 +196,25 @@ test('portraits of classes: centers, spreads and shares by hand', () => {
   refuses(['D = data(yes((0, 0), (1, 1)), no((5, 5), (6, 6)))', 'qda(D)'], /на одной прямой/); refuses(['blobs(9, 0.5, (0, 0), [1, 2; 2, 1], (1, 1), [1, 0; 0, 1])'], /ковариаций/);
   const B = harness('learn').subject.describe(last('E = blobs(4000, 0.25, (1, 2), [1, 0.6; 0.6, 2], (0, 0), [1, 0; 0, 1])'), null, {}); assert.match([B].flat().join(), /\+1: 1000/);
 });
+
+test('a tree: the best cut by trying all of them, pruning, numbers', () => {
+  close(value('gini((4, 1))'), 0.32); close(value('1 - (bits((4, 1)) + bits((1, 4)))/2'), 1 - (0.2 * Math.log2(5) + 0.8 * Math.log2(1.25)));
+  const pts = Array.from({ length: 24 }, (_, i) => [+(Math.sin(i * 5.3) * 4).toFixed(3), +(Math.cos(i * 2.9) * 4).toFixed(3), Math.sin(i * 1.7) > 0.2 ? 1 : -1]), S = `D = [${pts.map((p) => p.join(', ')).join('; ')}]`;
+  const cost = (list) => { const n = list.length, a = list.filter((p) => p[2] > 0).length; return n ? n - (a * a + (n - a) ** 2) / n : 0; }, { tree } = value(S, 'tree(D, 1)'); let best = Infinity; for (const j of [0, 1]) for (const p of pts) best = Math.min(best, cost(pts.filter((q) => q[j] < p[j])) + cost(pts.filter((q) => q[j] >= p[j]))); close(tree.low.cost + tree.high.cost, best, 'the cut', 1e-9);
+  assert.equal(value(S, 'Ein(tree(D, 12), D)'), 0); const whole = value(S, 'leaves(tree(D, 12))'); assert.equal(value(S, 'leaves(pruned(D, 12, 0))') <= whole, true); assert.equal(value(S, 'leaves(pruned(D, 12, 100))'), 1);
+  const paid = (a) => value(S, 'wrong(pruned(D, 12, ' + a + '), D)') + a * value(S, `leaves(pruned(D, 12, ${a}))`); assert.ok(paid(1) <= value(S, 'wrong(tree(D, 2), D)') + value(S, 'leaves(tree(D, 2))') + 1e-9);
+  close(value('D = [0, 1; 1, 1; 2, 5; 3, 6]', 'value(tree(D, 1), 0)'), 1); close(value('D = [0, 1; 1, 1; 2, 5; 3, 6]', 'value(tree(D, 1), 9)'), 5.5); refuses(['D = [0, 1; 1, 1]', 'cuts(poly(D, 1))'], /дерево/);
+});
+
+test('a forest and boosting: three examples by hand, weights, steps', () => {
+  const D = 'D = data(yes((1, 0), (2, 0), (5, 0)), no((3, 0), (4, 0)))'; // the best stump is x < 2.5 and misses the point 5: a fifth
+  close(value(D, 'missof(D, 1)'), 0.2); close(value(D, 'powerof(D, 1)'), 0.5 * Math.log(4)); close(value(D, 'missof(D, 2)'), 2 * 0.125, 'the missed one weighs a half now, the others an eighth each'); assert.equal(value(D, 'wrong(adaboost(D, 3), D)'), 0);
+  const sum = (n) => value(D, `score(adaboost(D, ${n}), (5, 0))`); assert.ok(sum(1) < 0 && sum(3) > 0);
+  const S = 'S = [0, 0; 1, 0; 2, 6; 3, 6]'; close(value(S, 'value(gradboost(S, 1, 0.5, 1), 3)'), 3 + 0.5 * 3); close(value(S, 'value(gradboost(S, 2, 0.5, 1), 3)'), 3 + 1.5 + 0.75); close(value(S, 'value(gradboost(S, 0, 0.5, 1), 3)'), 3);
+  assert.equal(value(D, 'score(forest(D, 5, 3, 1), (1, 0))'), value(D, 'score(forest(D, 5, 3, 1), (1, 0))'), 'the same forest every time');
+  const mean = (...rows) => +[].concat(harness('learn').subject.describe(last(...rows), null, {})).join(' ').match(/выборкам ([\d.]+)/)[1], W = ['f = (3, 0, 0, -1, 0, -1)', 'C = classes(80, f, 0.1)', 'V = classes(100, f, 0.1)'];
+  const [one, wood, out, ada] = ['Ein(tree(C, 8), V)', 'Ein(forest(C, 20, 8, 1), V)', 'oob(C, 20, 8, 1)', 'Ein(adaboost(C, 20), V)'].map((row) => mean(...W, row)); assert.ok(wood < one - 0.02 && Math.abs(out - wood) < 0.05 && ada < one, `${one} ${wood} ${out} ${ada}`);
+  // a longer list must not change the shorter model that is already made
+  { const S5 = `D = data(yes((-2, 2), (-1, 0.5), (0.5, 1.5), (0, -1), (1, 0.2)), no((2.5, 2), (2, -0.5), (3, -2), (-2.5, -2), (1, -2.5)))`, rows = [S5, 'g = adaboost(D, 1)', 'h = adaboost(D, 9)', '(wrong(g, D), wrong(h, D))']; close(value(...rows), [2, 0]); close(value(S5, 'a = forest(D, 1, 3)', 'b = forest(D, 9, 3)', 'score(a, (1, 0.2)) - score(forest(D, 1, 3), (1, 0.2))'), 0); }
+  refuses([D, 'gradboost(D, 5, 2)'], /между 0 и 1/); refuses(['D = data(yes((1, 0)), no((3, 0)))', 'missof(D, 5)'], /не понадобилось/);
+});

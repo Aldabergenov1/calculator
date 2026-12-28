@@ -24,6 +24,16 @@ export function remember(f) {
     return of.get(key);
   };
 }
+/** Things grown one after another, such as trees: next(D, list, …rest) makes one more, null if there are no more. A longer list is a continuation of the kept one. */
+export function series(next) {
+  const kept = new WeakMap();
+  return (D, n, ...rest) => {
+    const of = kept.get(D) ?? new Map(), key = JSON.stringify(rest), list = of.get(key) ?? [];
+    kept.set(D, of); of.set(key, list);
+    while (list.length < n && !list.ended) { const one = next(D, list, ...rest); if (one === null) list.ended = true; else list.push(one); }
+    return list.slice(0, n); // a copy: the kept list will grow
+  };
+}
 /** The value in the sample that is on the screen, or null if there is none, for instance when learning does not end. */
 export function current(value, options) { try { return inWorld(value, worldOf(seedOf(options), 1)); } catch { return null; } }
 /** The values in the samples 1, 2, …, n of this seed. */

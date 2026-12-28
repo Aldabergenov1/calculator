@@ -12,6 +12,7 @@
 //   wide.js        more weights than examples                              drift.js    another world, choosing by looking at everything
 //   metrics.js     four parts of the answers, precision and recall, calibration, one number in many samples
 //   neighbors.js   the k nearest, many features                            portraits.js every class by its center and spread: lda, qda, naive
+//   trees.js       one tree, its cuts and questions, a forest               boost.js     stumps on weighted examples, small trees on what is left
 //   solve.js       least squares and linear systems
 import { T, tr } from '../../engine/i18n.js';
 import { ofType, paint } from '../../engine/figures.js';
@@ -34,11 +35,13 @@ import { DRIFT } from './drift.js';
 import { METRICS, calibration, confusion, prcurve, samples } from './metrics.js';
 import { NEIGHBORS, asked } from './neighbors.js';
 import { PORTRAITS, bells } from './portraits.js';
+import { TREES, cuts, treePanel } from './trees.js';
+import { BOOST, boosting } from './boost.js';
 import { EXAMPLES } from './examples.js';
 import { GUIDE } from './guide.js';
 import './i18n.js';
 
-const shapes = { areas, asked, bells, ...LINEAR_SHAPES, ...LINE_SHAPES, ...PERCEPTRON_SHAPES, choice, worlds, paint: painted, longest, rise, swarm, school, graph, link, valley, paths, average, inside, outside, fresh, confusion, prcurve, calibration, samples, ...CURVE_SHAPES }; // in the order of drawing
+const shapes = { areas, asked, bells, cuts, boosting, ...LINEAR_SHAPES, ...LINE_SHAPES, ...PERCEPTRON_SHAPES, choice, worlds, paint: painted, longest, rise, swarm, school, graph, link, valley, paths, average, inside, outside, fresh, confusion, prcurve, calibration, samples, ...CURVE_SHAPES }; // in the order of drawing
 const SAMPLES = 100; // for "on average": the learned thing is trained anew on every one of them
 
 const isSample = (v) => isClasses(v) || isGroups(v) || isTable(v), isPoint = (v) => isVector(v) && v.length === 2;
@@ -55,7 +58,7 @@ function told(value, options) {
 
 export const subject = {
   id: 'learn', label: 'Обучение', title: 'Выборка, модель и две её ошибки: на примерах и в мире', layout: 'beside',
-  language: { shapes, functions: { ...SAMPLE, ...LINES, ...PERCEPTRON, ...NOISE, ...CURVES, ...LINEAR, ...GROUPS, ...GLM, ...PAINT, ...TAME, ...FOLDS, ...WIDE, ...DRIFT, ...METRICS, ...NEIGHBORS, ...PORTRAITS } },
+  language: { shapes, functions: { ...SAMPLE, ...LINES, ...PERCEPTRON, ...NOISE, ...CURVES, ...LINEAR, ...GROUPS, ...GLM, ...PAINT, ...TAME, ...FOLDS, ...WIDE, ...DRIFT, ...METRICS, ...NEIGHBORS, ...PORTRAITS, ...TREES, ...BOOST } },
   examples: EXAMPLES,
   guide: GUIDE,
   sample: 'D = classes(20, (0, 1, 1))',
@@ -81,7 +84,7 @@ export const subject = {
     paint(plane, shapes, now, 'over');
     return { runs: tr(ofType(items, 'learning').length ? 'Учить' : ofType(items, 'paint').length ? 'Перебирать' : '') };
   },
-  panels: { race: racePanel, hits: hitsPanel, risk: riskPanel, shares: sharesPanel, colorings: paintPanel },
+  panels: { race: racePanel, hits: hitsPanel, risk: riskPanel, shares: sharesPanel, colorings: paintPanel, questions: treePanel },
   readout(z, { items, options }) {
     const at = `(${z.map((v) => show(v, 3)).join(', ')})`, [shape] = ofType(items, 'side'), w = shape && current(shape.w, options);
     return w ? T`${at}  счёт ${show(scoreAt(w, ...z), 3)}` : at;
