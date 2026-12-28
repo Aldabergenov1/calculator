@@ -112,3 +112,15 @@ test('a learning model and phrases', () => {
   assert.deepEqual(cut([1, 0, 1, 1, 0, 1, 0, 1, 0, 0, 0, 1, 0]).map((c) => c.to - c.from), [1, 1, 2, 2, 3, 2, 2]);
   assert.ok(value('zipped(again((0, 1, 1), 300))') < 450 && value('zipped(sample(0.5, 900, 1))') > 900); assert.ok(value('sample(0.1, 1000, 3)').reduce((a, b) => a + b) > 60);
 });
+
+test('two values: joint entropy, what they have in common, a channel twice', () => {
+  const J = 'J = [1/2, 0; 1/4, 1/4]'; close(value(J, 'H(J)'), 1.5, 'joint'); close(value(J, 'H(J) - H(ofY(J))'), 0.6887218755408672, 'given Y'); close(value(J, 'I(J)'), 0.31127812445913283, 'common'); close(value(J, 'I(J) - KL((1/2, 0, 1/4, 1/4), (3/8, 1/8, 3/8, 1/8))'), 0, 'as a divergence');
+  close(value('I(joint((0.5, 0.5), flip(0.1)))'), 1 - H(0.1), 'a channel'); close(last('cascade((0.5, 0.5), flip(0.1), 2)').shape.all[2], 1 - H(0.18), 'twice'); close(value('I(joint((0.5, 0.5), flip(0.1) flip(0.1)))'), 1 - H(0.18), 'a product of tables');
+  close(last('given([0.1, 0.2; 0.3, 0.4])').shape.rest, value('H([0.1, 0.2; 0.3, 0.4]) - H((0.4, 0.6))'), 'the picture'); assert.match(scene(['joint((0.5, 0.5), [1, 1; 0, 1])']).items[0].error, /каждой строке/);
+});
+
+test('densities and the most uncertain die', () => {
+  assert.ok(Math.abs(last('slices(bell(200, 0.5, 0.05))').shape.h - (0.5 * Math.log2(2 * Math.PI * Math.E) + Math.log2(0.05))) < 2e-3); close(last('slices((0, 1, 0, 0))').shape.h, -2, 'a quarter');
+  close(value('average(tilted(6, 4.5))'), 4.5, 'mean'); close(value('tilted(6, 4.5)')[5], 0.3474940657740612, 'six'); close(value('H(tilted(6, 3.5))'), Math.log2(6), 'fair'); close(value('average(tilted(10, 1.01))'), 1.01, 'an edge');
+  const best = value('H(tilted(6, 4.5))'); for (let k = 0; k < 300; k++) { const raw = Array.from({ length: 6 }, (_, j) => Math.abs(Math.sin(k * 3.7 + j * 1.9)) + 0.01), all = raw.reduce((a, b) => a + b), p = raw.map((x) => x / all), m = p.reduce((a, x, j) => a + (j + 1) * x, 0); if (Math.abs(m - 4.5) < 0.05) assert.ok(H(p) < best + 0.05); }
+});

@@ -1,6 +1,6 @@
 // A distribution is a typed vector of probabilities. Everything here is measured in bits.
 import { T } from '../../engine/i18n.js';
-import { isNumber, isVector, number, show } from '../../engine/values.js';
+import { isMatrix, isNumber, isVector, number, show } from '../../engine/values.js';
 
 const LOOSE = 0.0101; // 0.33 typed three times is a distribution too
 /** The vector as probabilities; throws a message if it is not a distribution. */
@@ -17,9 +17,9 @@ export const weight = (p) => (p > 0 && p <= 1 + 1e-12 ? Math.max(0, -Math.log2(p
 /** p log2(1/p), zero for an impossible outcome. */
 const share = (p) => (p > 0 ? -p * Math.log2(p) : 0);
 export const entropy = (law) => law.reduce((sum, p) => sum + share(p), 0);
-/** Entropy of a vector of probabilities, or of a coin if one number is given. */
+/** Entropy of a vector or a table of probabilities, or of a coin if one number is given. */
 export function H(p) {
-  if (!isNumber(p)) return entropy(lawOf(p));
+  if (!isNumber(p)) return entropy(lawOf(isMatrix(p) ? p.m.flat() : p)); // a table of two values is one distribution
   return p < 0 || p > 1 ? NaN : share(p) + share(1 - p);
 }
 
