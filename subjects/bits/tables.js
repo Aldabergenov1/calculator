@@ -90,10 +90,10 @@ export const shares = { // shares(J): the whole entropy as a bar, x takes a part
   make([J]) { const both = entropy(tableOf(J).flat()); if (!both) throw new Error(T`Здесь всё известно заранее, делить нечего`); return { both, HX: entropy(ofX(J)), HY: entropy(ofY(J)), common: I(J) }; },
   describe: ({ both, HX, HY, common }) => [`H(X,Y) = ${show(both, 4)}, H(X) = ${show(HX, 4)}, H(Y) = ${show(HY, 4)}`, `H(X|Y) = ${show(both - HY, 4)}, H(Y|X) = ${show(both - HX, 4)}, I = ${show(common, 4)}`],
   draw(plane, { both, HX, HY, common }) {
-    const a = HX / both, b = 1 - HY / both, unit = 1 / plane.view.scale, bar = (x0, x1, y, color, text, alpha = 0.4) => { if (x1 - x0 < 1e-9) return; box(plane, x0, x1, y - 0.7, y, { fill: color, alpha, width: 0 }); box(plane, x0, x1, y - 0.7, y, { color, width: 2 }); put(plane, text, [(x0 + x1) / 2, y - 0.35], (x1 - x0) * unit + 20, colors.ink, 15); };
-    bar(0, 1, 0, colors.label, `H(X,Y) ${show(both, 3)}`, 0.2);
-    bar(0, a, -1, needed(), `H(X) ${show(HX, 3)}`); bar(b, 1, -2, needed(), `H(Y) ${show(HY, 3)}`);
-    bar(0, b, -3, colors.label, `H(X|Y) ${show(both - HY, 3)}`, 0.2); bar(b, a, -3, extra(), `I ${show(common, 3)}`, 0.5); bar(a, 1, -3, colors.label, `H(Y|X) ${show(both - HX, 3)}`, 0.2);
+    const a = HX / both, b = 1 - HY / both, unit = 1 / plane.view.scale, bar = (x0, x1, y, color, name, value, alpha = 0.4) => { if (x1 - x0 < 1e-9) return; box(plane, x0, x1, y - 0.7, y, { fill: color, alpha, width: 0 }); box(plane, x0, x1, y - 0.7, y, { color, width: 2 }); const room = (x1 - x0) * unit, full = `${name} ${show(value, 3)}`; put(plane, room > 7.5 * full.length ? full : name.length < 3 ? show(value, 2) : name, [(x0 + x1) / 2, y - 0.35], room + 24, colors.ink, room > 60 ? 15 : 12); };
+    bar(0, 1, 0, colors.label, 'H(X,Y)', both, 0.2);
+    bar(0, a, -1, needed(), 'H(X)', HX); bar(b, 1, -2, needed(), 'H(Y)', HY);
+    bar(0, b, -3, colors.label, 'H(X|Y)', both - HY, 0.2); bar(b, a, -3, extra(), 'I', common, 0.5); bar(a, 1, -3, colors.label, 'H(Y|X)', both - HX, 0.2);
     for (const x of [a, b]) plane.line([[x, 0], [x, -3.7]], { color: colors.axis, width: 1, dash: [3, 4] });
   },
 };
@@ -151,7 +151,7 @@ export const faces = { // faces(p): probabilities of 1, 2, …, n as bars on a s
     law.forEach((p, k) => {
       if (nth) { plane.line([[(k + 0.06) * wide, p], [(k + 0.94) * wide, p]], { color, width: 4 }); return; }
       box(plane, (k + 0.06) * wide, (k + 0.94) * wide, 0, p, { fill: color, alpha: 0.4, width: 0 });
-      if (unit > 34) put(plane, show(p, 3), [(k + 0.5) * wide, p + 11 * plane.scaleY], Infinity, colors.ink, 14);
+      if (unit > 30) put(plane, show(p, unit > 44 ? 3 : 2), [(k + 0.5) * wide, p + 11 * plane.scaleY], Infinity, colors.ink, 14);
       if (unit > 12) put(plane, String(k + 1), [(k + 0.5) * wide, -12 * plane.scaleY], Infinity, colors.label, 14);
     });
     const y = -22 * plane.scaleY; plane.line([[at, y], [at - r * plane.view.scale, y - 15 * plane.scaleY], [at + r * plane.view.scale, y - 15 * plane.scaleY]], { closed: true, fill: color, width: 0 });
