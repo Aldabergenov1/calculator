@@ -1,5 +1,6 @@
 // Checks answers and calculator tasks with the same engine that evaluates the rows.
 import { NOTATION, buildScene } from './scene.js';
+import { latin } from './parser.js';
 import { flat, isHidden, same, shapeOf, show } from './values.js';
 import { write } from './write.js';
 import { T } from './i18n.js';
@@ -36,10 +37,41 @@ function refuseWork(n, language) {
 
 const SAMPLES = [0.37, 1.43, -0.71, 2.19, -1.31]; // points for comparing functions, in general position
 
-/** "x = 2" and "31.25%" are understood too: { left: what stands before the sign, body, percent }. */
-function tidy(text) {
-  const [left, right] = sidesOf(text), body = right.trim(), percent = /%$/.test(body);
-  return { left: left.trim(), body: percent ? body.slice(0, -1).trim() : body, percent };
+// ---------- what people type ----------
+
+const DEGREES = /^(.*[\d)π])\s*(?:[°º]|градус\p{L}*|degrees?|deg)$/u;
+const LATIN_UNIT = String.raw`(?:bits?|nats?|dB|Hz|km|cm|mm|kg|min|sec|m|s|h|g|J|N|W|V)`;
+/** A number and after it a unit or any Russian word: 5 бит, 12 м/с, 3 m/s^2. A single е is the number e in the Russian layout. */
+const UNIT = new RegExp(String.raw`^(.*[\d)!π])\s*(?!е$)(?:[а-яё]+|${LATIN_UNIT}(?![\p{L}\p{Nd}]))(?:\^?[23]|[²³])?(?:\s*/\s*(?:[а-яё]+|${LATIN_UNIT})(?:\^?[23]|[²³])?)*\.?$`, 'iu');
+
+/** "x = 2", "x ≈ 0.33", "31.25%", "60°" and "5 bits" are understood: { left: what stands before the sign, body, percent, degrees }. */
+function tidy(text, variable) {
+  const [left, right] = sidesOf(text.replace(/≈/g, '=')), out = { left: left.trim(), body: right.trim().replace(/[.,;]$/, ''), percent: false, degrees: false };
+  if (variable) return out;
+  if (/^[^%]*%$/.test(out.body)) return { ...out, body: out.body.slice(0, -1).trim(), percent: true };
+  const angle = DEGREES.exec(out.body);
+  if (angle && !/[°º]/.test(angle[1])) return { ...out, body: angle[1], degrees: true };
+  return { ...out, body: UNIT.exec(out.body)?.[1] ?? out.body };
+}
+
+/**
+ * How the typed text can be read, the likeliest first. A comma may stand inside a number or between numbers: (0,6; 0,8) has two of them and
+ * (1, 2; 3) three, so the reading that has the expected shape wins. 20 000 is one number, and so is 20,000 if this is the answer.
+ */
+function readings(body, shape, variable) {
+  const own = new Set(['e', 'π', 'pi', ...(variable?.split(',').map((v) => v.trim()) || [])]), single = (name) => own.has(name) || [...name].every((c) => own.has(c));
+  const plain = body
+    .replace(/(?<![\d.,])\d{1,3}(?:[ \u00a0\u2009\u202f]\d{3})+(?!\d)/g, (n) => n.replace(/\D/g, ''))
+    .replace(/[\p{L}_][\p{L}\p{Nd}_]*(?=\()/gu, (name) => (single(latin(name)) ? `${name} ` : name)); // e^x(x + 2) is a product, x is no function here
+  const decimal = plain.replace(/(?<![\d.])(\d+),(\d+)(?![\d.])/g, '$1.$2');
+  const all = shape.includes('x') ? [plain, decimal] : [decimal, plain];
+  if (/^[-−]?\d{1,3}(,\d{3})+(\.\d+)?$/.test(plain)) all.push(plain.replace(/,/g, ''));
+  const signs = (text) => text.replace(/([\d.]+)\s*%/g, '($1/100)').replace(/([\d.]+)\s*[°º]/g, '($1*pi/180)');
+  const list = all.map(signs).flatMap((text) => {
+    if (shape.startsWith('vector')) return /^[([]/.test(text) ? [text] : [`(${text.replace(/:/g, ';')})`, text]; // the brackets are forgotten
+    return [text.replace(/:/g, '/')]; // 2:1
+  });
+  return [...new Set(list)];
 }
 const NAMED = /^[\p{L}_][\p{L}\p{Nd}_]*['’′]*\s*(\(.*\))?$/u; // y, y', f(x), P(X = 3)
 /** C(7, 3), C_7^3, binom(7, 3) */
@@ -51,18 +83,18 @@ const CONSTANT = /(^|[^\p{L}])[CС]($|[^\p{L}(])|(^|[^\p{L}])[CС]e/u;
 const whole = (x) => Math.abs(x - Math.round(x)) < 1e-9 * Math.max(1, Math.abs(x));
 const rounds = (x, right, digits) => right !== 0 && Math.abs(x - +right.toPrecision(digits)) <= 1e-9 * Math.abs(x);
 /**
- * A whole number is expected exactly, up to the noise of a calculation. Another one may be rounded: three significant digits are enough,
- * or three digits after the point if the second significant one has survived.
+ * A whole number is expected exactly, up to the noise of a calculation: a limit equal to 3 is not 3.001. Another one may be rounded: three
+ * significant digits are enough, or three digits after the point if the second significant one has survived.
  */
 function near(x, right) {
   const miss = Math.abs(x - right), size = Math.abs(right);
-  if (whole(right)) return miss <= 2e-3;
+  if (whole(right)) return miss <= 1e-6 * Math.max(1, size);
   return miss <= 2e-3 * size || rounds(x, right, 3) || miss <= Math.min(5e-4, 0.01 * size);
 }
-/** The method is right, and the number is rounded too much. */
+/** The method is right, and the number is rounded too much, or something whole has come out of a rounded calculation. */
 function almost(x, right) {
   const size = Math.abs(right);
-  if (whole(right)) return false;
+  if (whole(right)) return Math.abs(x - right) <= 2e-3;
   return Math.abs(x - right) <= 0.01 * size || rounds(x, right, 2) || (size < 0.1 && rounds(x, right, 1));
 }
 const each = (test, a, b) => { const x = flat(a), y = flat(b); return shapeOf(a) === shapeOf(b) && x.every((v, i) => test(v, y[i])); };
@@ -78,12 +110,13 @@ export function sidesOf(check) {
 export function createChecker(language) {
   const plain = { ...language, graph: undefined, plotter: undefined, equations: undefined, solver: undefined }; // here x + 1 is an answer, right or wrong, and never a graph
   /** own: typed by the reader, not by the author. Returns { given: number, vector, matrix or a function, ast }. */
-  function read(body, variable, own = false) {
+  function read(body, variable, own = false, shape = '') {
     if (!body) throw new Error(T`Введи ответ`);
     const [it] = buildScene([{ id: 0, text: variable ? `answer(${variable}) = ${body}` : body }], plain).items;
     if (own && it.ast) refuseWork(it.ast, language);
     if (own && it.error && CHOOSE.test(body)) throw new Error(T`Число сочетаний посчитай сам. Введи результат`);
     if (own && it.error && variable && CONSTANT.test(body)) throw new Error(T`Постоянную C найди из условия: в ответе её быть не должно`);
+    if (own && it.error) throw new Error(`${it.error.replace(/[.]$/, '')}. ${howTo(shape, variable)}`);
     if (it.error) throw new Error(it.error);
     if (!variable && it.value === undefined) throw new Error(T`Нужно значение, а не фигура`);
     if (isHidden(it.value)) throw new Error(T`Нужно значение, а не фигура`);
@@ -92,6 +125,29 @@ export function createChecker(language) {
   const author = (text, variable) => read(tidy(text).body, variable).given;
   const equal = (given, expected, variable) => (variable ? SAMPLES.every((x) => same(given(x), expected(x), 1e-6)) : each(near, given, expected));
 
+  /** One reading of the answer: { status, say, shown, rank }; the reading with the least rank is taken. */
+  function judge(spec, right, body, { left, percent, degrees }) {
+    let shown = '';
+    try {
+      const { variable } = spec, all = read(body, variable, true, shapeOf(right));
+      let { given } = all;
+      if (variable) SAMPLES.forEach((x) => given(x));
+      if (!variable && shapeOf(given) !== shapeOf(right)) return { status: 'error', say: T`Ответ другого вида: ожидается ${kind(right)}`, shown, rank: 4 };
+      shown = variable ? write(all.ast) : show(given, flat(given).every(whole) ? 15 : 7) + (percent ? ' %' : degrees ? '°' : '');
+      const factor = percent ? 0.01 : degrees ? Math.PI / 180 : 0; // the question may be about a share or about per cent, about degrees or radians
+      if (factor && typeof given === 'number' && !equal(given, right)) { if (percent || each((x, y) => near(x, y) || almost(x, y), given * factor, right)) given *= factor; }
+      if (equal(given, right, variable)) return { status: 'right', say: '', shown, rank: 0 };
+      const trap = spec.wrong?.find((w) => equal(given, author(w.value, variable), variable));
+      if (trap) return { status: 'wrong', say: trap.say, shown, rank: 1 };
+      if (left && !NAMED.test(left)) return { status: 'error', say: T`Слева от знака = оставь только саму величину`, shown, rank: 2 };
+      if (!variable && each((x, y) => near(x, y) || almost(x, y), given, right)) {
+        const exactly = flat(right).every((y, k) => near(flat(given)[k], y) || whole(y));
+        return { status: 'error', say: exactly ? T`Почти. Здесь нужно точное значение` : T`Близко. Дай точное выражение или хотя бы три значащие цифры`, shown, rank: 2 };
+      }
+      return { status: 'wrong', say: '', shown, rank: 3 };
+    } catch (e) { return { status: 'error', say: e.message, shown, rank: 5 }; }
+  }
+
   return {
     /**
      * spec: { answer, variable?: 'x' or 'x, y', wrong?: [{ value, say }] }.
@@ -99,22 +155,11 @@ export function createChecker(language) {
      * the answer was not understood, or it is right and rounded too much.
      */
     checkAnswer(spec, text) {
-      let shown = '';
-      try {
-        const { variable } = spec, { left, body, percent } = tidy(text), all = read(body, variable, true);
-        let { given } = all;
-        if (variable) SAMPLES.forEach((x) => given(x));
-        const right = author(spec.answer, variable);
-        if (!variable && shapeOf(given) !== shapeOf(right)) return { status: 'error', say: T`Ответ другого вида: ожидается ${kind(right)}`, shown };
-        shown = variable ? write(all.ast) : show(given) + (percent ? ' %' : '');
-        if (percent && typeof given === 'number' && !equal(given, right)) given /= 100; // the question may be about a share or about per cent
-        if (equal(given, right, variable)) return { status: 'right', say: '', shown };
-        const trap = spec.wrong?.find((w) => equal(given, author(w.value, variable), variable));
-        if (trap) return { status: 'wrong', say: trap.say, shown };
-        if (left && !NAMED.test(left)) return { status: 'error', say: T`Слева от знака = оставь только саму величину`, shown };
-        if (!variable && each((x, y) => near(x, y) || almost(x, y), given, right)) return { status: 'error', say: T`Близко. Дай точное выражение или хотя бы три значащие цифры`, shown };
-        return { status: 'wrong', say: '', shown };
-      } catch (e) { return { status: 'error', say: e.message, shown }; }
+      const { variable } = spec, typed = tidy(text, variable);
+      if (!typed.body) return { status: 'error', say: T`Введи ответ`, shown: '' };
+      const right = author(spec.answer, variable), all = readings(typed.body, variable ? 'formula' : shapeOf(right), variable).map((body) => judge(spec, right, body, typed));
+      const { status, say, shown } = all.reduce((best, one) => (one.rank < best.rank ? one : best));
+      return { status, say, shown };
     },
     /**
      * A task "make it happen": checks such as "det(A) = 2" must hold in the scene, and the rows from keep must stay untouched.
@@ -146,3 +191,8 @@ export function changedRows(rows, keep) {
 }
 
 const kind = (v) => (shapeOf(v) === 'number' ? T`число` : shapeOf(v).startsWith('vector') ? T`вектор вида (1, 2)` : T`матрица вида [1, 2; 3, 4]`);
+/** What an answer looks like: said together with an error of reading. */
+function howTo(shape, variable) {
+  if (variable) return T`Ответ запиши формулой от ${variable}`;
+  return shape.startsWith('vector') ? T`Ответ запиши так: (1, 2) или (0,5; 2)` : shape.includes('x') ? T`Ответ запиши так: [1, 2; 3, 4]` : T`Ответ запиши числом или выражением, например 3/4 или 0,75`;
+}
