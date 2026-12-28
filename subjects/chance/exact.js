@@ -10,8 +10,8 @@ import { aboutOne, asSource, formOf, groupsOf, isEvent, orderOf, rootOf, sources
 import { inWorld, lawIn, outcomes, roughOf } from './trials.js';
 
 const MOST = 3e5;    // outcomes; more would be felt while a slider moves
-/** Length of the segment of u between two places of t, without losing digits near one. */
-const length = (a, b) => (a > 0 ? right(a) - right(b) : left(b) - left(a));
+/** Length of the segment of u between two places of t, without losing digits near one; the ends stand for 0 and 1 themselves. */
+const length = (a, b) => (a > 0 ? right(a) - (b >= END ? 0 : right(b)) : left(b) - (a <= -END ? 0 : left(a)));
 
 const grids = new Map();
 /** Places of t that cut u into n equal parts, and beyond them places at even steps up to the ends: nothing wider than 1/n is missed. */
@@ -22,6 +22,10 @@ function grid(n) {
   }
   return grids.get(n);
 }
+
+let many = null;
+/** Many more places than usual, for a narrow event: even in u and, for the tails, even in t. */
+const dense = () => (many ??= [...grid(12000), ...Array.from({ length: 3000 }, (_, k) => (k - 1500) / 50 + 0.0037)].sort((a, b) => a - b));
 
 /** fixed: names of sources whose values are given, name -> value. What is to be integrated: { steps: sources gone through one inside another, scan: the last continuous one or null }, null if it is too much. */
 function plan(values, fixed = new Map()) {
@@ -37,7 +41,7 @@ function plan(values, fixed = new Map()) {
   }
   const free = wide.filter((s) => !needed.has(s.label)), alone = values.map((v) => (sourcesOf([v]) || []).filter((s) => wide.includes(s))).filter((list) => list.length === 1).map(([s]) => s);
   const scan = free.findLast((s) => alone.includes(s)) ?? free.at(-1) ?? null; // a narrow condition on one source is found only by scanning this source
-  if (count > MOST || wide.length - (scan ? 1 : 0) > 1 || (wide.length && count > 2000)) return null;
+  if (count > MOST || wide.length - (scan ? 1 : 0) > 1 || (wide.length && count > (wide.length > 1 ? 10 : 2000))) return null; // every value of a discrete source costs a double integral
   let places = null; // with two continuous sources the scan is rough, so the ends of events about the scanned source alone are found beforehand
   if (wide.length > 1) {
     const own = values.filter((v) => { const list = sourcesOf([v]) || []; return list.length === 1 && list[0] === scan; }), law = scan && lawIn(scan, { known }), ends = [];
@@ -88,22 +92,23 @@ function integrate(values, { point, line, size = 1, fixed, smooth = false, long 
     if (smooth && scan && k === steps.length - 1) { const quick = square(s, law); if (quick) return quick; }
     return simpson((t) => { known.set(s.label, place(law, left(t), right(t))); const w = left(t) * right(t); return go(k + 1).map((v) => v * w); }, grid(20), size);
   };
-  /** Both sources through the normal law on a square grid: for a smooth function two halves of the points, black and white, give the same. */
+  /** Both sources through the normal law on a square grid. For a smooth function four parts of the points, by even and odd places of both, give the same; a jump along one source is seen only by comparing the places of that source. */
   function square(s, law) {
-    const halves = [null, null];
+    const parts = [null, null, null, null];
     let size = null;
     for (const [i, { u, v, w }] of NODES.entries()) {
       known.set(s.label, place(law, u, v));
       const inner = lawIn(scan, world);
       for (const [j, node] of NODES.entries()) {
         known.set(scan.label, place(inner, node.u, node.v));
-        const xs = point(all()), at = (i + j) % 2;
-        halves[at] ??= xs.map(() => 0); size ??= xs.map(() => 0);
-        for (let q = 0; q < xs.length; q++) { halves[at][q] += w * node.w * xs[q]; size[q] += w * node.w * Math.abs(xs[q]); }
+        const xs = point(all()), at = 2 * (i % 2) + (j % 2);
+        parts[at] ??= xs.map(() => 0); size ??= xs.map(() => 0);
+        for (let q = 0; q < xs.length; q++) { parts[at][q] += w * node.w * xs[q]; size[q] += w * node.w * Math.abs(xs[q]); }
       }
-      if (i === 40 && halves[0].some((x, q) => Math.abs(x - halves[1][q]) > 1e-3 * size[q])) return null; // no need to go on
+      if (i === 40 && !alike(1e-3)) return null; // no need to go on
     }
-    return halves[0].every((x, q) => Math.abs(x - halves[1][q]) <= 1e-9 * size[q]) ? halves[0].map((x, q) => x + halves[1][q]) : null;
+    return alike(1e-9) ? parts[0].map((_, q) => parts.reduce((s, p) => s + p[q], 0)) : null;
+    function alike(eps) { return parts.every((p) => p.every((x, q) => Math.abs(x - parts[0][q]) <= eps * size[q])); }
   }
   try { return go(0); } catch (e) { if (e === TOO_LONG) return null; throw e; }
 }
@@ -157,8 +162,10 @@ function together(events, given) {
     if (law.points) return ready(law.points.reduce((sum, { x, p }) => pair(asSource(root, law, () => { const known = new Map([['#root', x]]); return state(values.map((v) => inWorld(v, { known }))); })).map((v, i) => sum[i] + p * v), [0, 0]), true);
     return ready(asSource(root, law, () => {
       const out = [0, 0], at = (t) => { const known = new Map([['#root', place(law, left(t), right(t))]]); return state(values.map((v) => inWorld(v, { known }))); };
-      const runs = []; // neighbouring pieces with one state, so that the exact cdf is asked only at the ends of the event
-      pieces(at, 2400, (a, b) => a !== b, (x, a) => x === a, (a, b, s) => { const run = runs.at(-1); if (run?.s === s) run.b = b; else runs.push({ a, b, s }); });
+      let runs; // neighbouring pieces with one state, so that the exact cdf is asked only at the ends of the event
+      const cut = (places) => { runs = []; pieces(at, 2400, (a, b) => a !== b, (x, a) => x === a, (a, b, s) => { const run = runs.at(-1); if (run?.s === s) { run.b = b; run.n++; } else runs.push({ a, b, s, n: 1 }); }, places); };
+      cut();
+      if (!runs.some((run) => run.s === 2) || runs.some((run) => run.s && run.n < 4)) cut(dense()); // 3 < X < 3.01 may hide between the places
       const share = (t) => (!law.sharp || t <= -END || t >= END ? left(t) : law.sharp(place(law, left(t), right(t))));
       for (const { a, b, s } of runs) { if (!s || b - a < 1e-6) continue; // X = 3: a comparison forgives the last digits, so the event has a tiny width
         const w = law.sharp ? share(b) - share(a) : length(a, b); if (s === 2) out[0] += w; out[1] += w; }
@@ -343,23 +350,25 @@ function anyLaw(value, given) {
   }
   return anyLawBySources(value, given);
 }
+/** A sum that is zero up to the last digits of its terms is zero: 1/3 - 1/3 may leave 5e-17. */
+const plus = (x, y) => { const s = x + y; return Math.abs(s) < 1e-13 * Math.max(Math.abs(x), Math.abs(y)) ? 0 : s; };
 /** Of k X + c, for both kinds of laws. */
-const shifted = (law, k, c) => (law.points ? pointsOf(law.points.map(({ x, p }) => [+(k * x + c).toPrecision(14), p])) : k === 1 && !c ? law : scaled(law, k, c));
+const shifted = (law, k, c) => (law.points ? pointsOf(law.points.map(({ x, p }) => [plus(k * x, c), p])) : k === 1 && !c ? law : scaled(law, k, c));
 /** Can the last digits of its cdf be believed? Not if the law was gathered in cells from the values. */
 const precise = (law) => Boolean(!law.cells || law.sharp);
 /** The law of the constant plus independent terms with these laws, null if it is not known. */
 function sumOf(c, list) {
   if (list.includes(null) || !list.length) return null;
   const separate = list.filter((l) => l.points), smooth = list.filter((l) => !l.points), normals = smooth.filter((l) => l.family === 'normal'), rest = smooth.filter((l) => l.family !== 'normal');
-  let points = new Map([[c, 1]]);
+  let values = new Map([[c, c]]), points = new Map([[c, 1]]); // the key is rounded, the value is not: roundings would add up
   for (const law of separate) {
     if (points.size * law.points.length > 2e6) return null;
-    const next = new Map();
-    for (const [x, p] of points) for (const q of law.points) { const key = +(x + q.x).toPrecision(12); next.set(key, (next.get(key) || 0) + p * q.p); }
-    points = next;
+    const next = new Map(), exact = new Map();
+    for (const [key, p] of points) { const x = values.get(key); for (const q of law.points) { const s = plus(x, q.x), to = +s.toPrecision(12); if (!exact.has(to)) exact.set(to, s); next.set(to, (next.get(to) || 0) + p * q.p); } }
+    points = next; values = exact;
     if (points.size > 2e5) return null;
   }
-  if (!smooth.length) return pointsOf([...points]);
+  if (!smooth.length) return pointsOf([...points].map(([key, p]) => [values.get(key), p]));
   if (normals.length) rest.unshift(normals.length === 1 ? normals[0] : normalLaw(normals.reduce((s, l) => s + l.m, 0), Math.sqrt(normals.reduce((s, l) => s + l.s ** 2, 0))));
   let whole = rest[0];
   if (rest.length > 1) whole = rest.every((l) => l.family === 'cauchy') ? cauchyLaw(rest.reduce((s, l) => s + l.m, 0), rest.reduce((s, l) => s + l.s, 0)) : rest.every((l) => l.sd < Infinity && l.family !== 'student') ? blend(rest) : null;
@@ -482,8 +491,8 @@ function weighed(value, given) {
 const lawIn2 = (s, known) => { const law = lawIn(s, { known }); known.set(s.label, law.pick(0.5, 0.5)); return law; };
 /** Values that differ only in the last digits, like 1/3 reached by two sums, are one value. */
 function pointsOf(list) {
-  const points = [], all = list.map(([x, p]) => ({ x, p })).sort((a, b) => a.x - b.x), step = 1e-10 * Math.max(...all.map(({ x }) => Math.abs(x)));
-  for (const q of all) { const last = points.at(-1); if (last && q.x - last.x <= step) { last.p += q.p; last.x = +(step * Math.round(last.x / step)).toPrecision(10); } else points.push(q); }
+  const points = [], all = list.map(([x, p]) => ({ x, p })).sort((a, b) => a.x - b.x);
+  for (const q of all) { const last = points.at(-1); if (last && q.x - last.x <= 1e-10 * Math.abs(q.x)) { last.p += q.p; last.x = +last.x.toPrecision(10); } else points.push(q); }
   const m = points.reduce((s, { x, p }) => s + x * p, 0);
   return { points, mean: m, sd: Math.sqrt(points.reduce((s, { x, p }) => s + p * (x - m) ** 2, 0)) };
 }

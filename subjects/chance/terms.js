@@ -35,7 +35,11 @@ function linear(node, kids) {
   const zero = kids.map(() => 0), c = tried(node, kids, zero), ks = kids.map((_, j) => tried(node, kids, zero.map((x, i) => +(i === j))));
   if (c === null || ks.includes(null)) return null;
   const by = ks.map((k) => k - c);
-  if (!by.some(Boolean)) return null; // X = 6 gives 0 for all numbers tried
+  if (!by.some(Boolean)) { // 0 Y is a constant; X = 6 gives 0 for all numbers tried too, but not a NaN for infinity
+    const own = kids.map((k) => k.at); kids.forEach((k) => { k.at = () => Infinity; });
+    try { if (!Number.isNaN(node.at({})) || PLACES.some((x) => tried(node, kids, kids.map(() => x)) !== c)) return null; } catch { return null; } finally { kids.forEach((k, j) => { k.at = own[j]; }); }
+    return [c, by];
+  }
   for (let j = 0; j < PLACES.length; j++) { const xs = kids.map((_, i) => PLACES[(j + 3 * i) % PLACES.length]), y = tried(node, kids, xs), wait = xs.reduce((s, x, i) => s + by[i] * x, c); if (y === null || Math.abs(y - wait) > 1e-10 * Math.max(1, Math.abs(c), ...xs.map((x, i) => Math.abs(by[i] * x)))) return null; }
   return [c, by];
 }

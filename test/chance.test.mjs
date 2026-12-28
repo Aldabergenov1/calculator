@@ -267,3 +267,14 @@ test('one value reached by several sums is one column, conditions on a normal va
   const items = build('G = coin(0.3)', 'X = normal(4 G, 1)', 'A = G = 1').items, given = lawOf(items[1].value, [items[2].value]); near(given.mean, 4, 1e-9); near(given.sd, 1, 1e-9);
   assert.ok(Math.abs(last('C = normal(0, 1)', 'X = C + normal(0, 1)/2', 'Y = C + normal(0, 1)/2', 'corr(X, Y | -0.1 < C < 0.1)').value - 0.0132) < 0.002);
 });
+
+test('nothing false is called exact: jumps along one source, values far apart, narrow events, a heavy tail under a condition', () => {
+  const at = (value, eps, ...rows) => { const it = last(...rows); near(it.value, value, eps); };
+  const XY = ['X = uniform(0, 1)', 'Y = uniform(0, 1)'];
+  at(0.375, 1e-6, ...XY, 'E(X Y | X > 0.5)'); at(0.25, 1e-6, ...XY, 'E(X (Y > 0.5))'); at(2, 1e-5, 'X = exponential(1)', 'Y = exponential(1)', 'E(X Y | X > 1)'); at(4.29788, 1e-4, 'X = uniform(2, 5)', 'Y = normal(X, 1)', 'E(Y | Y > X)');
+  at(2, 0, 'Y = 2^geometric(0.5)', 'quantile(Y, 0.5)'); at(0.25, 1e-9, 'Y = 2^geometric(0.5)', 'Z = 2^geometric(0.5)', 'P(Y + Z < 5)'); at(0.3, 1e-12, 'X = values([1, 2, 100000000000; 0.3, 0.3, 0.4])', 'P(X = 2)');
+  at(8.8649e-5, 1e-8, 'P(2.99 < normal(0, 1) < 3.01)'); at(2.35884e-4, 1e-8, 'P(60 < exponential(0.1) < 61)'); at(0, 0, 'P(normal(0, 1) = 3)'); at(0.99950, 1e-5, 'X = exponential(1)', 'P(X < 1.001 | X > 1)/0.001');
+  assert.match(build('X = student(1)', 'E(X | X > 0)').items[1].error, /нет среднего/);
+  at(10, 1e-12, 'X = normal(5, 10)', 'Y = normal(5, 20)', 'sd(X + 0 Y)');
+  const began = performance.now(); last('X = normal(170, 7)', 'Y = normal(160, 6)', 'N = geometric(0.1)', 'P(X/Y > 1 + N/100)'); assert.ok(performance.now() - began < 5000);
+});

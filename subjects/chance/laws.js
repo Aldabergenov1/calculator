@@ -137,6 +137,7 @@ export function betaLaw(a, b) {
   return { family: 'beta', a, b, ...back, pdf: (x) => (x < 0 || x > 1 ? 0 : (x === 0 && a > 1) || (x === 1 && b > 1) ? 0 : Math.exp(front + (a === 1 ? 0 : (a - 1) * Math.log(x)) + (b === 1 ? 0 : (b - 1) * Math.log1p(-x)))), cdf, range: [0, 1], mean: a / (a + b), sd: Math.sqrt((a * b) / ((a + b) ** 2 * (a + b + 1))) };
 }
 export function studentLaw(n) {
+  if (n === 1) return cauchyLaw(0, 1); // the same law, and its tails are known exactly
   const front = Math.exp(lnGamma((n + 1) / 2) - lnGamma(n / 2)) / Math.sqrt(n * Math.PI), tail = (x) => 0.5 * betaPart(n / 2, 0.5, n / (n + x * x), (x * x) / (n + x * x)), cdf = (x) => (x < 0 ? tail(x) : 1 - tail(x)), pdf = (x) => front * (1 + (x * x) / n) ** (-(n + 1) / 2);
   const back = inverse({ at: Math.sinh, low: (y) => cdf(Math.sinh(y)), high: (y) => cdf(-Math.sinh(y)), slope: (y) => pdf(Math.sinh(y)) * Math.cosh(y), start: 0 }), wide = back.place(1 - 1e-5, 1e-5);
   return { family: 'student', pdf, cdf, ...back, range: [-Math.min(wide, 40), Math.min(wide, 40)], mean: n > 1 ? 0 : NaN, sd: n > 2 ? Math.sqrt(n / (n - 2)) : NaN };
