@@ -59,7 +59,7 @@ export const bits = { // bits(p): columns of a distribution
       box(plane, ends[k], ends[k + 1], 0, high, { color: needed(), width: 2 });
       if (room > 15) put(plane, letter(k), [ends[k] + p / 2, 14 * plane.scaleY], Infinity, colors.ink, 17);
       const text = show(weight(p), 3), small = room < 8 * text.length;
-      if (flat < 0.05 && room >= 6 * text.length) put(plane, text, [ends[k] + p / 2, high + 12 * plane.scaleY], Infinity, colors.ink, small ? 12 : 16);
+      if (flat < 0.05 && room >= 6 * text.length) put(plane, text, [ends[k] + p / 2, Math.max(high + 12 * plane.scaleY, room > 15 ? 33 * plane.scaleY : 0)], Infinity, colors.ink, small ? 12 : 16); // above the letter when the column is low
     });
     plane.line([[0, H], [1, H]], { dash: [7, 5], width: 2 });
     plane.ctx.textAlign = 'left'; plane.ctx.textBaseline = 'middle';

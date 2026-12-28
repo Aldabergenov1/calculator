@@ -72,6 +72,7 @@ export const circles = { // circles(d, e): four bits of a message and three chec
   draw(plane, { sent, got, bad, blame }) {
     const ring = ([x, y]) => Array.from({ length: 73 }, (_, k) => [x + ROUND * Math.cos((k * Math.PI) / 36), y + ROUND * Math.sin((k * Math.PI) / 36)]), order = [0, 1, 2];
     order.forEach((j) => { plane.line(ring(CENTERS[j]), { fill: bad[j] ? extra() : needed(), alpha: bad[j] ? 0.22 : 0.12, width: 0 }); plane.line(ring(CENTERS[j]), { color: bad[j] ? extra() : needed(), width: 3 }); });
-    PLACE.forEach((z, k) => { const wrong = sent[k] !== got[k]; plane.dot(z, 19, k === blame ? colors.ink : colors.paper, wrong ? extra() : colors.axis, wrong ? 4 : 1.5); put(plane, String(got[k]), z, Infinity, k === blame ? colors.paper : colors.ink, 21); put(plane, String(k + 1), [z[0] + 25 * plane.view.scale, z[1] - 17 * plane.scaleY], Infinity, colors.label, 13); });
+    const r = Math.min(19, 0.165 / plane.view.scale); // on a phone the circles are small, and the places in the middle must not touch
+    PLACE.forEach((z, k) => { const wrong = sent[k] !== got[k]; plane.dot(z, r, k === blame ? colors.ink : colors.paper, wrong ? extra() : colors.axis, wrong ? 4 : 1.5); put(plane, String(got[k]), z, Infinity, k === blame ? colors.paper : colors.ink, 1.1 * r); put(plane, String(k + 1), [z[0] + 1.32 * r * plane.view.scale, z[1] - 0.9 * r * plane.scaleY], Infinity, colors.label, 13); });
   },
 };

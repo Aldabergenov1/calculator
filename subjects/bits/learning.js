@@ -54,7 +54,8 @@ export const record = { // record(P, n): n steps of the chain as colored cells a
     const { rows, start, n, rate, alone } = shape, all = record.states(shape, options.seed ?? 1), got = Math.round(n * s), wide = 1 / n, high = 26 * plane.scaleY, unit = wide / plane.view.scale; let paid = 0;
     ruler(plane);
     all.slice(0, got).forEach((x, k) => { const b = weight(k ? rows[all[k - 1]][x] : start[x]); paid += b; box(plane, k * wide, (k + 1) * wide, 0, b, { fill: needed(), alpha: 0.4, width: 0 }); box(plane, k * wide, (k + 1) * wide, -high * 1.3, -high * 0.3, { fill: colors.series[2 + (x % 6)], alpha: 0.75, width: 0 }); if (unit > 13) put(plane, letter(x), [(k + 0.5) * wide, -high * 0.8], Infinity, colors.ink, 14); });
-    for (const [y, color, text] of [[rate, colors.ink, show(rate, 3)], [alone, extra(), show(alone, 3)]]) { plane.line([[0, y], [1, y]], { color, dash: [7, 5], width: 2 }); plane.ctx.textAlign = 'left'; plane.ctx.textBaseline = 'middle'; plane.write(text, plane.px([1, 0])[0] + 8, plane.px([0, y])[1], color, `italic 17px ${FONT}`); }
+    const apart = Math.max(0, 17 - (alone - rate) / plane.scaleY) / 2; // the labels of close lines step aside
+    for (const [y, color, text, by] of [[rate, colors.ink, show(rate, 3), apart], [alone, extra(), show(alone, 3), -apart]]) { plane.line([[0, y], [1, y]], { color, dash: [7, 5], width: 2 }); plane.ctx.textAlign = 'left'; plane.ctx.textBaseline = 'middle'; plane.write(text, plane.px([1, 0])[0] + 8, plane.px([0, y])[1] + by, color, `italic 17px ${FONT}`); }
   },
 };
 

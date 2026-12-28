@@ -50,9 +50,9 @@ export class Plane {
     for (let k = Math.ceil(x0 / step); k * step <= x1; k++) { const x = Math.round(this.px([k * step, 0])[0]) + 0.5; rule(x, 0, x, h, k === 0); }
     for (let k = Math.ceil(y0 / stepY); k * stepY <= y1; k++) { const y = Math.round(this.px([0, k * stepY])[1]) + 0.5; rule(0, y, w, y, k === 0); }
     ctx.textBaseline = 'top'; ctx.textAlign = 'center';
-    for (let k = Math.ceil(x0 / step); k * step <= x1; k++) if (k) { const text = label(k, step); this.write(text, within(this.px([k * step, 0])[0], half(text), w), Math.min(h - 20, Math.max(6, oy + 6))); }
+    for (let k = Math.ceil(x0 / step); k * step <= x1; k++) if (k) { const text = label(k, step), wide = half(text), x = within(this.px([k * step, 0])[0], wide, w), y = Math.min(h - 20, Math.max(6, oy + 6)); this.write(text, x, y); this.tags.push([x - wide, y, x + wide, y + 14]); }
     ctx.textBaseline = 'middle'; ctx.textAlign = 'left';
-    for (let k = Math.ceil(y0 / stepY); k * stepY <= y1; k++) if (k) this.write(label(k, stepY), Math.min(w - 40, Math.max(6, ox + 6)), within(this.px([0, k * stepY])[1], 9, h));
+    for (let k = Math.ceil(y0 / stepY); k * stepY <= y1; k++) if (k) { const text = label(k, stepY), wide = half(text), x = Math.min(w - 40, Math.max(6, ox + 6)), y = within(this.px([0, k * stepY])[1], 9, h); this.write(text, x, y); this.tags.push([x, y - 7, x + 2 * wide, y + 7]); } // names keep away from the numbers
   }
 
   write(text, x, y, color = colors.label, font = `14px ${FONT}`) {
