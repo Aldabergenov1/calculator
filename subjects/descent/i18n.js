@@ -29,7 +29,7 @@ export const EN = addTranslations({
   'Спуск': 'Descent', 'Самая низкая точка: области, выпуклость и методы спуска': 'The lowest point: regions, convexity and methods of descent',
   'Ошибка': 'Error', 'Насколько метод ещё выше дна: по горизонтали шаги, по вертикали десятичный логарифм': 'How far the method still is above the bottom: steps across, the decimal logarithm up',
   'Напиши descend(f, p, 0.1, 30), и здесь появится ошибка по шагам.': 'Write descend(f, p, 0.1, 30) to see the error at every step here.',
-  'Шаг {}: ошибка {}': 'Step {}: error {}', 'Ошибка f − f*, на оси −3 значит 0.001': 'Error f − f*, −3 on the axis means 0.001',
+  'Шаг {}, на оси −3 значит 0.001. Ошибка {}': 'Step {}, −3 on the axis means 0.001. Error {}', 'Вес функции должен быть больше нуля': 'The weight of the function must be greater than zero', 'Слишком много вычислений': 'Too many computations', 'Ошибка f − f*, на оси −3 значит 0.001': 'Error f − f*, −3 on the axis means 0.001',
   'на шаге {} путь улетел': 'the path flew away at step {}', 'шагов {}, в конце {}, ошибка {}': 'steps {}, the end {}, error {}',
   'Это не чаша: среди собственных чисел есть неположительное': 'This is not a bowl: some eigenvalue is not positive',
   'собственные числа {} и {}, отношение {}': 'eigenvalues {} and {}, ratio {}', 'собственные числа {} и {}': 'eigenvalues {} and {}',

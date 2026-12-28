@@ -120,3 +120,13 @@ test('a network: the graph of operations and a chain of layers', () => {
   { const { sizes, slopes: g } = slopes('0.5x', 'deep', 1, 2); assert.equal(sizes.length, 2); assert.equal(g.at(-1), 1); }
   assert.ok(slopes('tanh(x)', 'deepskip', 30, 0.2).slopes[0] > 0.5);
 });
+
+test('what the audit has found: flat directions, tiny regions, far bottoms, big prices, a page that must not hang', () => {
+  close(value('b = 0', 'f(x, y) = (x - 1)^2 + b y^2', 'argmin(f)'), 1, 'no y in the function'); assert.equal(error('b = 0', 'f(x, y) = (x - 1)^2 + b y^2', 'lowest(f)'), undefined);
+  for (const r of [0.2, 0.05, 0.01]) close(value(`argmin(x + y, (x - 0.5)^2 + (y - 0.5)^2 - ${r}^2)`), [0.5 - r / Math.SQRT2, 0.5 - r / Math.SQRT2], `a circle of radius ${r}`, 1e-4);
+  close(value('nearest((x - 0.5)^2 + (y - 0.5)^2 - 0.01, (0.5, 3))'), [0.5, 0.6], 'the nearest point of a small circle', 1e-4); close(value('center(x, (x - 0.5)^2 + (y - 0.5)^2 - 0.01, 1e4)')[0], 0.4, 'a barrier in a small circle', 1e-3);
+  assert.match(error('argmin(x + y, x^2 + y^2 + 1)'), /допустимой/); assert.match(error('argmin((x - 30)^2 + (y - 3)^2)'), /дна не видно/); assert.match(error('argmin(x^2 + y^2, 40 - x - 3y)'), /дна не видно/);
+  close(value('bestprice(100x^2 + 100y^2, 6 - x - y)'), 600, 'a price above five hundred', 1e-2); close(value('lassopoint(x^4 + y^4 - 3x, 1)'), [(2 / 4) ** (1 / 3), 0], 'the lasso of a function that is flat at zero', 1e-3);
+  assert.match(error('central(x, (1 - x, x - 3, y^2 - 1), 0)'), /больше нуля/);
+  const { fn } = last('m(c, d) = bestprice(x^2 + y^2, c - x - y) + d'), start = performance.now(); for (let k = 0; k < 400; k++) fn(1 + k / 100, 0); assert.ok(performance.now() - start < 5000, 'a graph of prices');
+});

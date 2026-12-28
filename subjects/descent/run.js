@@ -114,6 +114,6 @@ export const errorPanel = {
       plane.line(points.slice(0, whole + 1), { color: it.color, width: 2.6 });
       plane.dot(points[whole], 5, it.color);
     });
-    return { title: ways.length === 1 ? T`Шаг ${Math.round(s * longest)}: ошибка ${show(10 ** all[0][Math.min(all[0].length - 1, Math.round(s * longest))], 2)}` : T`Ошибка f − f*, на оси −3 значит 0.001` };
+    return { title: ways.length === 1 ? T`Шаг ${Math.round(s * longest)}, на оси −3 значит 0.001. Ошибка ${show(10 ** all[0][Math.min(all[0].length - 1, Math.round(s * longest))], 2)}` : T`Ошибка f − f*, на оси −3 значит 0.001` };
   },
 };

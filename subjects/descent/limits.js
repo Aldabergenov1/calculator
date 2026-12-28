@@ -5,7 +5,7 @@ import { number, pair, show } from '../../engine/values.js';
 import { gradientAt } from '../surfaces/terrain.js';
 import { hessian } from '../surfaces/extrema.js';
 import { BIND, add, dot, ink, rate, size } from '../surfaces/vector.js';
-import { conditions, corner, holds, lowestOf, projector } from './search.js';
+import { conditions, corner, holds, lowestOf, projector, feasible } from './search.js';
 import { count, gone, longestOf } from './run.js';
 import { inverse } from './ways.js';
 
@@ -41,7 +41,8 @@ function cornersOf(rules) {
 export function centralPath(f, rules, most) {
   let p = null, slack = -1e-9;
   for (let i = 0; i <= 60; i++) for (let j = 0; j <= 60; j++) { const z = [-10 + i / 3, -10 + j / 3], w = rules.whole(...z); if (w < slack) { slack = w; p = z; } }
-  if (!p) throw new Error(T`У области нет внутренних точек`);
+  p ??= feasible(rules); // a small region between the nodes
+  if (!p || !(rules.whole(...p) < -1e-9)) throw new Error(T`У области нет внутренних точек`);
   const value = (t, z) => { let s = t * f(...z); for (const g of rules) { const v = g(...z); if (!(v < 0)) return Infinity; s -= Math.log(-v); } return s; };
   const out = [], ts = []; for (let t = Math.min(0.02, most / 2); t < most; t *= 1.45) ts.push(t); ts.push(most);
   for (const t of ts) {
@@ -114,7 +115,7 @@ export const LIMITS = {
     },
     central: { // the lowest points of f with a barrier; the point for t and all before it
       args: 3, bind: BIND, functions: 2, color: rate,
-      make: ([f, G, t]) => { const rules = conditions(G), way = centralPath(f, rules, Math.min(1e6, Math.max(0.05, number(t)))); return { f, way, bound: rules.length / t }; },
+      make: ([f, G, t]) => { if (!(number(t) > 0)) throw new Error(T`Вес функции должен быть больше нуля`); const rules = conditions(G), way = centralPath(f, rules, Math.min(1e6, Math.max(0.05, number(t)))); return { f, way, bound: rules.length / t }; },
       describe: ({ f, way, bound }) => T`точка ${saidPoint(way.at(-1).p)}, высота ${show(f(...way.at(-1).p), 5)}, до ответа не больше ${show(bound, 3)}`,
       draw(plane, { way }) { plane.line(way.map((o) => o.p), { color: rate(), width: 2.6 }); plane.dot(way.at(-1).p, 6.5, rate()); },
       lift(plane, { f, way }, now) { if (f === now.f) plane.line(way.map(({ p }) => (now.inside(p) ? now.over(p) : null)), { color: rate(), width: 2.4 }); },

@@ -92,6 +92,14 @@ function lowestOnLine(f, reach) {
   return { points, value, edge: points.some(([x]) => Math.abs(x) > reach - 1e-6) };
 }
 
+/** A point where all the conditions hold, looked for downhill from the least broken places of a grid; null if there is none. For regions thinner than its cells. */
+export function feasible(rules, reach = REACH) {
+  const h = (2 * reach) / NODES, nodes = [];
+  for (let j = 0; j <= NODES; j++) for (let i = 0; i <= NODES; i++) { const p = [-reach + i * h, -reach + j * h], v = rules.whole(...p); if (Number.isFinite(v)) nodes.push({ p, v }); }
+  const inside = seeds(nodes, 3, 1.5 * h).map((p) => settle((t) => rules.whole(...t), p, 0.4 * h)).filter((p) => holds(rules, p) && p.every((x) => Math.abs(x) <= reach));
+  return inside.length ? inside.reduce((a, b) => (rules.whole(...b) < rules.whole(...a) ? b : a)) : null;
+}
+
 /** Up to `most` points with the least values that are not close to each other. */
 function seeds(list, most, room) {
   const out = [];
@@ -107,11 +115,20 @@ function seeds(list, most, room) {
 export function lowestOf(f, G, reach = REACH) {
   const same = recent.find((r) => r.f === f && r.G === G && r.reach === reach); // several rows of one scene ask about the same functions
   if (same) return same.found;
-  const found = !G && ofOne(f) ? lowestOnLine(f, reach) : search(f, G, reach);
+  const found = !G && ofOne(f) ? lowestOnLine((x) => f(x, 0), reach) : search(f, G, reach) ?? magnified(f, G, reach);
   recent = [{ f, G, reach, found }, ...recent.slice(0, 3)];
   return found;
 }
 let recent = [];
+/** The same search under a magnifying glass around a small region that has slipped between the nodes. */
+function magnified(f, G, reach) {
+  const seed = G && feasible(conditions(G), reach);
+  if (!seed) throw new Error(G ? T`В этом квадрате нет ни одной допустимой точки` : T`В этой области функция не определена`);
+  const moved = (g) => (x, y) => g(x + seed[0], y + seed[1]);
+  for (let room = (3 * reach) / NODES; room > 1e-3; room /= 8) { const found = search(moved(f), moved(G), room); if (found) return { points: found.points.map((p) => add(p, seed)), value: found.value, edge: false }; }
+  return { points: [seed], value: f(...seed), edge: false };
+}
+/** null if nothing is found: no node of the grid is inside. */
 function search(f, G, reach) {
   const rules = G ? conditions(G) : Object.assign([], { each: () => [], whole: () => 0 }), [x0, y0] = [-reach, -reach], h = (2 * reach) / NODES, n = NODES + 1, z = new Float64Array(n * n), high = ([x, y]) => (holds(rules, [x, y]) ? f(x, y) : Infinity);
   const grids = rules.map(() => ({ nx: NODES, ny: NODES, x: (i) => x0 + i * h, y: (j) => y0 + j * h, z: new Float64Array(n * n) })); // of the conditions, for their lines g = 0
@@ -141,7 +158,7 @@ function search(f, G, reach) {
     }
   });
   const all = found.filter((p) => p.every(Number.isFinite) && inBox(p) && holds(rules, p)).map((p) => ({ p, v: f(...p) })).filter((o) => Number.isFinite(o.v));
-  if (!all.length) throw new Error(G ? T`В этом квадрате нет ни одной допустимой точки` : T`В этой области функция не определена`);
+  if (!all.length) return null;
   const value = Math.min(...all.map((o) => o.v)), near = 1e-6 * Math.max(1, Math.abs(value)), points = seeds(all.filter((o) => o.v <= value + near), 9, 0.01);
   return { points, value, edge: points.some((p) => p.some((x) => Math.abs(x) > reach - 1e-6)) };
 }

@@ -35,7 +35,7 @@ function survey(f, g) {
   };
   /** Without a lowest point the bound is minus infinity. */
   const bound = (m) => { const { value, inner } = lowest(m); return inner ? value : -Infinity; };
-  let reach = 1; while (reach < 200 && bound(2 * reach) > bound(reach)) reach *= 2;
+  let reach = 1; while (reach < 2e4 && bound(2 * reach) > bound(reach)) reach *= 2;
   const top = golden((m) => -bound(m), 0, 2 * reach, 40), price = bound(0) >= bound(top) ? 0 : top;
   let primal = NaN; try { primal = lowestOf(f, g).value; } catch { /* no feasible point */ }
   const order = Array.from(fs.keys()).filter((k) => Number.isFinite(fs[k]) && Number.isFinite(gs[k])).sort((a, b) => gs[a] - gs[b]);
@@ -53,22 +53,24 @@ function survey(f, g) {
   const curves = new Map(), curve = (reach) => { if (!curves.has(reach)) curves.set(reach, Array.from({ length: 161 }, (_, k) => [(reach * k) / 160, bound((reach * k) / 160)])); return curves.get(reach); };
   return { fs, gs, lowest, bound, curve, price, best: bound(price), primal, lower, stop: Math.min(8, Math.abs(stop)) };
 }
-let known = new Map();
+let known = new Map(), fresh = 0;
+const MANY = 40; // a survey takes about 30 ms: a graph of prices would ask for thousands of them at once and hang the page
+/** null when too many different pairs are asked about without a pause. */
 function surveyOf(f, g) {
   const key = [f, g].map((h) => fingerprint(h, [-3, 3, -3, 3]).join()).join('|');
-  if (!known.has(key)) { if (known.size > 12) known = new Map(); known.set(key, survey(f, g)); }
+  if (!known.has(key)) { if (++fresh > MANY) return null; if (fresh === 1) setTimeout(() => { fresh = 0; }); if (known.size > 12) known = new Map(); known.set(key, survey(f, g)); }
   return known.get(key);
 }
 
 export const DUAL = {
   functions: {
-    dualvalue: { args: 3, bind: BIND, functions: 2, f: (f, g, m) => surveyOf(f, g).bound(number(m)) },
-    bestprice: { args: 2, bind: BIND, functions: 2, f: (f, g) => surveyOf(f, g).price },
+    dualvalue: { args: 3, bind: BIND, functions: 2, f: (f, g, m) => surveyOf(f, g)?.bound(number(m)) ?? NaN },
+    bestprice: { args: 2, bind: BIND, functions: 2, f: (f, g) => surveyOf(f, g)?.price ?? NaN },
   },
   shapes: {
     dual: {
       args: 3, bind: BIND, functions: 2, color: rate,
-      make: ([f, g, m]) => { if (number(m) < 0) throw new Error(T`Цена нарушения не может быть отрицательной`); const all = surveyOf(f, g), { p, value, inner } = all.lowest(m); return { f, G: g, all, m, p, value: inner ? value : -Infinity, dual: true }; },
+      make: ([f, g, m]) => { if (number(m) < 0) throw new Error(T`Цена нарушения не может быть отрицательной`); const all = surveyOf(f, g); if (!all) throw new Error(T`Слишком много вычислений`); const { p, value, inner } = all.lowest(m); return { f, G: g, all, m, p, value: inner ? value : -Infinity, dual: true }; },
       describe: ({ value, all: { primal } }) => (value === -Infinity ? T`оценка минус бесконечность` : T`оценка снизу ${show(value, 4)}, ответ ${show(primal, 4)}`),
       draw(plane, { p, value }) { if (value > -Infinity) { plane.dot(p, 7, rate()); plane.dot(p, 2.5, colors.paper, null); } },
       lift(plane, { f, p, value }, now) { if (f === now.f && value > -Infinity && now.inside(p)) plane.dot(now.over(p), 6, rate()); },
@@ -83,8 +85,8 @@ export const dualPanel = {
   draw(plane, { items }) {
     const shape = shapeOf(items);
     if (!shape) return { empty: T`Напиши dual(f, g, 1), и здесь появится оценка снизу.` };
-    const { all: { bound, curve, price, best, primal }, m, value } = shape, usual = Math.max(2.4 * price, 2), reach = usual * 2 ** Math.max(0, Math.ceil(Math.log2((1.05 * m) / usual))), points = curve(reach), fine = points.map((p) => p[1]).filter(Number.isFinite);
-    const high = Math.max(primal, best), low = Math.min(...fine.filter((y) => y > high - 6 * Math.max(0.5, high - bound(0) > 0 && bound(0) > -Infinity ? high - bound(0) : 1)), high - 1), room = high - low, scale = (1.16 * reach) / plane.w;
+    const { all: { bound, curve, price, best, primal }, m, value } = shape, zero = bound(0), usual = Math.max(2.4 * price, 2), reach = usual * 2 ** Math.max(0, Math.ceil(Math.log2((1.05 * m) / usual))), points = curve(reach), fine = points.map((p) => p[1]).filter(Number.isFinite);
+    const high = Math.max(primal, best), low = Math.min(...fine.filter((y) => y > high - 6 * Math.max(0.5, high - zero > 0 && zero > -Infinity ? high - zero : 1)), high - 1), room = high - low, scale = (1.16 * reach) / plane.w;
     plane.view = { x: 0.46 * reach, y: (high + low) / 2, scale, tall: (0.7 * plane.h * scale) / room };
     plane.axes();
     if (primal > best + 1e-6 * Math.max(1, Math.abs(primal))) plane.line([[0, best], [reach, best], [reach, primal], [0, primal]], { closed: true, fill: rate(), width: 0, alpha: 0.18 }); // the gap

@@ -38,7 +38,7 @@ const known = new Map();
 function routes(f) {
   const key = fingerprint(f, [-3, 3, -3, 3]).join();
   if (known.has(key)) return known.get(key);
-  const top = Math.max(...slope(f, [0, 0]).map(Math.abs)) * 1.15 || 1, L = Math.max(1e-6, eigen(bend(f, [0, 0])).values[1]);
+  const top = Math.max(...slope(f, [0, 0]).map(Math.abs)) * 1.15 || 1, places = [-3, -1, 0, 1, 3], L = Math.max(1e-6, ...places.flatMap((x) => places.map((y) => eigen(bend(f, [x, y])).values[1])).filter(Number.isFinite)); // the greatest bend where the weights usually are
   const solve = (start, l, square) => { let p = start; const h = 1 / (L + (square ? l : 0)); for (let k = 0; k < 400; k++) { const g = slope(f, p), next = square ? add(p, add(g, p, l), -h) : add(p, g, -h).map((x) => soft(x, h * l)); if (size(add(next, p, -1)) < 1e-9) { p = next; break; } p = next; } return p; };
   const out = { top, L, solve, ones: [], twos: [] };
   let [p, q] = [[0, 0], [0, 0]];

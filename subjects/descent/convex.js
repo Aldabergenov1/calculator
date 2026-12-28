@@ -24,7 +24,8 @@ export function hullOf(points) {
 
 /** The border of the region over a rectangle: from every line g = 0 the part where the other conditions hold. */
 function borders(rules, bounds, nx, ny) {
-  const grids = rules.map((g) => sample(g, bounds, nx, ny));
+  const rows = [], first = sample((x, y) => { const v = rules.each(x, y); rows.push(v); return v[0]; }, bounds, nx, ny); // all the conditions are taken at once: they are one function
+  const grids = rules.map((_, k) => (k ? { ...first, z: Float64Array.from(rows, (v) => (Number.isFinite(v[k]) ? v[k] : NaN)) } : first));
   return { grids, pieces: rules.flatMap((_, k) => {
     const others = rules.filter((__, j) => j !== k);
     return levelLine(grids[k], 0).flatMap(([a, b]) => {
@@ -103,7 +104,7 @@ const extreme = (pick) => ({ args: [2, 9], f: (...all) => pick(...all.map(number
 
 export const CONVEX = {
   functions: {
-    argmin: { args: [1, 2], bind: BIND, functions: 2, f: (f, G) => { const [p] = lowestOf(f, G).points; return p.length === 1 ? p[0] : p; } }, // the lowest point, under the conditions G if they are given
+    argmin: { args: [1, 2], bind: BIND, functions: 2, f: (f, G) => { const { points: [p], edge } = lowestOf(f, G); if (edge) throw new Error(T`функция убывает до края поиска, дна не видно`); return p.length === 1 ? p[0] : p; } }, // the lowest point, under the conditions G if they are given
     nearest: { args: 2, bind: BIND, f: (G, p) => nearestOf(G, p)[0] },
     gap: { args: 4, bind: BIND, f: (f, p, q, t) => { const chord = { f, p: pair(p), q: pair(q) }; return line(chord, number(t)) - height(chord, t); } }, // the chord over the function at the share t
     max: extreme(Math.max), min: extreme(Math.min),
@@ -149,8 +150,8 @@ export const CONVEX = {
     lowest: { // the lowest point of the land, under the conditions G if they are given
       args: [1, 2], bind: BIND, functions: 2, color: ink, make: ([f, G]) => ({ f, ...lowestOf(f, G) }),
       describe: ({ points, value, edge }) => (edge ? T`функция убывает до края поиска, дна не видно` : saidPoints(points, value)),
-      draw(plane, { points, value, edge }) { if (!edge) for (const p of points) markLowest(plane, plane.px(p.length === 1 ? [p[0], value] : p)); },
-      lift(plane, { f: g, points, edge }, { f, inside, over }) { if (g === f && !edge) for (const p of points) if (inside(p)) markLowest(plane, plane.px(over(p))); },
+      draw(plane, { f, points, value, edge }, { items }) { if (!edge) for (const p of points) markLowest(plane, plane.px(p.length === 1 ? [p[0], f === landOf(items) ? 0 : value] : p)); },
+      lift(plane, { f: g, points, edge }, { f, inside, over }) { if (g === f && !edge) for (const [x, y = 0] of points) if (inside([x, y])) markLowest(plane, plane.px(over([x, y]))); },
     },
   },
 };
