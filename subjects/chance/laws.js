@@ -176,13 +176,18 @@ export function convolve(a, b) {
   fourier(re, im, -1);
   return im.slice(0, a.length + b.length - 1).map((x) => Math.max(0, x / (2 * size)));
 }
+const turns = new Map(); // size -> [cosines, sines] of the parts of a full turn: they take longer than the rest of the transform
+function turnOf(size) {
+  if (!turns.has(size)) turns.set(size, [Math.cos, Math.sin].map((f) => Float64Array.from({ length: size / 2 }, (_, k) => f((2 * Math.PI * k) / size))));
+  return turns.get(size);
+}
 function fourier(re, im, sign) {
   const n = re.length;
   for (let i = 1, j = 0; i < n; i++) { let bit = n >> 1; for (; j & bit; bit >>= 1) j ^= bit; j ^= bit; if (i < j) { [re[i], re[j]] = [re[j], re[i]]; [im[i], im[j]] = [im[j], im[i]]; } }
   for (let size = 2; size <= n; size *= 2) {
-    const half = size / 2, cos = Float64Array.from({ length: half }, (_, k) => Math.cos((2 * Math.PI * k) / size)), sin = Float64Array.from({ length: half }, (_, k) => sign * Math.sin((2 * Math.PI * k) / size));
+    const half = size / 2, [cos, sin] = turnOf(size);
     for (let i = 0; i < n; i += size) for (let k = 0; k < half; k++) {
-      const a = i + k, b = a + half, x = re[b] * cos[k] - im[b] * sin[k], y = re[b] * sin[k] + im[b] * cos[k];
+      const a = i + k, b = a + half, c = cos[k], d = sign * sin[k], x = re[b] * c - im[b] * d, y = re[b] * d + im[b] * c;
       re[b] = re[a] - x; im[b] = im[a] - y; re[a] += x; im[a] += y;
     }
   }

@@ -69,8 +69,10 @@ export function sizeOf(...values) {
   (function look(list) { for (const v of list) if (isHidden(v) && !seen.has(v)) { seen.add(v); n += v.base?.n ?? (v.label ? 1 : 0); look([...v.of, ...v.inside ?? []]); } })(values);
   return Math.max(1, n);
 }
+let quick = false; // a hand is moving something, and an answer in time is worth more than its last digit
+export const hasten = (on) => { quick = on; };
 /** Experiments for an answer that has no exact form, and experiments that a figure can afford: all of them together need no more numbers than this. */
-export const roughOf = (values) => Math.max(200, Math.min(20000, 100 * Math.floor(1e4 / sizeOf(...values))));
+export const roughOf = (values) => Math.max(200, Math.min(quick ? 2000 : 20000, 100 * Math.floor(1e4 / sizeOf(...values))));
 export const affordable = (options, ...values) => Math.max(100, Math.min(manyOf(options), 100 * Math.floor(1e4 / sizeOf(...values))));
 
 /** How many experiments are shown: s goes from 0 to 1, slowly at first, while each throw still matters. */

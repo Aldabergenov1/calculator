@@ -57,7 +57,7 @@ const EN = {
   'Нужно значение, а не фигура': 'A value is needed, not a figure',
   'Ответ другого вида: ожидается {}': 'The answer is of another kind: {} is expected',
   'число': 'a number',
-  'вектор вида (1, 2)': 'a vector like (1, 2)',
+  'запись вида {}': 'the form {}',
   'матрица вида [1, 2; 3, 4]': 'a matrix like [1, 2; 3, 4]',
   'Не закрыта скобка': 'A bracket is not closed',
   'Не закрыт модуль': 'The modulus is not closed',

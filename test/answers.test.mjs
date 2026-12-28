@@ -46,7 +46,7 @@ test('a comma inside a number and between numbers', () => {
 });
 
 test('thousands with a space, units, degrees and a ratio', () => {
-  for (const [answer, text] of [['20000', '20 000'], ['20480', '20 480'], ['20480', '20,480'], ['20.48', '20,48'], ['1234.5', '1 234,5'], ['1234567', '1 234 567'], ['60', '60°'], ['pi/3', '60°'], ['60', '60 градусов'], ['0.5', 'cos(60°)'], ['5', '5 бит'], ['5', '5 bits'], ['9.8', '9,8 м/с²'], ['2', '2:1'], ['2exp(1)', '2е'], ['1/3', 'x ≈ 0,333']]) assert.equal(status(answer, text), 'right', `${text} for ${answer}`);
+  for (const [answer, text] of [['20000', '20 000'], ['20480', '20 480'], ['20480', '20,480'], ['20.48', '20,48'], ['1234.5', '1 234,5'], ['1234567', '1 234 567'], ['60', '60°'], ['pi/3', '60°'], ['60', '60 градусов'], ['0.5', 'cos(60°)'], ['5', '5 бит'], ['5', '5 bits'], ['5', '5 кв. ед.'], ['9.8', '9,8 м/с²'], ['2', '2:1'], ['2exp(1)', '2е'], ['1/3', 'x ≈ 0,333']]) assert.equal(status(answer, text), 'right', `${text} for ${answer}`);
   assert.equal(status('20000', '2 000'), 'wrong');
   assert.equal(checkAnswer({ answer: '1048576' }, '1 048 576').shown, '1048576');
   assert.equal(status('60', '50°'), 'wrong');
@@ -63,4 +63,12 @@ test('a whole number found from a rounded calculation is not an attempt, and err
   assert.match(checkAnswer({ answer: '(1, 2)' }, 'кость').say, /\(1, 2\)/);
   assert.match(checkAnswer({ answer: 'x', variable: 'x' }, 'x +').say, /формулой от x/);
   assert.match(checkAnswer({ answer: '26/3' }, 'integral(x^2, 1, 3)').say, /посчитает за тебя/);
+});
+
+test('several numbers named one by one or joined with a word', () => {
+  for (const text of ['a=3, b=2', 'a = 3; b = 2', '3 и 2', '3 and 2', '3; 2']) assert.equal(status('(3, 2)', text), 'right', text);
+  assert.equal(status('(0.5, 2)', 'x = 0,5; y = 2'), 'right');
+  assert.equal(status('(3, 2)', 'a=2, b=3'), 'wrong');
+  assert.equal(status('(3, 2)', 'b=2, a=3'), 'error', 'which of them is the first is not known');
+  assert.match(checkAnswer({ answer: '(1, 2, 3)' }, '5').say, /\(1, 2, 3\)/);
 });

@@ -54,7 +54,7 @@ const FLOOR = -0.86;
 export const state = { // state(a): an arrow in the ball
   args: 1,
   make([r]) { const a = stateOf(r); return { a, handles: [{ arg: 0, parts: [0, 1, 2], at: a, value: (z) => { const n = Math.max(1, size(z)); return z.map((x) => round(x / n, 2)); } }] }; },
-  describe: ({ a }) => [`ρ = ${written(a)}`, T`собственные числа: ${show(eigen(a), 4)}; S = ${show(S(a), 4)}`],
+  describe: ({ a }) => [`ρ = ${written(a)}`, T`собственные значения: ${show(eigen(a), 4)}; S = ${show(S(a), 4)}`],
   draw(plane, { a }, { item, turn }) { arrow(plane, turn, a, item.color, { name: nameIn(item) }); },
 };
 
@@ -81,7 +81,7 @@ export const measure = { // measure(a, d): a hundred qubits in the same state ar
 export const mixture = { // mixture(p, a, b): a with the probability p, otherwise b. Beside the ball stand the eigenvalues as columns: their area is the entropy
   args: 3, color: needed,
   make([p, a, b]) { const r = blend(p, a, b); return { p, a: stateOf(a), b: stateOf(b), r, law: eigen(r) }; },
-  describe: ({ r, law, p }) => [`ρ = ${written(r)}`, T`собственные числа: ${show(law, 4)}; S = ${show(S(r), 4)}`, T`монета, которая выбирала состояние: ${show(H(p), 4)} бит`],
+  describe: ({ r, law, p }) => [`ρ = ${written(r)}`, T`собственные значения: ${show(law, 4)}; S = ${show(S(r), 4)}`, T`монета, которая выбирала состояние: ${show(H(p), 4)} бит`],
   draw(plane, { p, a, b, r, law }, { turn }) {
     if (size(r) > 0.02) axis(plane, turn, axisOf(r), colors.label);
     plane.line([a, b].map((x) => flat(turn, x)), { color: colors.ink, width: 1.8 });

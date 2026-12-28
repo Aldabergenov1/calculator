@@ -16,7 +16,7 @@ export const EN = addTranslations({
   'Опыты сверху вниз и среднее после каждого из них': 'Experiments from top to bottom and the mean after each of them',
   'Напиши hist(X), и здесь появятся опыты по порядку.': 'Write hist(X), and the experiments will appear here in order.',
   'Среднее после {} опытов: {}': 'The mean after {} experiments: {}',
-  'Опытов ещё не было': 'No experiments yet',
+  'Нажми «Бросать»: опыты лягут сюда по порядку': 'Press “Throw”: the experiments will fall here in order',
   'опыты: {}, …': 'experiments: {}, …',
   'закрашено клеток: {} из {}': 'filled cells: {} of {}',
   'закрашено клеток: {} из {} оставшихся': 'filled cells: {} of the {} that are left',

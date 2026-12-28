@@ -95,7 +95,7 @@ export const RUN = {
   functions: {
     after: after(4, RUNS.descend[2]), afterheavy: after(5, RUNS.heavy[2]), newtonstep: { args: 2, bind: BIND, f: (f, p) => flatten(newton(f, startOf(p), 1, 1).path.at(-1)) },
     eigenvalues: { args: 2, bind: BIND, f: (f, p) => eigen(bend(f, pair(p))).values }, // of the Hessian, the least one first
-    kappa: { args: 2, bind: BIND, f: (f, p) => { const [a, b] = eigen(bend(f, pair(p))).values; if (!(a > 0)) throw new Error(T`Это не чаша: среди собственных чисел есть неположительное`); return b / a; } },
+    kappa: { args: 2, bind: BIND, f: (f, p) => { const [a, b] = eigen(bend(f, pair(p))).values; if (!(a > 0)) throw new Error(T`Это не чаша: среди собственных значений есть неположительное`); return b / a; } },
   },
 };
 

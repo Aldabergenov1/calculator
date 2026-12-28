@@ -5,7 +5,7 @@ import { addTranslations } from '../../engine/i18n.js';
 export const EN = addTranslations({
   'точка с координатами; кривая': 'a point with its coordinates; a curve',
   'матрица из столбцов и её первый столбец': 'a matrix from columns and its first column',
-  'собственные числа вектором': 'the eigenvalues as a vector',
+  'собственные значения вектором': 'the eigenvalues as a vector',
   'параллелограмм; кратчайший отрезок между прямыми, 3D': 'a parallelogram; the shortest segment between two lines, 3D',
   'плоскость, уложенная матрицей 3×2; тень куба от матрицы 2×3, 3D': 'the plane laid by a 3×2 matrix; the shadow of a cube under a 2×3 one, 3D',
   'нормали шара после матрицы M, 3D': 'normals of a ball after the matrix M, 3D',

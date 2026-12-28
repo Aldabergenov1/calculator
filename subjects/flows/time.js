@@ -26,6 +26,8 @@ export const timePanel = {
       plane.line(walk(0, now), { color, width }); if (Number.isFinite(at(now))) plane.dot([now, at(now)], 5, color);
       if (name && Number.isFinite(at(0.04 * end))) plane.tag(name, [0.04 * end, at(0.04 * end)], 6, -14, color);
     }
-    return { title: all.length === 1 && all[0].lines.length === 1 ? T`t = ${show(long * s, 3)}, x = ${show(all[0].lines[0].at(long * s), 4)}` : T`t = ${show(long * s, 3)}` };
+    if (all.length > 1 || all[0].lines.length > 1) return { title: T`t = ${show(long * s, 3)}` };
+    const x = all[0].lines[0].at(long * s);
+    return { title: Number.isFinite(x) ? T`t = ${show(long * s, 3)}, x = ${show(x, 4)}` : T`t = ${show(long * s, 3)}, решения уже нет` };
   },
 };

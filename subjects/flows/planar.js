@@ -145,11 +145,13 @@ export const PLANE = {
 // ---------- the second plane ----------
 
 export const rootsPanel = {
-  label: 'Корни', title: 'Собственные числа на комплексной плоскости', when: isPlane,
+  label: 'Корни', title: 'Собственные значения на комплексной плоскости', when: isPlane,
   draw(plane, { scene }) {
     const { system } = scene;
     if (system?.kind !== 'plane') return { empty: T`Корни есть у x'' = … и у пары x' = …, y' = ….` };
-    const all = roots2(matrixOf(system)), reach1 = 1.35 * Math.max(1.2, ...all.map(([a, b]) => Math.max(Math.abs(a), Math.abs(b)))), wide = 2 ** Math.ceil(Math.log2(reach1) * 2) / 2 ** Math.ceil(Math.log2(reach1));
+    const matrix = matrixOf(system);
+    if (!matrix.flat(2).every(Number.isFinite)) return { empty: T`В нуле уравнение не определено, и корней там нет.` };
+    const all = roots2(matrix), reach1 = 1.35 * Math.max(1.2, ...all.map(([a, b]) => Math.max(Math.abs(a), Math.abs(b)))), wide = 2 ** Math.ceil(Math.log2(reach1) * 2) / 2 ** Math.ceil(Math.log2(reach1));
     plane.view = { x: 0, y: 0, scale: (2 * Math.max(reach1, wide)) / Math.min(plane.w, plane.h) };
     const [x0, , y0, y1] = plane.bounds;
     plane.line([[0, y0], [x0, y0], [x0, y1], [0, y1]], { closed: true, fill: colors.grid, width: 0, alpha: 0.6 }); // here solutions decay

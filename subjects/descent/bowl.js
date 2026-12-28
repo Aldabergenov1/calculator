@@ -16,7 +16,7 @@ export const BOWL = {
   shapes: {
     axes: { // the eigenvectors of the Hessian at p, each as long as the level line of a unit height goes along it
       args: 2, bind: BIND, color: ink, make: ([f, p]) => ({ at: pair(p), ...eigen(bend(f, p)) }),
-      describe: ({ values: [a, b] }) => (a > 1e-9 ? T`собственные числа ${show(a, 4)} и ${show(b, 4)}, отношение ${show(b / a, 4)}` : T`собственные числа ${show(a, 4)} и ${show(b, 4)}`),
+      describe: ({ values: [a, b] }) => (a > 1e-9 ? T`собственные значения ${show(a, 4)} и ${show(b, 4)}, отношение ${show(b / a, 4)}` : T`собственные значения ${show(a, 4)} и ${show(b, 4)}`),
       draw(plane, { at, values, vectors }) {
         values.forEach((v, k) => { if (v > 1e-9) { const r = Math.sqrt(2 / v); plane.line([add(at, vectors[k], -r), add(at, vectors[k], r)], { color: k ? rate() : ink(), width: 3 }); } });
         plane.dot(at, 4.5, ink());

@@ -46,6 +46,7 @@ const PLAIN = { min: -5, max: 5, step: 0 }; // slider of a new row
  *   draws?(item, options)    false for a row that is never seen on the plane: it takes no color and has no switch
  *   colorOf?(item), describe?(item, scene, options)   the same as in a shape, for rows that are not shapes; undefined means the usual way
  *   readout?(z, now)         text in the corner for the point under the mouse
+ *   hasten?(on)              a hand moves a heavy scene: until hasten(false) answers may be rougher and faster. The scene is computed anew after that
  * now: { scene, items, options, s, running, turn, view, main, panel }
  *   items: visible items without errors, each with a color; s: from 0 to 1, position of the slider under the plane;
  *   main: the main plane, already drawn, for a panel that shares its scale; panel: name of the open tab, null if there is no second plane.
@@ -91,14 +92,18 @@ export function start(subjects, home = subjects[0].id) {
   /** quiet: the script moves the rows, not the reader, so there is nothing to undo or save. */
   function recompute(quiet = false) {
     stale = false;
-    const from = performance.now();
-    scene = buildScene(state.rows, mode.language, scene);
-    heavy = performance.now() - from > 60;
+    const from = performance.now(), quick = Boolean(mode.hasten) && hasty && toil > LONG;
+    mode.hasten?.(quick);
+    scene = buildScene(state.rows, mode.language, quick === drawnQuick ? scene : null); // rough values are not kept for the exact scene
+    drawnQuick = quick;
     const nth = {};
     handles = grips(scene, solid() ? 3 : 2).map((g) => { nth[g.id] = (nth[g.id] ?? -1) + 1; return { ...g, key: `${g.id}/${nth[g.id]}` }; });
     let k = 0;
     for (const it of scene.items) if (!it.error && it.kind !== 'empty' && (it.kind === 'func' || !isNumber(it.value)) && (mode.draws?.(it, state.options) ?? true)) it.series = ownColor(it) ? k : k++;
     updateRows();
+    const spent = performance.now() - from;
+    heavy = spent > 60;
+    if (!quick) toil = spent;
     requestDraw();
     if (quiet) return;
     save();
@@ -135,10 +140,11 @@ export function start(subjects, home = subjects[0].id) {
 
   const LONG = 12; // ms; a picture that takes longer is drawn roughly until the hand stops
   let hasty = false, rest = 0, cost = 0, drawnRough = false;
+  let toil = 0, drawnQuick = false; // time of the last full computing of the rows; have they been computed roughly since then
   function hurry() {
     hasty = true;
     clearTimeout(rest);
-    rest = setTimeout(() => { hasty = false; if (drawnRough) requestDraw(); }, 140);
+    rest = setTimeout(() => { hasty = false; if (drawnQuick) stale = true; if (drawnRough || drawnQuick) requestDraw(); }, 140);
   }
   function fit(target) {
     const { canvas } = target, box = canvas.getBoundingClientRect(), density = exporting || Math.min(2, window.devicePixelRatio || 1); // beyond 2 the eye sees no gain
@@ -290,6 +296,11 @@ export function start(subjects, home = subjects[0].id) {
     $('more').hidden = !shown.includes(true);
     for (const b of $('panels').children) { const { panel } = b.dataset; if (panel) b.hidden = panel !== state.panel && !useful(mode.panels[panel].when); }
   }
+  /** The open tab of the second plane may be beyond the edge of a phone. */
+  function showOpenTab() {
+    const strip = $('panels'), on = strip.querySelector('[aria-checked=true]');
+    if (on && strip.scrollWidth > strip.clientWidth) strip.scrollLeft += on.getBoundingClientRect().left - strip.getBoundingClientRect().left - (strip.clientWidth - on.clientWidth) / 2;
+  }
   function setPanel(name) { state.panel = name; $('side').classList.toggle('turns', Boolean(mode.panels[name]?.turns)); renderPanels(); }
   /** On a phone the rows and the second plane share one place, and the tabs switch between them. */
   function showRows(on) { page.classList.toggle('formulas', on); radio($('rows-tab'), on); }
@@ -429,7 +440,7 @@ export function start(subjects, home = subjects[0].id) {
       if (at === undefined) put(script.player.moment);
     }
     first = { ...state.view, ...turn };
-    recompute(); showBar();
+    recompute(); showBar(); showOpenTab();
   }
 
   /** The open scene in the form that load() takes. */

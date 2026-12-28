@@ -42,7 +42,7 @@ const SAMPLES = [0.37, 1.43, -0.71, 2.19, -1.31]; // points for comparing functi
 const DEGREES = /^(.*[\d)π])\s*(?:[°º]|градус\p{L}*|degrees?|deg)$/u;
 const LATIN_UNIT = String.raw`(?:bits?|nats?|dB|Hz|km|cm|mm|kg|min|sec|m|s|h|g|J|N|W|V)`;
 /** A number and after it a unit or any Russian word: 5 бит, 12 м/с, 3 m/s^2. A single е is the number e in the Russian layout. */
-const UNIT = new RegExp(String.raw`^(.*[\d)!π])\s*(?!е$)(?:[а-яё]+|${LATIN_UNIT}(?![\p{L}\p{Nd}]))(?:\^?[23]|[²³])?(?:\s*/\s*(?:[а-яё]+|${LATIN_UNIT})(?:\^?[23]|[²³])?)*\.?$`, 'iu');
+const UNIT = new RegExp(String.raw`^(.*[\d)!π])\s*(?!е$)(?:кв\.\s*ед|[а-яё]+|${LATIN_UNIT}(?![\p{L}\p{Nd}]))(?:\^?[23]|[²³])?(?:\s*/\s*(?:[а-яё]+|${LATIN_UNIT})(?:\^?[23]|[²³])?)*\.?$`, 'iu');
 
 /** "x = 2", "x ≈ 0.33", "31.25%", "60°" and "5 bits" are understood: { left: what stands before the sign, body, percent, degrees }. */
 function tidy(text, variable) {
@@ -72,6 +72,12 @@ function readings(body, shape, variable) {
     return [text.replace(/:/g, '/')]; // 2:1
   });
   return [...new Set(list)];
+}
+/** "a = 3, b = 2" and "-1 и 3" for (3, 2) and (-1, 3). The names must go in the order of the alphabet: otherwise it is not known which number is the first. */
+function listed(text, n) {
+  const parts = text.split(/[,;]\s*(?=\p{L}[\p{L}\p{Nd}_]*\s*=)/u).map((part) => /^\s*(\p{L}[\p{L}\p{Nd}_]*)\s*=([^=]+)$/u.exec(part));
+  if (parts.length === n && n > 1 && parts.every(Boolean) && parts.every((p, k) => !k || parts[k - 1][1] < p[1])) return `(${parts.map((p) => p[2].trim()).join('; ')})`;
+  return /^[^\p{L}([]+(?:\s(?:и|and)\s[^\p{L}([]+)+$/u.test(text) ? `(${text.split(/\s(?:и|and)\s/).join('; ')})` : text;
 }
 const NAMED = /^[\p{L}_][\p{L}\p{Nd}_]*['’′]*\s*(\(.*\))?$/u; // y, y', f(x), P(X = 3)
 /** C(7, 3), C_7^3, binom(7, 3) */
@@ -155,7 +161,7 @@ export function createChecker(language) {
      * the answer was not understood, or it is right and rounded too much.
      */
     checkAnswer(spec, text) {
-      const { variable } = spec, typed = tidy(text, variable);
+      const { variable } = spec, goal = variable ? null : author(spec.answer), typed = tidy(shapeOf(goal ?? 0).startsWith('vector') ? listed(text, goal.length) : text, variable);
       if (!typed.body) return { status: 'error', say: T`Введи ответ`, shown: '' };
       if (/[<>≤≥]/.test(text)) return { status: 'error', say: T`Введи само значение, без знаков сравнения`, shown: '' };
       const right = author(spec.answer, variable), all = readings(typed.body, variable ? 'formula' : shapeOf(right), variable).map((body) => judge(spec, right, body, typed));
@@ -191,7 +197,7 @@ export function changedRows(rows, keep) {
   return keep.filter((k) => !texts.includes(bare(k)));
 }
 
-const kind = (v) => (shapeOf(v) === 'number' ? T`число` : shapeOf(v).startsWith('vector') ? T`вектор вида (1, 2)` : T`матрица вида [1, 2; 3, 4]`);
+const kind = (v) => (shapeOf(v) === 'number' ? T`число` : shapeOf(v).startsWith('vector') ? T`запись вида ${`(${v.map((_, k) => k + 1).join(', ')})`}` : T`матрица вида [1, 2; 3, 4]`);
 /** What an answer looks like: said together with an error of reading. */
 function howTo(shape, variable) {
   if (variable) return T`Ответ запиши формулой от ${variable}`;

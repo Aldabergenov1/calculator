@@ -17,6 +17,7 @@ import { data, errors, fan, groups, intervals, likelihood, likelihoodPanel, slop
 import { SOURCES } from './sources.js';
 import { NUMBERS, P, told } from './numbers.js';
 import { choose, whole } from './count.js';
+import { hasten } from './trials.js';
 import { EXAMPLES } from './examples.js';
 import { GUIDE } from './guide.js';
 import './i18n.js';
@@ -65,6 +66,7 @@ export const subject = {
   ],
 
   draws: (it) => it.kind === 'shape',
+  hasten,
   describe(it, scene, options) {
     if (it.shape) return shapes[it.shape.type].describe?.(it.shape, it, scene, options) ?? [];
     try {

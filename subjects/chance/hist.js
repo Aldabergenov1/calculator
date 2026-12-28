@@ -106,7 +106,7 @@ export const orderPanel = {
     if (road.length) plane.dot(road.at(-1), 5, thrown());
     plane.ctx.textAlign = 'left'; plane.ctx.textBaseline = 'middle';
     for (let t = 1; t <= many; t *= 10) plane.write(String(t), 6, plane.px([0, height(t)])[1] - (t === many ? 9 : -9));
-    return { title: trials.length ? T`Среднее после ${trials.length} опытов: ${show(sum / trials.length, 4)}` : T`Опытов ещё не было` };
+    return { title: trials.length ? T`Среднее после ${trials.length} опытов: ${show(sum / trials.length, 4)}` : T`Нажми «Бросать»: опыты лягут сюда по порядку` };
   },
 };
 
