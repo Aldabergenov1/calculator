@@ -32,9 +32,10 @@ export function ball(plane, turn, { k = [1, 1, 1], c = [0, 0, 0], color = colors
   }
 }
 const POLES = [['|0⟩', [0, 0, 1], -36, -12], ['|1⟩', [0, 0, -1], -36, 12], ['|+⟩', [1, 0, 0], 12, 0], ['|−⟩', [-1, 0, 0], -40, 0]];
-export function globe(plane, turn) {
+/** crowded: something stands beside the ball and there is no room for the names of |+⟩ and |−⟩. */
+export function globe(plane, turn, crowded = false) {
   ball(plane, turn, { fill: colors.label, alpha: 0.05 });
-  for (const [name, at, dx, dy] of POLES) { plane.dot(flat(turn, at), 2.5, colors.label, null); plane.tag(name, flat(turn, at.map((x, k) => (k < 2 ? 1.08 : 1) * x)), dx, dy, colors.label); }
+  for (const [name, at, dx, dy] of POLES) { plane.dot(flat(turn, at), 2.5, colors.label, null); if (!crowded || at[2]) plane.tag(name, flat(turn, at.map((x, k) => (k < 2 ? 1.08 : 1) * x)), dx, dy, colors.label); }
 }
 export function arrow(plane, turn, r, color, { name, width = 3.5 } = {}) {
   const tip = flat(turn, r);
@@ -45,6 +46,8 @@ export function axis(plane, turn, d, color = colors.ink) { plane.line([d.map((x)
 /** The name of the state in the row, if the row names it: state(a) is a. */
 const nameIn = (item) => /^[a-zA-Z]+\((?:.*,)?\s*([a-zA-Z]'?)\s*\)$/.exec(item?.text?.trim() ?? '')?.[1];
 
+/** On a phone the picture is small, and numbers would lie on top of each other: they are written under the row as well. */
+export const small = (plane) => 1 / plane.view.scale < 110;
 export const LEFT = 1.27, WIDE = 1; // the place for columns beside the ball
 const FLOOR = -0.86;
 
@@ -84,7 +87,7 @@ export const mixture = { // mixture(p, a, b): a with the probability p, otherwis
     plane.line([a, b].map((x) => flat(turn, x)), { color: colors.ink, width: 1.8 });
     arrow(plane, turn, a, first()); arrow(plane, turn, b, second()); arrow(plane, turn, r, needed(), { name: 'ρ' });
     const unit = 0.5, level = (h, color, text) => { plane.line([[LEFT, FLOOR + unit * h], [LEFT + WIDE, FLOOR + unit * h]], { color, width: 1.8, dash: [6, 4] }); put(plane, text, [LEFT + WIDE + 12 * plane.view.scale, FLOOR + unit * h], Infinity, color, 15); };
-    let x = LEFT; for (const q of law) { if (q < 1e-9) continue; const top = FLOOR + unit * Math.min(3.6, weight(q)); box(plane, x, x + q * WIDE, FLOOR, top, { fill: needed(), alpha: 0.3, color: needed(), width: 2 }); put(plane, show(q, 3), [x + (q * WIDE) / 2, top + 13 * plane.view.scale], Math.max(q, 0.3) / plane.view.scale + 14, colors.ink, 15); x += q * WIDE; }
+    let x = LEFT; for (const q of law) { if (q < 1e-9) continue; const top = FLOOR + unit * Math.min(3.6, weight(q)); box(plane, x, x + q * WIDE, FLOOR, top, { fill: needed(), alpha: 0.3, color: needed(), width: 2 }); if (!small(plane)) put(plane, show(q, 3), [x + (q * WIDE) / 2, top + 13 * plane.view.scale], Math.max(q, 0.3) / plane.view.scale + 14, colors.ink, 15); x += q * WIDE; }
     level(S(r), needed(), 'S'); if (Math.abs(H(p) - S(r)) > 0.03) level(H(p), extra(), 'H');
   },
 };

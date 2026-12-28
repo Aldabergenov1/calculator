@@ -6,7 +6,7 @@ import { curve } from '../bits/columns.js';
 import { H } from '../bits/law.js';
 import { mark } from '../bits/models.js';
 import { I } from '../bits/tables.js';
-import { globe, holevo, measure, mixture, state } from './ball.js';
+import { globe, holevo, measure, mixture, small, state } from './ball.js';
 import { capacity, damp, dephase, depolar, pass, read, through } from './noise.js';
 import { answers, dense, half, pair, win } from './pairs.js';
 import { S, chance, chi, eigen, gain, ket, reach, rho, sharpest, stateOf } from './states.js';
@@ -52,7 +52,7 @@ export const subject = {
   draw(plane, now) {
     const types = now.items.map((it) => it.shape?.type);
     if (!types.some((type) => SPACE.includes(type) || type === 'read')) plane.axes({ grid: types.length > 0 });
-    if (types.some((type) => BALL.includes(type))) globe(plane, now.turn);
+    if (types.some((type) => BALL.includes(type))) globe(plane, now.turn, small(plane) && types.some((type) => ['measure', 'mixture', 'holevo'].includes(type)));
     for (const it of now.items) if (it.kind === 'func') curve(plane, it);
     paint(plane, shapes, now);
     return { runs: MOTIONS[types.find((type) => MOTIONS[type])]?.() ?? '' };
