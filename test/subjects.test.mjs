@@ -148,3 +148,16 @@ test('huge numbers do not hang the page', () => {
   assert.match(said('sum(n, 10^17, 10^17 + 10)').error, /Слишком много/);
   assert.ok(performance.now() - from < 1000);
 });
+
+test('surfaces: great heights, far views, poles and wrong limits', () => {
+  const surfaces = SUBJECTS.find((s) => s.id === 'surfaces'), from = performance.now(), last = (...rows) => buildScene(rows.map((text, id) => ({ id, text })), surfaces.language).items.at(-1);
+  for (const row of ['f(x, y) = 10^15', 'f(x, y) = 10^20 + x', 'f(x, y) = 10^12 + 0.0001x', 'f(x, y) = 10^7 (cos(x)^2 + sin(x)^2)']) drawAll(surfaces, [row]);
+  assert.ok(performance.now() - from < 8000);
+  const flux = (c) => last('F(x, y, z) = (x, y, z)/(x^2 + y^2 + z^2)^1.5', `r(u, v) = (${c} + sin(u) cos(v), sin(u) sin(v), cos(u))`, 'flux(r, F, 0, pi, 0, 2pi)');
+  for (const c of [0, 0.7, 0.9, 0.95]) assert.ok(Math.abs(flux(c).value - 4 * Math.PI) < 1e-3, `${c}: ${flux(c).value}`);
+  for (const c of [1.05, 1.1, 1.3, 2]) assert.ok(Math.abs(flux(c).value) < 1e-3, `${c}: ${flux(c).value}`);
+  assert.ok(Math.abs(flux(1).value - 2 * Math.PI) < 0.05); // the charge is on the sphere: a half
+  assert.ok(Math.abs(last('volume(exp(-x^2 - y^2), -20, 20, -20, 20)').value - Math.PI) < 1e-6);
+  assert.match(last('volume(x + y, 0, y, 0, 2)').error, /volumey/); assert.ok(Math.abs(last('volumey(x + y, 0, y, 0, 2)').value - 4) < 1e-9);
+  assert.match(last('tangent(sqrt(x^2 + y^2), (0, 0))').error, /излом/); assert.ok(!last('tangent(x^2 y, (1, 2))').error);
+});

@@ -38,16 +38,31 @@ function normal(r, u, v) {
   if (!isVector(p) || p.length !== 3) throw new Error(T`Нужна поверхность: r(u, v) = (u, v, u^2)`);
   return cross(derivative((x) => r(x, v), u), derivative((x) => r(u, x), v));
 }
-const FEW = gauss(12), SOME = gauss(16);
-/** Over a rectangle. A smooth surface needs few nodes: if two rules agree, the third one, dear, is not asked. */
+const FEW = gauss(6), SOME = gauss(10);
+const CELLS = 120; // a pole near the surface needs from thirty to a hundred
+/**
+ * Over a rectangle. A smooth surface needs few nodes: if two rules agree, that is all. Otherwise the worst cell is divided into four
+ * until the errors are small. NaN if they do not get small: a pole on the surface itself.
+ */
 function over(f, a, b, c, d) {
   [a, b, c, d].forEach(number);
-  const [m, h, n, k] = [(a + b) / 2, (b - a) / 2, (c + d) / 2, (d - c) / 2], by = (rule) => h * k * rule.reduce((s, [x, w]) => s + w * rule.reduce((t, [y, q]) => t + q * f(m + h * x, n + k * y), 0), 0);
-  const few = by(FEW), some = by(SOME);
-  return Math.abs(few - some) <= 1e-9 * Math.max(1, Math.abs(some)) ? some : by(GAUSS);
+  const cell = (a, b, c, d) => {
+    const [m, h, n, k] = [(a + b) / 2, (b - a) / 2, (c + d) / 2, (d - c) / 2], by = (rule) => h * k * rule.reduce((s, [x, w]) => s + w * rule.reduce((t, [y, q]) => t + q * f(m + h * x, n + k * y), 0), 0);
+    const value = by(SOME);
+    return { box: [a, b, c, d], value, miss: Math.abs(by(FEW) - value) };
+  };
+  const cells = [cell(a, b, c, d)], sum = (key) => cells.reduce((s, x) => s + x[key], 0);
+  if (cells[0].miss <= 1e-9 * Math.max(1, Math.abs(cells[0].value))) return cells[0].value;
+  const good = (share) => sum('miss') <= share * Math.max(1, Math.abs(sum('value')));
+  while (cells.length < CELLS && !good(3e-4)) {
+    const worst = cells.reduce((k, x, i) => (x.miss > cells[k].miss ? i : k), 0), [{ box: [p, q, r, s] }] = cells.splice(worst, 1), [x, y] = [(p + q) / 2, (r + s) / 2];
+    cells.push(cell(p, x, r, y), cell(x, q, r, y), cell(p, x, y, s), cell(x, q, y, s));
+  }
+  return good(1e-2) ? sum('value') : NaN;
 }
-const areaOf = (r, ...box) => over((u, v) => Math.hypot(...normal(r, u, v)), ...box);
-const fluxOf = (r, F, ...box) => over((u, v) => dot(at(F, r(u, v)), normal(r, u, v)), ...box);
+const found = (value) => { if (!Number.isFinite(value)) throw new Error(T`Интеграл не сходится или функция не определена`); return value; };
+const areaOf = (r, ...box) => found(over((u, v) => Math.hypot(...normal(r, u, v)), ...box));
+const fluxOf = (r, F, ...box) => found(over((u, v) => dot(at(F, r(u, v)), normal(r, u, v)), ...box));
 
 /** Where the flow brings a point in the time t, Runge and Kutta's steps. */
 function carried(F, p, t, n = 40) {
@@ -101,7 +116,7 @@ export const FIELD = {
     },
     carry: { // a point goes along r(t) and the field works on it
       args: 4, ...TWO, bind: ['t', 's'], color: ink, describe: ({ total }) => T`работа ${show(total, 4)}`, draw: drawCarry,
-      make: ([r, F, a, b]) => { pair(r(number(a))); plane2(F); return { F, way: r, from: a, to: number(b), power: power(r, F), total: workOf(r, F, a, b) }; },
+      make: ([r, F, a, b]) => { pair(r(number(a))); plane2(F); return { F, way: r, from: a, to: number(b), power: power(r, F), total: found(workOf(r, F, a, b)) }; },
     },
     sheet: { // painters as in space.js
       args: 5, bind: ['u', 'v'], color: body, describe: ({ area }) => T`площадь ${show(area, 4)}`, draw: drawSheetFromAbove, stand: drawSheet,

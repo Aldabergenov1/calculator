@@ -11,11 +11,24 @@ const whole = (v, most) => Math.max(1, Math.min(most, Math.round(number(v))));
 const GAUSS = gauss(48);
 /** Integral from a to b. The substitution x = sin u crowds the nodes at the ends, so a root there (the edge of a disk) does no harm. */
 export function integral(f, a, b) {
+  const [from, to] = [Math.min(a, b), Math.max(a, b)];
+  if (to - from > 10) { // a bell on a long segment falls between the nodes: pieces are short near zero
+    const cuts = [0, 4, 16, 64, 256].flatMap((x) => [x, -x]).filter((x, k) => k !== 1 && x > from && x < to).sort((p, q) => p - q), ends = [from, ...cuts, to];
+    if (cuts.length) return Math.sign(b - a) * ends.slice(1).reduce((s, x, k) => s + part(f, ends[k], x), 0);
+  }
+  return part(f, a, b);
+}
+function part(f, a, b) {
   const middle = (a + b) / 2, half = (b - a) / 2, quarter = Math.PI / 2;
   return half * quarter * GAUSS.reduce((sum, [x, w]) => sum + w * f(middle + half * Math.sin(quarter * x)) * Math.cos(quarter * x), 0);
 }
 /** a < x < b, low(x) < y < high(x); with across the roles of x and y are exchanged. */
-const inner = (f, low, high, across) => (t) => (across ? integral((x) => f(x, t), low(0, t), high(0, t)) : integral((y) => f(t, y), low(t, 0), high(t, 0)));
+const lines = (f, low, high, across) => (t) => (across ? integral((x) => f(x, t), low(0, t), high(0, t)) : integral((y) => f(t, y), low(t, 0), high(t, 0)));
+const inner = (f, low, high, across) => {
+  const own = (end) => Number.isFinite(across ? end(0.37, 0.61) : end(0.61, 0.37)) && !Number.isFinite(across ? end(NaN, 0.61) : end(0.61, NaN));
+  if (own(low) || own(high)) throw new Error(T`Конец зависит от своей же переменной. Для порядка dx dy есть ${across ? 'volume' : 'volumey'}`);
+  return lines(f, low, high, across);
+};
 const volume = (across) => (f, low, high, a, b) => integral(inner(f, low, high, across), number(a), number(b));
 const polar = (f, a, b, from, to) => integral((t) => integral((r) => f(r * Math.cos(t), r * Math.sin(t)) * r, number(a), number(b)), number(from), number(to));
 

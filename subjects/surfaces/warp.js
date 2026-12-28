@@ -4,6 +4,7 @@ import { ofType, paint } from '../../engine/figures.js';
 import { colors } from '../../engine/theme.js';
 import { det, fromColumns, isVector, number, pair, show } from '../../engine/values.js';
 import { derivative } from '../../engine/scene.js';
+import { niceStep } from '../../engine/plane.js';
 import { BIND, between, body, rate, walk } from './vector.js';
 
 /** Does the function give a point of the plane? */
@@ -29,7 +30,7 @@ function lines([a, b, c, e], dx, dy) {
 /** A rectangle is divided into 12 parts, the plane into halves of a unit. */
 function gridOf(plane, region) {
   if (region) { const [a, b, c, d] = region, shift = lines([0, b - a, 0, d - c], (b - a) / 12, (d - c) / 12); return shift.map(([ps, kind]) => [ps.map(([x, y]) => [x + a, y + c]), kind]); }
-  const d = plane.view.scale * Math.min(plane.w, plane.h) > 14 ? 1 : 0.5;
+  const d = plane.view.scale * Math.min(plane.w, plane.h) > 14 ? Math.max(1, niceStep(plane.view.scale, 25)) : 0.5; // far away the lines would merge
   return lines(plane.bounds.map((v) => Math.sign(v) * Math.ceil(Math.abs(v))), d, d);
 }
 const paintGrid = (plane, grid, to = (p) => p) => { for (const [ps, kind] of grid) plane.line(ps.map((p) => known(to(p))), { color: kinds()[kind], width: 1.3, alpha: 0.75 }); };

@@ -13,6 +13,15 @@ import { drawGlass, drawLandNear, levelStepOn, strokes } from './relief.js';
 import { drawWarpNear, isMap } from './warp.js';
 import { BIND, add, compass, direction, ink, rate, size, walk } from './vector.js';
 
+/** At a crease or at the tip of a cone the slopes ahead and behind stay different however small the step is. */
+function flat(f, [x, y]) {
+  const unit = Math.max(1, Math.abs(x), Math.abs(y)), bend = ([a, b], h) => Math.abs(f(x + h * a, y + h * b) - 2 * f(x, y) + f(x - h * a, y - h * b)) / h;
+  for (const way of [[1, 0], [0, 1], [1, 1], [1, -1]]) {
+    const [far, near] = [1e-4, 1e-5].map((h) => bend(way, h * unit));
+    if (near > 1e-3 && near > 0.5 * far) throw new Error(T`Касательной плоскости нет: в этой точке излом`);
+  }
+}
+
 /** Gradient at a point where the function has a value. */
 function slopes(f, p) {
   const g = gradientAt(f, pair(p));
@@ -107,7 +116,7 @@ export const LAND = {
       },
     },
     tangent: { // the tangent plane
-      args: 2, bind: BIND, color: rate, make: ([f, p]) => ({ f, at: p, height: f(...pair(p)), vector: slopes(f, p) }),
+      args: 2, bind: BIND, color: rate, make: ([f, p]) => { flat(f, pair(p)); return { f, at: p, height: f(...p), vector: slopes(f, p) }; },
       describe({ at, height, vector }) {
         const term = (c, name, a) => `${c < 0 ? '−' : '+'} ${show(Math.abs(c), 4)}(${name} ${a < 0 ? '+' : '−'} ${show(Math.abs(a), 4)})`;
         return `z = ${show(height, 4)} ${term(vector[0], 'x', at[0])} ${term(vector[1], 'y', at[1])}`;
