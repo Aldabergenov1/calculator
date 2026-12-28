@@ -5,6 +5,8 @@ import { grips, moved } from '../engine/scene.js';
 import { H, entropy, lawOf, leaves, lengths, weight } from '../subjects/bits/law.js';
 import { ask, order } from '../subjects/bits/search.js';
 import { flatness } from '../subjects/bits/columns.js';
+import { groups, wordOf } from '../subjects/bits/codes.js';
+import { cut, price } from '../subjects/bits/streams.js';
 import { roads } from '../subjects/bits/luck.js';
 import { message } from '../subjects/bits/average.js';
 import { harness } from './harness.mjs';
@@ -83,4 +85,30 @@ test('fortunes and evidence grow at the mean speed', () => {
   const { shape } = last('wealth(0.6, 0.2, 2000)'); close(shape.mean, 0.029049405545331, 'Kelly');
   const ends = roads(shape.law, shape.steps, 2000, 1, 60).map((r) => r.at(-1)); assert.ok(Math.abs(ends.reduce((a, b) => a + b, 0) / 60 - 58) < 10);
   close(last('evidence(0.6, 0.5, 10)').shape.mean, 0.029049405545331, 'the same number'); assert.equal(last('wealth(0.6, 1, 10)').shape.mean, -Infinity);
+});
+
+test('codes: Huffman on paper and against all lengths, blocks, Kraft', () => {
+  close(value('p = (0.4, 0.2, 0.2, 0.1, 0.1)', 'dot(p, huffman(p))'), 2.2, 'five'); for (const [n, want] of [[1, 1], [2, 0.645], [3, 1.598 / 3], [4, 0.49255]]) close(value(`P = power((0.9, 0.1), ${n})`, `dot(P, huffman(P))/${n}`), want, `blocks of ${n}`);
+  const best = (law) => { let least = Infinity; (function go(k, left, sum) { if (k === law.length) { least = Math.min(least, sum); return; } for (let l = 1; l <= law.length; l++) if (2 ** -l <= left + 1e-12) go(k + 1, left - 2 ** -l, sum + law[k] * l); })(0, 1, 0); return least; };
+  for (const law of [[0.4, 0.2, 0.2, 0.1, 0.1], [0.35, 0.3, 0.2, 0.15], [0.7, 0.1, 0.1, 0.05, 0.05]]) close(lengths(law).reduce((s, l, k) => s + l * law[k], 0), best(law), `${law}`);
+  close(value('kraft((1, 2, 3, 3))'), 1, 'full'); assert.match(scene(['code((0.5, 0.3, 0.2), (1, 1, 2))']).items[0].error, /1.25/);
+  const { all } = last('tree((1, 3, 2, 3))').shape; assert.deepEqual([...all].sort((a, b) => a.k - b.k).map(wordOf), ['0', '110', '10', '111']);
+});
+
+test('long words: groups add up to one, the band takes everything in the end', () => {
+  for (const [p, n] of [[0.1, 10], [0.3, 200], [0.9, 1000]]) close(groups(p, n).reduce((s, g) => s + g.p, 0), 1, `${p} ${n}`, 1e-9);
+  close(value('inside(0.5, 100, 0.01)'), 1, 'fair'); close(value('spread(0.5, 100, 0.01)'), 1, 'all words'); assert.ok(value('inside(0.1, 100, 0.1)') < value('inside(0.1, 1000, 0.1)') && value('inside(0.1, 5000, 0.1)') > 0.9999);
+  let brute = 0; for (let w = 0; w < 1024; w++) { const k = w.toString(2).replace(/0/g, '').length, P = 0.1 ** k * 0.9 ** (10 - k); if (Math.abs(-Math.log2(P) / 10 - H(0.1)) <= 0.2) brute += P; } close(value('inside(0.1, 10, 0.2)'), brute, 'brute force', 1e-9);
+});
+
+test('arithmetic code: the word lies in the segment and is at most two bits longer than the weight', () => {
+  const { shape } = last('arithmetic((0.5, 0.25, 0.25), 0.6, 3)'); assert.deepEqual([shape.steps.map((s) => s.k), shape.a, shape.wide, shape.word], [[1, 0, 2], 0.59375, 1 / 32, '10011']);
+  for (let k = 1; k < 200; k++) { const x = (k * 0.618034) % 1, s = last(`arithmetic((0.6, 0.3, 0.1), ${x.toFixed(6)}, 8)`).shape, from = parseInt(s.word || '0', 2) / 2 ** s.word.length; assert.ok(from >= s.a - 1e-9 && from + 2 ** -s.word.length <= s.a + s.wide + 1e-9 && s.word.length < 2 - Math.log2(s.wide)); assert.ok(x >= s.a - 1e-9 && x < s.a + s.wide + 1e-9); }
+});
+
+test('a learning model and phrases', () => {
+  const choose = (n, k) => { let c = 1; for (let j = 1; j <= k; j++) c = (c * (n - j + 1)) / j; return c; };
+  for (const m of [[1, 0, 0, 0, 0, 0, 0, 0, 0, 0], [0, 1, 1, 0], [1, 1, 1]]) { const n = m.length, k = m.reduce((a, b) => a + b); close(price(m), Math.log2((n + 1) * choose(n, k)), `${m}`); }
+  assert.deepEqual(cut([1, 0, 1, 1, 0, 1, 0, 1, 0, 0, 0, 1, 0]).map((c) => c.to - c.from), [1, 1, 2, 2, 3, 2, 2]);
+  assert.ok(value('zipped(again((0, 1, 1), 300))') < 450 && value('zipped(sample(0.5, 900, 1))') > 900); assert.ok(value('sample(0.1, 1000, 3)').reduce((a, b) => a + b) > 60);
 });

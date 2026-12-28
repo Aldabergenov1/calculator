@@ -23,18 +23,20 @@ export function H(p) {
   return p < 0 || p > 1 ? NaN : share(p) + share(1 - p);
 }
 
-/** Lengths of the words of a Huffman code: the least numbers of yes-or-no questions on average. A single outcome needs none. */
-export function lengths(law) {
-  const depth = law.map(() => 0);
-  let heap = law.map((p, k) => ({ p, all: [k] }));
-  while (heap.length > 1) {
-    heap.sort((a, b) => a.p - b.p || a.all.length - b.all.length);
-    const [a, b, ...rest] = heap, all = [...a.all, ...b.all];
-    all.forEach((k) => depth[k]++);
-    heap = [...rest, { p: a.p + b.p, all }];
-  }
-  return depth;
+/**
+ * Huffman's code: the two lightest pieces join until one is left. joined: the new pieces in this order, tips: the letters. A piece is
+ * { p, depth, from: its place on the unit segment, where the parts of a piece stand side by side, left, right or k }.
+ */
+export function merges(law) {
+  const tips = law.map((p, k) => ({ p, k, first: k })), joined = [], heap = [...tips].sort((a, b) => a.p - b.p || a.first - b.first);
+  let a = 0, b = 0; // both queues are sorted: letters and joined pieces come in order of weight
+  const next = () => (b < joined.length && (a >= heap.length || joined[b].p < heap[a].p - 1e-12) ? joined[b++] : heap[a++]);
+  while (heap.length - a + joined.length - b > 1) { const [one, two] = [next(), next()].sort((x, y) => x.first - y.first); joined.push({ p: one.p + two.p, first: one.first, left: one, right: two }); }
+  (function place(n, depth, from) { n.depth = depth; n.from = from; if (n.left) { place(n.left, depth + 1, from); place(n.right, depth + 1, from + n.left.p); } })(joined.at(-1) ?? tips[0], 0, 0);
+  return { joined, tips };
 }
+/** Lengths of the words of a Huffman code: the least numbers of yes-or-no questions on average. A single outcome needs none. */
+export const lengths = (law) => merges(law).tips.map((t) => t.depth);
 /** Leaves of a tree with these lengths, from left to right, short words first: [{ k, from, length }], a leaf takes 2^-length of the unit segment. */
 export function leaves(depth) {
   let from = 0;

@@ -61,10 +61,11 @@ export const bits = { // bits(p): columns of a distribution
 };
 
 export const treePanel = {
-  label: 'Вопросы', title: 'Самые выгодные вопросы «да или нет»: дерево Хаффмана', when: (items) => ofType(items, 'bits', 'cross').length > 0,
+  label: 'Вопросы', title: 'Самые выгодные вопросы «да или нет»: дерево Хаффмана', when: (items) => ofType(items, 'bits', 'cross').some(({ law, p }) => (law ?? p).length <= 64),
   draw(plane, { items, main }) {
     const [shape] = ofType(items, 'bits', 'cross');
     if (!shape) return { empty: T`Напиши bits(p), и здесь появится дерево вопросов.` };
+    if ((shape.law ?? shape.p).length > 64) return { empty: T`Для дерева исходов слишком много.` };
     const law = shape.law ?? shape.p, depth = lengths(shape.q ?? law), all = leaves(depth), deep = Math.max(1, ...depth), top = 40, row = Math.min(54, (plane.h - top - 26) / deep);
     plane.view = { x: main.view.x, y: 0, scale: main.view.scale };
     const at = (x, d) => [x, plane.at(0, top + d * row)[1]], seen = new Set(), unit = 1 / plane.view.scale;
