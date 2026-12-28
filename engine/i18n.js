@@ -41,6 +41,8 @@ const EN = {
   'Постоянную C найди из условия: в ответе её быть не должно': 'Find the constant C from the conditions: the answer must not have it',
   'Слева от знака = оставь только саму величину': 'Leave only the quantity itself to the left of the sign =',
   'Близко. Дай точное выражение или хотя бы три значащие цифры': 'Close. Give an exact expression or at least three significant digits',
+  'Введи само значение, без знаков сравнения': 'Enter the value itself, without signs of comparison',
+  'Слева от знака = стоит имя: a = 2, f(x) = x^2 или f(x, y) = x + y': 'A name stands to the left of the sign =: a = 2, f(x) = x^2 or f(x, y) = x + y',
   'Почти. Здесь нужно точное значение': 'Almost. The exact value is needed here',
   'Ответ запиши формулой от {}': 'Write the answer as a formula in {}',
   'Ответ запиши так: (1, 2) или (0,5; 2)': 'Write the answer like this: (1, 2)',

@@ -29,7 +29,26 @@ const inner = (f, low, high, across) => {
   if (own(low) || own(high)) throw new Error(T`Конец зависит от своей же переменной. Для порядка dx dy есть ${across ? 'volume' : 'volumey'}`);
   return lines(f, low, high, across);
 };
-const volume = (across) => (f, low, high, a, b) => integral(inner(f, low, high, across), number(a), number(b));
+/** The integral in n pieces along the first variable and along the second one. */
+const pieces = (f, low, high, across, n) => {
+  const share = (k) => (x, y) => { const [p, q] = [low(x, y), high(x, y)]; return p + ((q - p) * k) / n; };
+  const line = Array.from({ length: n }, (_, k) => inner(f, share(k), share(k + 1), across)), strip = (t) => line.reduce((s, g) => s + g(t), 0);
+  return (a, b) => Array.from({ length: n }, (_, k) => integral(strip, a + ((b - a) * k) / n, a + ((b - a) * (k + 1)) / n)).reduce((s, x) => s + x, 0);
+};
+/** Finer pieces until two results agree: a wave may be quicker than the nodes, and near a wall such as 1/x the sum grows for ever. */
+const volume = (across) => (f, low, high, a, b) => {
+  [a, b].forEach(number);
+  let last = pieces(f, low, high, across, 1)(a, b), miss = Infinity;
+  if (!Number.isFinite(last)) return last;
+  const size = Math.abs(pieces((x, y) => Math.abs(f(x, y)), low, high, across, 1)(a, b));
+  for (const n of [2, 4, 8]) {
+    const next = pieces(f, low, high, across, n)(a, b);
+    miss = Math.abs(next - last); last = next;
+    if (miss <= 1e-6 * size) return last;
+  }
+  if (!(miss <= 0.01 * size)) throw new Error(T`Интеграл не сходится или функция не определена`);
+  return last;
+};
 const polar = (f, a, b, from, to) => integral((t) => integral((r) => f(r * Math.cos(t), r * Math.sin(t)) * r, number(a), number(b)), number(from), number(to));
 
 const sweep = (across) => ({

@@ -63,7 +63,7 @@ const literal = (n) => (n.k === 'num' ? n.v : n.k === 'neg' && n.a.k === 'num' ?
  *   A function has vars, the names of its arguments, whether it was written as f(x) = … or as a graph; params are only in the first case.
  */
 export function buildScene(rows, language = {}, before = null) {
-  const functions = { ...FUNCTIONS, ...language.functions }, constants = { ...CONSTANTS, ...language.constants }, shapes = language.shapes || {}, { graph } = language;
+  const functions = { __proto__: null, ...FUNCTIONS, ...language.functions }, constants = { __proto__: null, ...CONSTANTS, ...language.constants }, shapes = { __proto__: null, ...language.shapes }, { graph } = language; // no prototype: "constructor" is nobody's name
   const items = rows.map(({ id, text }) => {
     const item = { id, text, kind: 'empty' };
     if (!text.trim()) return item;
@@ -272,7 +272,7 @@ export function buildScene(rows, language = {}, before = null) {
     if (it?.params) {
       conditions(n, null, params);
       settle(it);
-      if (base !== n.name) { count(n, { args: 1 }); if (it.params.length !== 1) throw new Error(T`Производная берётся у функции одной переменной`); return (env) => derivative(it.fn, args[0](env)); }
+      if (base !== n.name) { count(n, { args: 1 }); if (it.params.length !== 1) throw new Error(T`Производная берётся у функции одной переменной`); return (env) => { const x = args[0](env); return hasCorner(it.fn, x) ? NaN : derivative(it.fn, x); }; }
       count(n, { args: it.params.length });
       const [one, two] = args, { fn } = it;
       return args.length === 1 ? (env) => fn(one(env)) : args.length === 2 ? (env) => fn(one(env), two(env)) : (env) => fn(...args.map((f) => f(env)));
@@ -299,7 +299,20 @@ export function buildScene(rows, language = {}, before = null) {
 
 /** Central difference of the fourth order. */
 export function derivative(f, x) {
-  const h = 1e-3 * Math.max(1, Math.abs(x)), a = f(x + h), b = f(x - h), c = f(x + 2 * h), d = f(x - 2 * h);
+  const h = 1e-3 * Math.max(1, Math.sqrt(Math.abs(x))), slope = slopeBy(f, x, h);
+  if (V.finite(slope) || !V.finite(f(x))) return slope;
+  for (let k = h / 10; k > 1e-12; k /= 10) if (V.finite(slopeBy(f, x, k))) return slopeBy(f, x, k / 10); // the edge of the domain is near, and at k itself it is still too near
+  return slope;
+}
+/** Do the slopes ahead and behind stay different however small the step is, as for |x| at zero? */
+function hasCorner(f, x) {
+  const at = f(x);
+  if (typeof at !== 'number') return false;
+  const jump = (h) => Math.abs(f(x + h) + f(x - h) - 2 * at) / h, unit = Math.max(1, Math.abs(x)), near = jump(1e-5 * unit);
+  return near > 1e-3 && near > 0.5 * jump(1e-4 * unit);
+}
+function slopeBy(f, x, h) {
+  const a = f(x + h), b = f(x - h), c = f(x + 2 * h), d = f(x - 2 * h);
   const slope = (p, q, r, s) => (8 * (p - q) - (r - s)) / (12 * h);
   if (typeof a === 'number' && typeof b === 'number' && typeof c === 'number' && typeof d === 'number') return slope(a, b, c, d); // thousands of times for one surface
   if (V.isVector(a) && [b, c, d].every((v) => V.isVector(v) && v.length === a.length)) return a.map((y, k) => slope(y, b[k], c[k], d[k]));

@@ -34,8 +34,8 @@ export const imageBasis = (a) => reduced(a).pivots.map((j) => V.columns(a)[j]);
 export function eigen(a) {
   if (!V.isMatrix(a) || V.shapeOf(a) !== '2x2') throw new Error(T`Нужна матрица 2×2`);
   const [[p, q], [r, s]] = a.m, half = (p + s) / 2, d = ((p - s) / 2) ** 2 + q * r, size = Math.max(...V.flat(a).map(Math.abs), 1e-12);
-  if (d < -1e-9 * size * size) return { pair: [half, Math.sqrt(-d)], values: [], lines: [] };
-  const root = d < 1e-9 * size * size ? 0 : Math.sqrt(d), values = root ? [half + root, half - root] : [half];
+  if (d < -1e-13 * size * size) return { pair: [half, Math.sqrt(-d)], values: [], lines: [] };
+  const root = d < 1e-13 * size * size ? 0 : Math.sqrt(d), values = root ? [half + root, half - root] : [half];
   if (!root && Math.max(Math.abs(q), Math.abs(r), Math.abs(p - s)) < 1e-9 * size) return { values, lines: [], all: true };
   const line = (l) => { const rows = [[p - l, q], [r, s - l]], [x, y] = V.length(rows[0]) >= V.length(rows[1]) ? rows[0] : rows[1]; return V.div([-y, x], Math.hypot(x, y)); };
   return { values, lines: values.map(line) };

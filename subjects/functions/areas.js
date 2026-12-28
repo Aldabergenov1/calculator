@@ -135,7 +135,7 @@ export const areaPanel = {
   label: 'Площадь', title: 'График накопленной площади: наклон здесь равен высоте наверху',
   draw(plane, { items, options, main, s }) {
     const [first, ...others] = ofType(items, 'area');
-    if (!first) return { empty: T`Напиши area(f, 0, 2), и здесь появится график площади.` };
+    if (!first) return { empty: T`Напиши area(x^2, 0, 2), и здесь появится график площади.` };
     const { f, from } = first, to = from + (first.to - from) * s, value = integral(f, from, to);
     const xs = across(main), ys = accumulate(f, from, xs);
     shareScale(plane, main, ys, [to, value]);

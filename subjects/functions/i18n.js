@@ -116,7 +116,7 @@ export const EN = addTranslations({
   'Наклон {} при x = {}: {}': 'The slope of {} at x = {}: {}',
   'Площадь': 'Area',
   'График накопленной площади: наклон здесь равен высоте наверху': 'The graph of the accumulated area: the slope here equals the height above',
-  'Напиши area(f, 0, 2), и здесь появится график площади.': 'Write area(f, 0, 2) to see the graph of the area here.',
+  'Напиши area(x^2, 0, 2), и здесь появится график площади.': 'Write area(x^2, 0, 2) to see the graph of the area here.',
   'Площадь от {} до {}: {}': 'The area from {} to {}: {}',
   'наклон {}': 'slope {}',
   'площадь {}': 'area {}',

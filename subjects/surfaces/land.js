@@ -136,7 +136,7 @@ export const LAND = {
       },
     },
     gradient: {
-      args: 2, bind: BIND, color: rate, make: ([f, p]) => ({ f, at: p, vector: slopes(f, p) }),
+      args: 2, bind: BIND, color: rate, make: ([f, p]) => { const vector = slopes(f, p); flat(f, p); return { f, at: p, vector }; },
       describe: ({ vector }) => T`${show(vector, 4)}, крутизна ${show(size(vector), 4)}`,
       draw(plane, { at, vector }) { plane.arrow(at, add(at, vector), { color: rate(), width: 3.5 }); },
       lift(plane, { f, at, vector }, now) { if (f === now.f) { rise(plane, now, at, vector, size(vector) ** 2, { color: rate(), width: 3.5 }); plane.dot(now.over(at), 5, rate()); } },

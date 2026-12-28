@@ -166,7 +166,7 @@ export function parse(text, { events = false } = {}) {
 
   if (!list.length) throw new Error(T`Пустая формула`);
   const tree = relation();
-  if (i < list.length) throw new Error(list[i].v === ')' || list[i].v === ']' ? T`Лишняя скобка` : T`Непонятно: ${list[i].v}`);
+  if (i < list.length) throw new Error(list[i].v === ')' || list[i].v === ']' ? T`Лишняя скобка` : list[i].v === '=' ? T`Слева от знака = стоит имя: a = 2, f(x) = x^2 или f(x, y) = x + y` : T`Непонятно: ${list[i].v}`);
   return tree;
 }
 

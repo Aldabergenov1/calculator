@@ -23,10 +23,12 @@ const GAUSS = gauss(28);
 const integral = (f, a, b) => ((b - a) / 2) * GAUSS.reduce((s, [x, w]) => s + w * f((a + b) / 2 + ((b - a) / 2) * x), 0);
 /** Integral of F . dr along r(t), a < t < b, in two or three dimensions. */
 const power = (r, F) => (t) => dot(at(F, r(t)), derivative(r, t));
-export function workOf(r, F, a, b) { const f = power(r, F), h = (number(b) - number(a)) / 4; return [0, 1, 2, 3].reduce((s, k) => s + integral(f, a + k * h, a + (k + 1) * h), 0); }
+export function workOf(r, F, a, b) { const f = power(r, F), m = (number(a) + number(b)) / 2, h = (b - a) / 2, g = (u) => f(m + h * Math.sin(u)) * h * Math.cos(u), q = Math.PI / 4; return [-2, -1, 0, 1].reduce((s, k) => s + integral(g, k * q, (k + 1) * q), 0); } // the velocity may be infinite at an end, as for (t, sqrt(t))
 const partial = (F, p, k) => { const q = [...p]; return derivative((x) => { q[k] = x; return at(F, q); }, p[k]); }; // of all components in the variable k
 const spot = (p) => { if (!isVector(p) || p.length < 2 || p.length > 3) throw new Error(T`Нужна точка: (1, 2) или (1, 2, 3)`); return p; };
 export const div = (F, p) => spot(p).reduce((s, _, k) => s + partial(F, p, k)[k], 0);
+/** The point itself, if the field exists there: around a hole the differences give something huge and meaningless. */
+const inField = (F, p) => { if (!at(F, spot(p)).every(Number.isFinite)) throw new Error(T`В этой точке функция не определена`); return p; };
 /** A number on the plane, a vector in space. */
 export function curl(F, p) {
   const d = spot(p).map((_, k) => partial(F, p, k));
@@ -44,7 +46,7 @@ const CELLS = 120; // a pole near the surface needs from thirty to a hundred
  * Over a rectangle. A smooth surface needs few nodes: if two rules agree, that is all. Otherwise the worst cell is divided into four
  * until the errors are small. NaN if they do not get small: a pole on the surface itself.
  */
-function over(f, a, b, c, d) {
+function over(f, a, b, c, d, enough = 1e-2) {
   [a, b, c, d].forEach(number);
   const cell = (a, b, c, d) => {
     const [m, h, n, k] = [(a + b) / 2, (b - a) / 2, (c + d) / 2, (d - c) / 2], by = (rule) => h * k * rule.reduce((s, [x, w]) => s + w * rule.reduce((t, [y, q]) => t + q * f(m + h * x, n + k * y), 0), 0);
@@ -58,11 +60,14 @@ function over(f, a, b, c, d) {
     const worst = cells.reduce((k, x, i) => (x.miss > cells[k].miss ? i : k), 0), [{ box: [p, q, r, s] }] = cells.splice(worst, 1), [x, y] = [(p + q) / 2, (r + s) / 2];
     cells.push(cell(p, x, r, y), cell(x, q, r, y), cell(p, x, y, s), cell(x, q, y, s));
   }
-  return good(1e-2) ? sum('value') : NaN;
+  return good(enough) ? sum('value') : NaN;
 }
 const found = (value) => { if (!Number.isFinite(value)) throw new Error(T`Интеграл не сходится или функция не определена`); return value; };
-const areaOf = (r, ...box) => found(over((u, v) => Math.hypot(...normal(r, u, v)), ...box));
-const fluxOf = (r, F, ...box) => found(over((u, v) => dot(at(F, r(u, v)), normal(r, u, v)), ...box));
+/** The same with nodes that crowd at the border, where a surface may stand upright, as the hemisphere (r cos(t), r sin(t), sqrt(1 - r^2)) at r = 1. */
+const upright = (f, a, b, c, d) => { const [m, h, n, k] = [(a + b) / 2, (b - a) / 2, (c + d) / 2, (d - c) / 2], q = Math.PI / 2; return over((x, y) => f(m + h * Math.sin(x), n + k * Math.sin(y)) * h * k * Math.cos(x) * Math.cos(y), -q, q, -q, q); };
+const surely = (f, box) => { const value = over(f, ...box, 3e-4); return found(Number.isFinite(value) ? value : upright(f, ...box)); };
+const areaOf = (r, ...box) => surely((u, v) => Math.hypot(...normal(r, u, v)), box);
+const fluxOf = (r, F, ...box) => surely((u, v) => dot(at(F, r(u, v)), normal(r, u, v)), box);
 
 /** Where the flow brings a point in the time t, Runge and Kutta's steps. */
 function carried(F, p, t, n = 40) {
@@ -93,8 +98,8 @@ function rim(r, [a, b, c, d]) {
 export const FIELD = {
   functions: {
     work: { args: 4, ...TWO, bind: ['t', 's', 'w'], f: workOf }, // work(r, F, a, b)
-    curl: { args: 2, bind: ['x', 'y', 'z'], f: curl },
-    div: { args: 2, bind: ['x', 'y', 'z'], f: div },
+    curl: { args: 2, bind: ['x', 'y', 'z'], f: (F, p) => curl(F, inField(F, p)) },
+    div: { args: 2, bind: ['x', 'y', 'z'], f: (F, p) => div(F, inField(F, p)) },
     area: { args: 5, bind: ['u', 'v'], f: areaOf },
     flux: { args: 6, ...TWO, f: fluxOf }, // flux(r, F, a, b, c, d): through the surface r(u, v)
   },

@@ -19,7 +19,7 @@ function refuseWork(n, language) {
       case 'neg': return look(m.a);
       case 'abs': if (look(m.a) !== 'num') refuse('|…|'); return 'num';
       case 'call': {
-        if (!NOTATION.has(m.name) && (m.name in (language.functions || {}) || ['dot', 'det', 'inverse', 'transpose'].includes(m.name))) refuse(m.name);
+        if (!NOTATION.has(m.name) && (Object.hasOwn(language.functions || {}, m.name) || ['dot', 'det', 'inverse', 'transpose'].includes(m.name))) refuse(m.name);
         const inside = m.args.map(look);
         if (m.name === 'abs' && inside[0] !== 'num') refuse(m.name);
         return 'num';
@@ -120,7 +120,7 @@ export function createChecker(language) {
     if (it.error) throw new Error(it.error);
     if (!variable && it.value === undefined) throw new Error(T`Нужно значение, а не фигура`);
     if (isHidden(it.value)) throw new Error(T`Нужно значение, а не фигура`);
-    return { given: variable ? (x) => it.fn(...variable.split(',').map((_, k) => x + 0.6 * k)) : it.value, ast: it.ast };
+    return { given: variable ? (x) => it.fn(...variable.split(',').map((_, k) => x + 0.6 * k + 0.3 * k * Math.sin(5 * x))) : it.value, ast: it.ast };
   }
   const author = (text, variable) => read(tidy(text).body, variable).given;
   const equal = (given, expected, variable) => (variable ? SAMPLES.every((x) => same(given(x), expected(x), 1e-6)) : each(near, given, expected));
@@ -157,6 +157,7 @@ export function createChecker(language) {
     checkAnswer(spec, text) {
       const { variable } = spec, typed = tidy(text, variable);
       if (!typed.body) return { status: 'error', say: T`Введи ответ`, shown: '' };
+      if (/[<>≤≥]/.test(text)) return { status: 'error', say: T`Введи само значение, без знаков сравнения`, shown: '' };
       const right = author(spec.answer, variable), all = readings(typed.body, variable ? 'formula' : shapeOf(right), variable).map((body) => judge(spec, right, body, typed));
       const { status, say, shown } = all.reduce((best, one) => (one.rank < best.rank ? one : best));
       return { status, say, shown };

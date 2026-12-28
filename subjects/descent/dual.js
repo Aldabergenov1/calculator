@@ -24,7 +24,8 @@ function survey(f, g) {
     const h = (x, y) => f(x, y) + m * g(x, y);
     let p = at(best);
     const inner = p.every((x) => Math.abs(x) < REACH - 1e-9);
-    if (inner) for (let k = 0; k < 6; k++) {
+    if (!inner) return beyond(h, p);
+    for (let k = 0; k < 6; k++) {
       let back; try { back = inverse(hessian(h, p).m); } catch { break; }
       if (!back) break;
       const grad = gradientAt(h, p), d = back.map((r) => -dot(r, grad)), next = add(p, d);
@@ -32,6 +33,19 @@ function survey(f, g) {
       p = next; if (size(d) < 1e-10) break;
     }
     return { p, value: h(...p), inner };
+  };
+  /** The best node is at the edge of the grid: the bottom of a bowl may be behind it. From there Newton's steps of any length, while they lead down. */
+  const beyond = (h, p) => {
+    const start = p, from = h(...p);
+    for (let k = 0; k < 30; k++) {
+      const { m } = hessian(h, p), back = m[0][0] > 0 && m[0][0] * m[1][1] - m[0][1] * m[1][0] > 1e-9 ? inverse(m) : null;
+      if (!back) break;
+      const grad = gradientAt(h, p), d = back.map((r) => -dot(r, grad)), next = add(p, d);
+      if (!(size(next) < 1e4) || !(h(...next) <= h(...p) + 1e-9)) break;
+      p = next;
+      if (size(d) < 1e-7) return { p, value: h(...p), inner: true };
+    }
+    return { p: start, value: from, inner: false };
   };
   /** Without a lowest point the bound is minus infinity. */
   const bound = (m) => { const { value, inner } = lowest(m); return inner ? value : -Infinity; };
