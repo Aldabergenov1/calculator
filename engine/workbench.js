@@ -7,6 +7,7 @@
 import { buildScene, grips, moved } from './scene.js';
 import { changedRows, createChecker } from './answers.js';
 import { Plane } from './plane.js';
+import { blame, explain } from './faults.js';
 import { createHistory } from './history.js';
 import { createPlayer } from './script.js';
 import { createStoryBar } from './story.js';
@@ -96,6 +97,7 @@ export function start(subjects, home = subjects[0].id) {
     mode.hasten?.(quick);
     scene = buildScene(state.rows, mode.language, quick === drawnQuick ? scene : null); // rough values are not kept for the exact scene
     drawnQuick = quick;
+    faults.clear();
     const nth = {};
     handles = grips(scene, solid() ? 3 : 2).map((g) => { nth[g.id] = (nth[g.id] ?? -1) + 1; return { ...g, key: `${g.id}/${nth[g.id]}` }; });
     let k = 0;
@@ -115,13 +117,14 @@ export function start(subjects, home = subjects[0].id) {
     return ownColor(it) ?? colors.series[from + (it.series % (colors.series.length - from))];
   }
   function now() {
-    const items = scene.items.filter((it) => drawable(it) && !state.off.has(it.id));
+    const items = scene.items.filter((it) => drawable(it) && !state.off.has(it.id) && !faults.has(it.id));
     for (const it of items) { it.color = colorOf(it); it.fade = shownNow(it.id) ?? 1; it.mark = markNow(it.id); }
     return { scene, items, options: state.options, s: state.s, running: Boolean(playing), turn, view: state.view, panel: page.classList.contains('no-panel') ? null : state.panel };
   }
 
   // ---------- drawing ----------
 
+  const faults = new Map(); // id of a row -> why it could not be drawn; such a row is left out until the scene is computed anew
   let queued = false, stale = false; // stale: the rows have changed, and the scene waits for the next frame
   function requestDraw() {
     if (queued) return;
@@ -161,11 +164,13 @@ export function start(subjects, home = subjects[0].id) {
     fit(plane);
     plane.view = { x: state.view.x, y: state.view.y, scale: (2 * state.view.size) / Math.min(plane.w, plane.h), tall: state.view.tall };
     const moment = { ...now(), main: plane };
-    motion = mode.draw(plane, moment)?.runs || '';
+    const twoPlanes = state.panel && $('side').parentElement.clientWidth, both = (now) => { const main = mode.draw(plane, now); if (!twoPlanes) return [main]; fit(side); return [main, mode.panels[state.panel].draw(side, now)]; };
+    let drawn;
+    try { drawn = both(moment); } catch (e) { fail(e, moment, both); return; }
+    motion = drawn[0]?.runs || '';
     if (!script?.player.running) drawHandles();
-    if (state.panel && $('side').parentElement.clientWidth) {
-      fit(side);
-      const { runs, title = '', empty = '' } = mode.panels[state.panel].draw(side, moment) || {};
+    if (twoPlanes) {
+      const { runs, title = '', empty = '' } = drawn[1] || {};
       motion ||= runs || '';
       $('side-title').textContent = title;
       $('side').setAttribute('aria-label', title || tr(mode.panels[state.panel].title || mode.panels[state.panel].label));
@@ -175,6 +180,16 @@ export function start(subjects, home = subjects[0].id) {
     $('controls').hidden = Boolean(script) || !motion;
     labelPlay();
     if (!drawnRough) cost = performance.now() - from;
+  }
+  /** The picture has broken: the rows to blame say so and are left out, the rest is drawn in the next frame. */
+  function fail(error, moment, both) {
+    console.error(error);
+    const guilty = blame(moment.items, (items) => both({ ...moment, items }));
+    if (!guilty.length) guilty.push(...moment.items); // it broke once and not again
+    for (const { canvas } of [plane, side]) canvas.width = 0; // forgets what the painter has left unfinished: clips, transparency
+    for (const it of guilty) faults.set(it.id, explain(error));
+    updateRows();
+    if (moment.items.length) requestDraw(); // each time there are fewer rows
   }
   const visibleHandles = () => handles.filter((g) => !state.off.has(g.of ?? g.id));
   function drawHandles() {
@@ -225,9 +240,11 @@ export function start(subjects, home = subjects[0].id) {
     describePlane();
     rows.update((row, k) => {
       const it = scene.items[k];
+      let bad = it.error || faults.get(row.id) || null, lines = [];
+      if (!it.error) try { lines = describe(it); } catch (e) { console.error(e); bad = explain(e); }
       return {
         kind: it.kind, color: drawable(it) ? colorOf(it) : null, off: state.off.has(row.id), marked: markNow(row.id) > 0.5, hidden: shownNow(row.id) === 0, // a row that has not appeared yet
-        slider: it.kind === 'slider' && !it.error ? it.value : null, bad: it.error || null, lines: it.error ? [] : describe(it),
+        slider: it.kind === 'slider' && !it.error ? it.value : null, bad, lines,
       };
     });
   }

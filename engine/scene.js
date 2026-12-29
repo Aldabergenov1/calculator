@@ -1,4 +1,5 @@
 // Rows of the calculator -> items with values. A row may use names defined in any other row.
+import { explain } from './faults.js';
 import { children, parseRow } from './parser.js';
 import * as V from './values.js';
 import { T, getLang } from './i18n.js';
@@ -67,7 +68,7 @@ export function buildScene(rows, language = {}, before = null) {
   const items = rows.map(({ id, text }) => {
     const item = { id, text, kind: 'empty' };
     if (!text.trim()) return item;
-    try { Object.assign(item, parseRow(text, language)); item.kind = 'value'; if (!item.params && language.equations?.names?.includes(item.name)) item.order = 1; } catch (e) { item.error = e.message; item.kind = 'value'; }
+    try { Object.assign(item, parseRow(text, language)); item.kind = 'value'; if (!item.params && language.equations?.names?.includes(item.name)) item.order = 1; } catch (e) { item.error = explain(e); item.kind = 'value'; }
     return item;
   });
   const byName = new Map();
@@ -124,7 +125,7 @@ export function buildScene(rows, language = {}, before = null) {
     const sum = steady;
     seen = null; steady = -1; // variables of this row are its own business
     owner = it.name || it.text.trim(); sources = 0;
-    try { evaluate(it); it.ready = true; } catch (e) { it.error = e.message; throw e; } finally { busy.delete(it); seen = outer; steady = sum; [owner, sources] = row; }
+    try { evaluate(it); it.ready = true; } catch (e) { it.error = explain(e); throw e; } finally { busy.delete(it); seen = outer; steady = sum; [owner, sources] = row; }
   }
 
   function evaluate(it) {
