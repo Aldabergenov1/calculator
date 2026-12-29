@@ -96,16 +96,18 @@ export const treePanel = {
   draw(plane, { items, options }) {
     const [shape] = ofType(items, 'cuts'), now = shape && current(shape.m, options);
     if (!now?.tree) return { empty: T`Напиши cuts(tree(D, 3)), и здесь появятся вопросы дерева.` };
-    const { ctx, w, h } = plane, levels = deep(now.tree), all = leaves(now.tree), step = (h - 44) / Math.max(1, levels), wide = (w - 24) / all; let place = 0;
+    const { ctx, w, h } = plane, levels = deep(now.tree), all = leaves(now.tree), step = (h - 44) / Math.max(1, levels), wide = (w - 24) / all, words = []; let place = 0;
     ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
     const at = (x, y) => plane.at(x, y), colorOf = (n) => { const c = n.all.indexOf(Math.max(...n.all)); return n.all.length === 2 ? (c ? colors.label : seen()) : tintOf(c + 1); };
-    (function put(n, level) {
+    (function put(n, level, up) {
       const y = 20 + level * step; let x;
       if (!n.low) { x = 12 + wide * (place++ + 0.5); if (n.all) { const r = Math.min(9, 0.42 * wide + 2); plane.dot(at(x, y), r, colorOf(n)); if (wide > 34) plane.write(n.all.join(':'), x, y + r + 9); } else plane.write(show(n.mean, 2), x, y + 2, colors.ink); return [x, y]; }
-      const a = put(n.low, level + 1), b = put(n.high, level + 1); x = (a[0] + b[0]) / 2;
+      const a = put(n.low, level + 1, n), b = put(n.high, level + 1, n); x = (a[0] + b[0]) / 2;
       plane.line([at(...a), at(x, y), at(...b)], { color: colors.axis, width: 1.6 });
-      plane.write(`${n.j ? 'y' : 'x'} < ${show(n.t, 2)}`, x, y - (level ? 0 : 6), colors.ink); return [x, y];
+      const same = up && up.j === n.j && show(up.t, 2) === show(n.t, 2), text = `${n.j ? 'y' : 'x'} < ${show(n.t, same ? 4 : 2)}`; // a child must not look like its parent
+      if (!level || wide * leaves(n) > 7.5 * text.length) words.push([text, x, y - (level ? 0 : 6)]); return [x, y]; // no room, no words
     })(now.tree, 0);
+    for (const [text, x, y] of words) { const half = 3.6 * text.length; ctx.fillStyle = colors.paper; ctx.fillRect(x - half, y - 9, 2 * half, 18); plane.write(text, x, y, colors.ink); } // after all branches, so that none crosses a word
     return { title: T`Листьев ${all}, вопросов до ответа не больше ${levels}` };
   },
 };
