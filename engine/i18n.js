@@ -54,6 +54,8 @@ const EN = {
   'Точки двигают и клавиатурой: меняй числа в строках.': 'Points can be moved from the keyboard too: change the numbers in the rows.',
   'Автор: Махамбет Алдабергенов': 'By Makhambet Aldabergenov',
   'Графики строит режим «{}»': 'Graphs are drawn in the mode “{}”', 'Уравнения решает режим «{}»': 'Equations are solved in the mode “{}”', 'Уравнений здесь нет': 'There are no equations here',
+  'Рядом, но ответ не целый. Проверь ход решения и дай хотя бы три значащие цифры': 'Close by, but the answer is not a whole number. Check the solution and give at least three significant digits',
+  'Здесь нет переменной x. График функции рисует {}(2x + 1)': 'There is no variable x here. The graph of a function is drawn by {}(2x + 1)',
   'Это не удалось посчитать': 'This could not be computed',
   'Нужно значение, а не фигура': 'A value is needed, not a figure',
   'Ответ другого вида: ожидается {}': 'The answer is of another kind: {} is expected',

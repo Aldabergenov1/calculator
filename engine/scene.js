@@ -265,6 +265,7 @@ export function buildScene(rows, language = {}, before = null) {
     if (name in shapes) throw new Error(T`${name} пишется отдельной строкой`);
     const mode = language.foreign?.(name);
     if (mode) throw new Error(T`${name} есть в режиме «${mode}»`);
+    if (name === 'x' && language.grapher) throw new Error(T`Здесь нет переменной x. График функции рисует ${language.grapher}(2x + 1)`);
     throw new Error(T`Неизвестное имя ${name}. Произведение букв пиши через пробел`);
   }
 

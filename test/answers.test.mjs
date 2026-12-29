@@ -72,3 +72,17 @@ test('several numbers named one by one or joined with a word', () => {
   assert.equal(status('(3, 2)', 'b=2, a=3'), 'error', 'which of them is the first is not known');
   assert.match(checkAnswer({ answer: '(1, 2, 3)' }, '5').say, /\(1, 2, 3\)/);
 });
+
+test('a letter in place of the sign of a product, a size as a pair', () => {
+  for (const [answer, text] of [['576', '24x24'], ['576', '24 х 24'], ['576', '24X24'], ['72', '2x36'], ['60', '3x4x5'], ['12.5', '2,5x5'], ['(24, 24)', '24x24'], ['(3, 4)', '3 x 4']]) assert.equal(status(answer, text), 'right', `${text} for ${answer}`);
+  assert.equal(status('2x', '2x', 'x'), 'right'); assert.equal(status('4*x*3', '4x*3', 'x'), 'right');
+});
+
+test('a whole number near an answer that is not whole is not called a rounded one', () => {
+  assert.match(checkAnswer({ answer: '25.25' }, '25').say, /не целый/); assert.match(checkAnswer({ answer: '0.1552' }, '0.16').say, /три значащие/);
+  assert.equal(checkAnswer({ answer: '24' }, '25').status, 'wrong');
+});
+
+test('a mode with its own figure for graphs names it', () => {
+  assert.match(harness('layers').scene(['y = 2x + 1']).items[0].error, /curve\(2x \+ 1\)/); assert.match(harness('chance').scene(['2x + 1']).items[0].error, /Неизвестное имя x/);
+});

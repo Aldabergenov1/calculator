@@ -60,7 +60,8 @@ function tidy(text, variable) {
  */
 function readings(body, shape, variable) {
   const own = new Set(['e', 'π', 'pi', ...(variable?.split(',').map((v) => v.trim()) || [])]), single = (name) => own.has(name) || [...name].every((c) => own.has(c));
-  const plain = body
+  const crossed = variable ? body : body.replace(/(\d)\s*[xXхХ]\s*(?=[\d.])/g, shape === 'vector 2' ? '$1; ' : '$1*'); // 24x24 with a letter in place of the sign ×; as a pair it is a size
+  const plain = crossed
     .replace(/(?<![\d.,])\d{1,3}(?:[ \u00a0\u2009\u202f]\d{3})+(?!\d)/g, (n) => n.replace(/\D/g, ''))
     .replace(/[\p{L}_][\p{L}\p{Nd}_]*(?=\()/gu, (name) => (single(latin(name)) ? `${name} ` : name)); // e^x(x + 2) is a product, x is no function here
   const decimal = plain.replace(/(?<![\d.])(\d+),(\d+)(?![\d.])/g, '$1.$2');
@@ -114,7 +115,7 @@ export function sidesOf(check) {
 
 /** Checker for a subject; language is the one of buildScene. */
 export function createChecker(language) {
-  const plain = { ...language, graph: undefined, plotter: undefined, equations: undefined, solver: undefined }; // here x + 1 is an answer, right or wrong, and never a graph
+  const plain = { ...language, graph: undefined, grapher: undefined, plotter: undefined, equations: undefined, solver: undefined }; // here x + 1 is an answer, right or wrong, and never a graph
   /** own: typed by the reader, not by the author. Returns { given: number, vector, matrix or a function, ast }. */
   function read(body, variable, own = false, shape = '') {
     if (!body) throw new Error(T`Введи ответ`);
@@ -148,7 +149,7 @@ export function createChecker(language) {
       if (left && !NAMED.test(left)) return { status: 'error', say: T`Слева от знака = оставь только саму величину`, shown, rank: 2 };
       if (!variable && each((x, y) => near(x, y) || almost(x, y), given, right)) {
         const exactly = flat(right).every((y, k) => near(flat(given)[k], y) || whole(y));
-        return { status: 'error', say: exactly ? T`Почти. Здесь нужно точное значение` : T`Близко. Дай точное выражение или хотя бы три значащие цифры`, shown, rank: 2 };
+        return { status: 'error', say: exactly ? T`Почти. Здесь нужно точное значение` : flat(given).every(whole) ? T`Рядом, но ответ не целый. Проверь ход решения и дай хотя бы три значащие цифры` : T`Близко. Дай точное выражение или хотя бы три значащие цифры`, shown, rank: 2 };
       }
       return { status: 'wrong', say: '', shown, rank: 3 };
     } catch (e) { return { status: 'error', say: e.message, shown, rank: 5 }; }

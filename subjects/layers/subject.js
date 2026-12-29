@@ -33,7 +33,7 @@ const isPoints = (v) => isMatrix(v) && v.m[0].length === 2;
 
 export const subject = {
   id: 'layers', label: 'Слои', title: 'Нейронные сети: что идёт по проводам вперёд и что возвращается назад', layout: 'beside',
-  language: { shapes, functions: { ...NET, ...TRAIN, ...BACK, ...DEPTH, ...CROWD, ...CONVS, ...ATTEND, ...SENSE } },
+  language: { grapher: 'curve', shapes, functions: { ...NET, ...TRAIN, ...BACK, ...DEPTH, ...CROWD, ...CONVS, ...ATTEND, ...SENSE } },
   examples: EXAMPLES,
   guide: GUIDE,
   sample: 'f = shallow(0, (1, 0, 1))',
