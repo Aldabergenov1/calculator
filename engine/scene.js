@@ -1,4 +1,5 @@
 // Rows of the calculator -> items with values. A row may use names defined in any other row.
+import { PATIENCE, tick, within } from './patience.js';
 import { explain } from './faults.js';
 import { children, parseRow } from './parser.js';
 import * as V from './values.js';
@@ -125,7 +126,7 @@ export function buildScene(rows, language = {}, before = null) {
     const sum = steady;
     seen = null; steady = -1; // variables of this row are its own business
     owner = it.name || it.text.trim(); sources = 0;
-    try { evaluate(it); it.ready = true; } catch (e) { it.error = explain(e); throw e; } finally { busy.delete(it); seen = outer; steady = sum; [owner, sources] = row; }
+    try { within(PATIENCE, () => evaluate(it)); it.ready = true; } catch (e) { it.error = explain(e); throw e; } finally { busy.delete(it); seen = outer; steady = sum; [owner, sources] = row; }
   }
 
   function evaluate(it) {
@@ -133,7 +134,7 @@ export function buildScene(rows, language = {}, before = null) {
     if (old && same(it, was)) { for (const key of RESULT) if (key in was) it[key] = was[key]; return; }
     const n = it.ast, numbers = n.k === 'vec' ? n.items.map(literal) : n.k === 'mat' ? n.rows.flat().map(literal) : [literal(n)];
     if (it.order) { it.kind = 'rate'; it.vars = rateVars(); const f = compile(n, it.vars); it.fn = (...args) => f(args); return; }
-    if (it.params) { it.kind = 'func'; it.vars = it.params; const f = compile(n, it.params); it.fn = (...args) => f(args); return; }
+    if (it.params) { it.kind = 'func'; it.vars = it.params; const f = compile(n, it.params); it.fn = (...args) => { tick(); return f(args); }; return; }
     if (n.k === 'call' && shapes[n.name]) {
       const rule = shapes[n.name], given = conditions(n, rule, []);
       if (!allows(rule, n.args.length)) throw new Error(T`У ${n.name} другое число аргументов`);
@@ -247,7 +248,7 @@ export function buildScene(rows, language = {}, before = null) {
     let f;
     steady = repeats ? from : -1;
     try { f = compile(n, [...params, ...names]); } finally { steady = outside; }
-    return (env) => { const inner = env.slice(0, from); return (...values) => { for (let k = 0; k < names.length; k++) inner[from + k] = values[k]; return f(inner); }; };
+    return (env) => { const inner = env.slice(0, from); return (...values) => { tick(); for (let k = 0; k < names.length; k++) inner[from + k] = values[k]; return f(inner); }; };
   }
   const need = (x) => { if (!V.isNumber(x)) throw new Error(T`Внутри вектора и матрицы нужны числа`); return x; };
 

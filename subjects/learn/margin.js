@@ -1,5 +1,6 @@
 // The widest road between two classes: the support vector machine, by its dual problem. K holds dot products of all pairs, or any kernel in their place.
 import { T } from '../../engine/i18n.js';
+import { tick } from '../../engine/patience.js';
 import { colors } from '../../engine/theme.js';
 import { isHidden, number, show } from '../../engine/values.js';
 import { current, examplesOf, mistake, remember, scoreAt, seen } from './sample.js';
@@ -15,6 +16,7 @@ const kernelOf = (kind, v) => (kind === 'bell' ? ((k) => (a, b) => k((a[0] - b[0
 function dual(K, y, C) {
   let b = 0; const n = y.length, a = new Float64Array(n), v = Float64Array.from(y); // v is the slope of the function to be maximized times the answer: how much an example would pull the boundary to its side
   for (let turn = 0; turn < 200 * n + 20000; turn++) {
+    tick();
     let i = -1, j = -1, up = -Infinity, low = Infinity, gain = 0;
     for (let t = 0; t < n; t++) if (v[t] > up && (y[t] > 0 ? a[t] < C : a[t] > 0)) { up = v[t]; i = t; }
     const I = i < 0 ? 0 : i * n, own = K[I + (i < 0 ? 0 : i)];

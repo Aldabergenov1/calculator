@@ -1,5 +1,6 @@
 // The perceptron learning algorithm: weights start from zero, the first example answered wrong is added with its sign, and so on.
 import { T } from '../../engine/i18n.js';
+import { tick } from '../../engine/patience.js';
 import { ofType } from '../../engine/figures.js';
 import { colors } from '../../engine/theme.js';
 import { isHidden, number, show } from '../../engine/values.js';
@@ -15,13 +16,14 @@ function firstWrong(signed, n, d, w) { for (let i = 0; i < n; i++) if (scoreOf(s
 /** The place of the best weights of a path; the counting of errors stops where there are already more of them than there have been. */
 const bestOf = remember((D, most, q) => {
   const { path } = train(D, most, q), { signed, n, d } = lined(D, q); let best = path[0], least = n + 1;
-  for (const w of path) { let errors = 0; for (let i = 0; i < n && errors < least; i++) if (scoreOf(signed, i * d, d, w) <= 0) errors++; if (errors < least) [best, least] = [w, errors]; }
+  for (const w of path) { tick(); let errors = 0; for (let i = 0; i < n && errors < least; i++) if (scoreOf(signed, i * d, d, w) <= 0) errors++; if (errors < least) [best, least] = [w, errors]; }
   return best;
 });
 /** { path: weights after 0, 1, … corrections, used: examples they were made by, done }. */
 export const train = remember((D, most = MOST, q = 1) => {
   const { signed, n, d } = lined(D, q), path = [Array(d).fill(0)], used = [];
   while (path.length <= most) {
+    tick();
     const w = path[path.length - 1], k = firstWrong(signed, n, d, w);
     if (k < 0) return { path, used, done: true };
     const next = Array(d); for (let j = 0; j < d; j++) next[j] = w[j] + signed[k * d + j];

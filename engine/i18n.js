@@ -57,6 +57,7 @@ const EN = {
   'Рядом, но ответ не целый. Проверь ход решения и дай хотя бы три значащие цифры': 'Close by, but the answer is not a whole number. Check the solution and give at least three significant digits',
   'Здесь нет переменной x. График функции рисует {}(2x + 1)': 'There is no variable x here. The graph of a function is drawn by {}(2x + 1)',
   'Это не удалось посчитать': 'This could not be computed',
+  'Слишком долгий счёт. Возьми меньше слагаемых, примеров или короче отрезок': 'This takes too long. Try fewer terms or examples, or a shorter segment',
   'Нужно значение, а не фигура': 'A value is needed, not a figure',
   'Ответ другого вида: ожидается {}': 'The answer is of another kind: {} is expected',
   'число': 'a number',

@@ -8,6 +8,7 @@ import { buildScene, grips, moved } from './scene.js';
 import { changedRows, createChecker } from './answers.js';
 import { Plane } from './plane.js';
 import { blame, explain } from './faults.js';
+import { PATIENCE, within } from './patience.js';
 import { createHistory } from './history.js';
 import { createPlayer } from './script.js';
 import { createStoryBar } from './story.js';
@@ -164,7 +165,7 @@ export function start(subjects, home = subjects[0].id) {
     fit(plane);
     plane.view = { x: state.view.x, y: state.view.y, scale: (2 * state.view.size) / Math.min(plane.w, plane.h), tall: state.view.tall };
     const moment = { ...now(), main: plane };
-    const twoPlanes = state.panel && $('side').parentElement.clientWidth, both = (now) => { const main = mode.draw(plane, now); if (!twoPlanes) return [main]; fit(side); return [main, mode.panels[state.panel].draw(side, now)]; };
+    const twoPlanes = state.panel && $('side').parentElement.clientWidth, both = (now) => within(PATIENCE, () => { const main = mode.draw(plane, now); if (!twoPlanes) return [main]; fit(side); return [main, mode.panels[state.panel].draw(side, now)]; });
     let drawn;
     try { drawn = both(moment); } catch (e) { fail(e, moment, both); return; }
     motion = drawn[0]?.runs || '';
@@ -241,7 +242,7 @@ export function start(subjects, home = subjects[0].id) {
     rows.update((row, k) => {
       const it = scene.items[k];
       let bad = it.error || faults.get(row.id) || null, lines = [];
-      if (!it.error) try { lines = describe(it); } catch (e) { console.error(e); bad = explain(e); }
+      if (!it.error) try { lines = within(PATIENCE, () => describe(it)); } catch (e) { console.error(e); bad = explain(e); }
       return {
         kind: it.kind, color: drawable(it) ? colorOf(it) : null, off: state.off.has(row.id), marked: markNow(row.id) > 0.5, hidden: shownNow(row.id) === 0, // a row that has not appeared yet
         slider: it.kind === 'slider' && !it.error ? it.value : null, bad, lines,
