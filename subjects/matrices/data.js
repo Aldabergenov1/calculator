@@ -1,6 +1,7 @@
 // Points and functions as vectors: least squares, integrals, sums of sines.
 import { T } from '../../engine/i18n.js';
 import * as V from '../../engine/values.js';
+import { integral as exactly } from '../functions/integral.js';
 
 /** Columns of a 2xn matrix as points. */
 export function cloud(p) {
@@ -16,13 +17,10 @@ export function fit(p) {
 }
 export const misses = (p, a, b) => cloud(p).map(([x, y]) => y - (a * x + b));
 
-/** Simpson's rule with a fixed number of steps; good for smooth functions and enough for ones with a few jumps. */
+/** NaN where there is no integral, as tan(x) across its pole. */
 export function integral(f, from, to) {
   if (!V.isNumber(from) || !V.isNumber(to)) throw new Error(T`Нужны функция и два числа: integral(f, a, b)`);
-  const n = 600, h = (to - from) / n;
-  let sum = 0;
-  for (let k = 0; k <= n; k++) { sum += V.number(f(from + k * h)) * (k === 0 || k === n ? 1 : k % 2 ? 4 : 2); }
-  return (sum * h) / 3;
+  return exactly((x) => V.number(f(x)), from, to);
 }
 /** Projection of f onto sin x, sin 2x, …, sin nx on (-π, π). A part of n is a part of the last sine, so that the sum grows smoothly. */
 export function sines(f, n) {

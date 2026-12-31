@@ -279,3 +279,18 @@ test('nothing false is called exact: jumps along one source, values far apart, n
   at(10, 1e-12, 'X = normal(5, 10)', 'Y = normal(5, 20)', 'sd(X + 0 Y)');
   const began = performance.now(); last('X = normal(170, 7)', 'Y = normal(160, 6)', 'N = geometric(0.1)', 'P(X/Y > 1 + N/100)'); assert.ok(performance.now() - began < 5000);
 });
+
+test('while a hand moves something the answers are rougher but close, and then exact again', () => {
+  const rows = [['X = uniform(0, 1)', 'Y = uniform(0, 1)', 'P(X^2 + Y^2 < 1)', Math.PI / 4], ['R = sqrt(-2 ln(U))', 'a = uniform(0, 2 pi)', 'U = uniform(0, 1)', 'P(R cos(a) > 1)', 0.158655]];
+  for (const list of rows) {
+    const value = list.at(-1), of = () => last(...list.slice(0, -1)).value;
+    subject.hasten(true); let rough; try { rough = of(); } finally { subject.hasten(false); }
+    near(rough, value, 3e-3); near(of(), value, 1e-5);
+  }
+});
+
+test('a law found through two sources, one of which sets the law of the other', () => {
+  const law = lawOf(build('M = exponential(1)', 'X = uniform(0, M)', 'X M').items.at(-1).value); // P(U M² < t) = 1 - E(1 - t/M²)+
+  const N = 4e5; let sum = 0; for (let k = 0; k < N; k++) { const m = -Math.log((k + 0.5) / N); sum += Math.min(1, 1 / m ** 2); }
+  near(law.cdf(1), sum / N, 0.02);
+});

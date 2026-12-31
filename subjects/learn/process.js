@@ -20,8 +20,14 @@ const top = (k) => { const v = number(k(0)); if (!(v > 0)) throw refuse(); retur
 /** Cholesky factor with the smallest addition to the diagonal that helps against rounding. */
 function factor(a, size) { for (const e of [1e-9, 1e-7, 1e-5]) { const l = cholesky(a.map((r, i) => r.map((x, j) => (i === j ? x + e * size : x)))); if (l) return l; } throw refuse(); }
 /** What is known after the examples m: mean(x), dev(x), and the numbers for the evidence. */
-function fit(k, m, s) {
-  const size = top(k), y = m.map((r) => r[1]), l = factor(m.map((p, i) => m.map((q, j) => k(Math.abs(p[0] - q[0])) + (i === j ? s * s : 0))), size + s * s), a = backward(l, forward(l, y)), near = (x) => m.map((r) => k(Math.abs(x - r[0])));
+/** The same kernel without a typed formula if it is a bell: it is asked about millions of times. */
+function quickly(k) {
+  const c = k(0), r = Math.log(k(1) / c); if (!(r < 0 && r > -600)) return k;
+  return PROBES.every((d) => Math.abs(k(d) - c * Math.exp(r * d * d)) <= 1e-13 * c) ? (d) => c * Math.exp(r * d * d) : k;
+}
+function fit(typed, m, s) {
+  const k = quickly(typed);
+  const size = top(k), y = m.map((r) => r[1]), l = factor(m.map((p, i) => m.map((q, j) => k(Math.abs(p[0] - q[0])) + (i === j ? s * s : 0))), size + s * s), a = backward(l, forward(l, y)), near = (x) => { const out = Array(m.length); for (let i = 0; i < m.length; i++) out[i] = k(Math.abs(x - m[i][0])); return out; };
   return { l, a, size, near, mean: (x) => dot(near(x), a), dev: (x) => { const v = forward(l, near(x)); return Math.sqrt(Math.max(0, size - dot(v, v))); }, match: -dot(y, a) / 2, simple: -l.reduce((t, r, i) => t + Math.log(r[i]), 0) };
 }
 const kept = new WeakMap(), NONE = {};

@@ -5,7 +5,7 @@ import { isHidden, isNumber, isVector, number, show } from '../../engine/values.
 import { current, degree, degreeOf, examplesOf, featuresOf, isTable, remember, scoreAt, seen, weights } from './sample.js';
 import { drawCurve } from './curves.js';
 import { drawChance } from './regions.js';
-import { across, dot, gram, lsq, solve } from './solve.js';
+import { across, dot, lsq, solve } from './solve.js';
 
 export const sigma = (s) => 1 / (1 + Math.exp(-s));
 /** ln(1 + e^−m) without overflow. */
@@ -16,23 +16,28 @@ export function designOf(D, q = 1) {
   const all = examplesOf(D);
   return { rows: all.map(([x, y]) => featuresOf(x, y, q)), y: all.map((e) => e[2]) };
 }
-const lossOf = ({ rows, y }, w) => rows.reduce((s, r, n) => s + soft(y[n] * dot(w, r)), 0) / rows.length;
-const slopeOf = ({ rows, y }, w) => across(rows, rows.map((r, n) => (-y[n] * sigma(-y[n] * dot(w, r))) / rows.length));
+const lossOf = ({ rows, y }, w) => { let s = 0; for (let n = 0; n < rows.length; n++) s += soft(y[n] * dot(w, rows[n])); return s / rows.length; };
+const slopeOf = ({ rows, y }, w) => { const pull = new Float64Array(rows.length); for (let n = 0; n < rows.length; n++) pull[n] = (-y[n] * sigma(-y[n] * dot(w, rows[n]))) / rows.length; return across(rows, pull); };
 /** Newton's method with halving; the penalty ridge·|w|²/2 is for the mean loss, the bias is free of it. */
 export function logistic(design, ridge = 0) {
-  const { rows, y } = design, d = rows[0].length, fine = (w) => lossOf(design, w) + (ridge * w.slice(1).reduce((s, v) => s + v * v, 0)) / 2;
-  let w = Array(d).fill(0), now = fine(w);
+  const { rows, y } = design, size = rows.length, d = rows[0].length, flat = Float64Array.from(rows.flat()), pull = new Float64Array(size), dense = new Float64Array(size);
+  const scores = (w) => { const s = new Float64Array(size); for (let n = 0, at = 0; n < size; n++) { let sum = 0; for (let j = 0; j < d; j++) sum += w[j] * flat[at++]; s[n] = sum; } return s; };
+  const fine = (w, s) => { let sum = 0; for (let n = 0; n < size; n++) sum += soft(y[n] * s[n]); return sum / size + (ridge * w.slice(1).reduce((q, v) => q + v * v, 0)) / 2; };
+  let w = Array(d).fill(0), at = scores(w), now = fine(w, at); // at: scores of all examples with the weights w
   for (let step = 0; step < 100; step++) {
-    const g = slopeOf(design, w).map((v, j) => v + (j ? ridge * w[j] : 0));
+    const g = Array(d).fill(0), bend = Array.from({ length: d }, () => Array(d).fill(0));
+    for (let n = 0; n < size; n++) { const m = y[n] * at[n], e = Math.exp(-Math.abs(m)), q = (m > 0 ? e : 1) / (1 + e); pull[n] = (-y[n] * q) / size; dense[n] = (q * (1 - q)) / size; } // q: the probability given to the wrong answer
+    for (let i = 0; i < d; i++) for (let j = 0; j <= i; j++) { let s = 0; for (let n = 0, own = 0; n < size; n++, own += d) s += dense[n] * flat[own + i] * flat[own + j]; bend[i][j] = s; } // sum by sum: short loops inside would cost more than the numbers
+    for (let i = 0; i < d; i++) { let s = 0; for (let n = 0, own = i; n < size; n++, own += d) s += flat[own] * pull[n]; g[i] = s; }
+    for (let i = 0; i < d; i++) { if (i) g[i] += ridge * w[i]; for (let j = 0; j < i; j++) bend[j][i] = bend[i][j]; }
     if (Math.max(...g.map(Math.abs)) < 1e-10) break;
-    const bend = gram(rows, rows.map((r) => { const p = sigma(dot(w, r)); return (p * (1 - p)) / rows.length; }));
     for (let j = 0; j < d; j++) bend[j][j] += j ? ridge : 0;
     let move; try { move = solve(bend, g); } catch { move = null; }
-    if (!move || (!ridge && rows.every((r, n) => y[n] * dot(w, r) > 6))) throw new Error(T`Точки разделимы: веса растут без конца, минимума нет`);
-    let t = 1, next, value;
-    do { next = w.map((v, j) => v - t * move[j]); value = fine(next); t /= 2; } while (!(value <= now + 1e-14) && t > 1e-9);
+    if (!move || (!ridge && at.every((s, n) => y[n] * s > 6))) throw new Error(T`Точки разделимы: веса растут без конца, минимума нет`);
+    let t = 1, next, there, value;
+    do { next = w.map((v, j) => v - t * move[j]); there = scores(next); value = fine(next, there); t /= 2; } while (!(value <= now + 1e-14) && t > 1e-9);
     if (!(value < now - 1e-15)) break;
-    [w, now] = [next, value];
+    [w, at, now] = [next, there, value];
   }
   return w;
 }

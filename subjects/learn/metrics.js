@@ -75,12 +75,12 @@ const DRAWS = 400;
 export const samples = { // the same number in many samples: bars of its values
   args: 1, fixed: true,
   make([v]) { if (!isHidden(v)) throw new Error(T`Нужно число, которое зависит от выборки: Ein(g, D)`); return { v, kept: {} }; },
-  of(shape, options) { const seed = options.seed ?? 1; if (shape.kept.seed !== seed) { const all = across(shape.v, options, DRAWS).map(number), mean = all.reduce((a, b) => a + b, 0) / DRAWS; shape.kept = { seed, all, mean, sd: Math.sqrt(all.reduce((a, x) => a + (x - mean) ** 2, 0) / (DRAWS - 1)) }; } return shape.kept; },
+  of(shape, options) { const seed = options.seed ?? 1; if (shape.kept.seed !== seed) { const all = across(shape.v, options, DRAWS).map(number), mean = all.reduce((a, b) => a + b, 0) / all.length; shape.kept = { seed, all, mean, sd: Math.sqrt(all.reduce((a, x) => a + (x - mean) ** 2, 0) / (all.length - 1)) }; } return shape.kept; },
   describe(shape, item, scene, options) { try { const { mean, sd } = samples.of(shape, options); return [T`в среднем ${show(mean, 3)}, разброс ${show(sd, 3)}`]; } catch (e) { return [e.message]; } },
   draw(plane, shape, { options, item }) {
     let r; try { r = samples.of(shape, options); } catch { return; }
     const low = Math.min(...r.all), high = Math.max(...r.all), wide = (high - low) / 22 || 0.01, bars = new Map(); for (const x of r.all) { const k = Math.round((x - r.mean) / wide); bars.set(k, (bars.get(k) ?? 0) + 1); }
-    const color = item.color ?? seen(); for (const [k, n] of bars) { const x = r.mean + k * wide, y = n / (DRAWS * wide); plane.line([[x - 0.46 * wide, 0], [x + 0.46 * wide, 0], [x + 0.46 * wide, y], [x - 0.46 * wide, y]], { closed: true, fill: color, width: 0, alpha: 0.55 }); }
+    const color = item.color ?? seen(); for (const [k, n] of bars) { const x = r.mean + k * wide, y = n / (r.all.length * wide); plane.line([[x - 0.46 * wide, 0], [x + 0.46 * wide, 0], [x + 0.46 * wide, y], [x - 0.46 * wide, y]], { closed: true, fill: color, width: 0, alpha: 0.55 }); }
     const now = current(shape.v, options); if (now !== null) plane.dot([now, 0], 6, color);
   },
 };

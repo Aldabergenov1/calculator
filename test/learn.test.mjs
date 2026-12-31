@@ -4,6 +4,7 @@ import assert from 'node:assert/strict';
 import { harness } from './harness.mjs';
 import { isHidden } from '../engine/values.js';
 import { across, current } from '../subjects/learn/sample.js';
+import { subject as learn } from '../subjects/learn/subject.js';
 import { proof, train } from '../subjects/learn/perceptron.js';
 
 const { last, scene, close } = harness('learn'), value = (...rows) => last(...rows).value, refuses = (rows, why) => assert.match(scene(rows).items.at(-1).error ?? '', why, rows.at(-1));
@@ -271,4 +272,17 @@ test('softmax regression stands at the bottom of its loss: the slope is zero, an
   const D = `D = data(${[1, 2, 3].map((k) => `kind(${k}, ${Array.from({ length: 12 }, (_, i) => `(${(2 * Math.cos(2.1 * k) + 1.5 * Math.sin(i * 2.7 + k)).toFixed(2)}, ${(2 * Math.sin(2.1 * k) + 1.5 * Math.cos(i * 1.9 + k)).toFixed(2)})`).join(', ')})`).join(', ')})`, W = value(D, 'multi(D)').m, points = value(D).m;
   const share = ([x, y]) => { const e = W.map(([a, b, c]) => Math.exp(a + b * x + c * y)), s = e.reduce((p, q) => p + q, 0); return e.map((v) => v / s); };
   W.forEach((row, k) => row.forEach((w, j) => { const slope = points.reduce((s, p) => s + (share(p)[k] - (p[2] === k + 1)) * [1, p[0], p[1]][j], 0) / points.length + 2e-3 * w; assert.ok(Math.abs(slope) < 1e-8, `${k} ${j}: ${slope}`); }));
+});
+
+test('while a hand moves, means are taken over fewer samples, and the exact ones come back after it', () => {
+  const now = scene(['n = Ein(squares(D, 3), D)', 'D = classes(200, (0, 1, 1), 0.1)', 'inside(Ein(squares(D, t), D), 1, 6)']), said = () => now.items.map((it) => learn.describe(it, now, { seed: 3 })).flat().join(' | ');
+  const exact = said(); assert.match(exact, /100/);
+  learn.hasten(true); let rough; try { rough = across(now.items[0].value, { seed: 3 }, 1e6).length; } finally { learn.hasten(false); }
+  assert.ok(rough >= 3 && rough < 1e6); assert.equal(said(), exact);
+});
+test('the widest road of many points is the one that the general method finds', () => {
+  for (const seed of [1, 2, 3]) {
+    const now = scene(['w = svm(D)', 'v = svm(D, 100000)', 's = supports(D)', 'D = classes(40, (0, 1, 1))']), [w, v, s] = [0, 1, 2].map((k) => current(now.items[k].value, { seed }));
+    w.forEach((x, j) => assert.ok(Math.abs(x - v[j]) < 1e-3 * Math.hypot(...w), `${w} ${v}`)); assert.ok(s === 2 || s === 3);
+  }
 });

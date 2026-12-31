@@ -50,6 +50,7 @@ export const EN = addTranslations({
   'середина облака, облако вокруг нуля, ковариации': 'the mean of a cloud, the cloud around zero, covariances',
   'тени точек на прямую вдоль d через середину облака': 'shadows of the points on the line along d through the mean',
   'площадь со знаком {}': 'signed area {}',
+  'Площадь не определена': 'The area is not defined',
   'квадрат ошибки {}': 'squared error {}',
   'точки из столбцов P и лучшая прямая (наклон, высота)': 'the points in the columns of P and the best line (slope, height)',
   'прямая y = ax + b и квадраты ошибок': 'the line y = ax + b and the squares of the errors',

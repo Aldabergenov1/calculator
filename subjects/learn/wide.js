@@ -7,7 +7,13 @@ import { backward, cholesky, dot, forward, lsq } from './solve.js';
 
 /** about() is what the row says about the model instead of its numbers. */
 export const model = (weights, rules) => Object.assign([...weights], rules);
-const waves = (x, p) => Array.from({ length: p }, (_, j) => Math.cos((j * Math.PI * (x + WORLD)) / (2 * WORLD)) / (j || 1)); // a fast wave is worth less, so it costs more
+const heard = new Map(); // x -> waves at this place: models with different p ask about the same places
+/** At least p waves at x, a list for reading only. A fast wave is worth less, so it costs more. */
+function waves(x, p) {
+  let all = heard.get(x); if (!all) { if (heard.size > 4000) heard.clear(); heard.set(x, all = []); }
+  for (let j = all.length; j < p; j++) all.push(Math.cos((j * Math.PI * (x + WORLD)) / (2 * WORLD)) / (j || 1));
+  return all;
+}
 /** The shortest weights with rows·w = y when there are fewer rows than weights. */
 export function shortest(rows, y) {
   const g = rows.map((a) => rows.map((b) => dot(a, b))), top = Math.max(...g.map((r, i) => r[i]));
@@ -18,7 +24,7 @@ export function shortest(rows, y) {
 export const WIDE = {
   wide: { args: 2, f: remember((D, p) => {
     if (!isNumber(p) || !Number.isInteger(p) || p < 1 || p > 400) throw new Error(T`Нужно целое число от ${1} до ${400}`);
-    const m = tableOf(D), rows = m.map(([x]) => waves(x, p)), y = m.map((r) => r[1]), w = p <= m.length ? lsq(rows, y) : shortest(rows, y), size = Math.hypot(...w);
-    return model(w, { line: (x) => dot(waves(x, p), w), about: () => T`весов ${p}, длина их вектора ${+size.toPrecision(3)}` });
+    const m = tableOf(D), rows = m.map(([x]) => waves(x, p).slice(0, p)), y = m.map((r) => r[1]), w = p <= m.length ? lsq(rows, y) : shortest(rows, y), size = Math.hypot(...w);
+    return model(w, { line: (x) => dot(w, waves(x, p)), about: () => T`весов ${p}, длина их вектора ${+size.toPrecision(3)}` });
   }) },
 };

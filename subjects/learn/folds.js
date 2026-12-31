@@ -1,7 +1,7 @@
 // Data that did not take part in learning: a sample cut into parts, cross-validation, and errors averaged over many samples against any number t.
 import { T } from '../../engine/i18n.js';
-import { isHidden, lift, matrix, number, show } from '../../engine/values.js';
-import { across, beyond, current, farApart, isTable, mark, median, remember, seen, tableOf } from './sample.js';
+import { isHidden, isNumber, lift, matrix, number, show } from '../../engine/values.js';
+import { acrossAll, beyond, current, farApart, isTable, mark, median, remember, seen, tableOf } from './sample.js';
 import { order, powers, unscaled, missOn } from './curves.js';
 import { ridgeOn } from './tame.js';
 
@@ -44,8 +44,8 @@ const sweep = (color) => ({
 });
 function averaged(shape, options) {
   const seed = options.seed ?? 1; if (shape.kept.seed === seed) return shape.kept.all;
-  const all = [];
-  for (const t of shape.ts) { try { const v = shape.f(t), list = isHidden(v) ? across(v, options, SAMPLES) : [v], y = list.reduce((s, x) => s + number(x), 0) / list.length; if (Number.isFinite(y)) all.push([t, y, median(list)]); } catch { /* no answer at this t */ } }
+  const all = [], values = shape.ts.map((t) => { try { return shape.f(t); } catch { return null; } }), thrown = values.filter(isHidden), lists = acrossAll(thrown, options, SAMPLES); let next = 0;
+  values.forEach((v, j) => { const list = isHidden(v) ? lists[next++] : v === null ? null : [v]; if (!list?.every(isNumber)) return; const y = list.reduce((s, x) => s + x, 0) / list.length; if (Number.isFinite(y)) all.push([shape.ts[j], y, median(list)]); }); // no answer at some t: no point there
   shape.kept = { seed, all }; return all;
 }
 export const inside = sweep(seen);

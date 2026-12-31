@@ -21,7 +21,7 @@
 import { T, tr } from '../../engine/i18n.js';
 import { ofType, paint } from '../../engine/figures.js';
 import { isHidden, isMatrix, isNumber, isVector, show } from '../../engine/values.js';
-import { SAMPLE, across, current, farApart, median, drawSample, isClasses, isGroups, isTable, scoreAt } from './sample.js';
+import { SAMPLE, across, current, farApart, hasten, median, drawSample, isClasses, isGroups, isTable, scoreAt } from './sample.js';
 import { LINES, LINE_SHAPES } from './lines.js';
 import { PERCEPTRON, PERCEPTRON_SHAPES, racePanel } from './perceptron.js';
 import { hitsPanel, worlds } from './worlds.js';
@@ -62,7 +62,7 @@ function told(value, options) {
   if (isSample(now)) return T`точек ${now.m.length}`;
   if (now?.about) return now.about();
   if (!isNumber(now)) return T`в этой выборке ${show(now, 4)}`;
-  try { const all = across(value, options, SAMPLES), mean = all.reduce((a, b) => a + b, 0) / SAMPLES, middle = median(all); return [T`в этой выборке ${show(now, 4)}`, T`в среднем по ${SAMPLES} выборкам ${show(mean, 3)}`, ...(farApart(mean, middle) ? [T`у половины выборок меньше ${show(middle, 3)}`] : [])]; } catch { return T`в этой выборке ${show(now, 4)}`; }
+  try { const all = across(value, options, SAMPLES), mean = all.reduce((a, b) => a + b, 0) / all.length, middle = median(all); return [T`в этой выборке ${show(now, 4)}`, T`в среднем по ${all.length} выборкам ${show(mean, 3)}`, ...(farApart(mean, middle) ? [T`у половины выборок меньше ${show(middle, 3)}`] : [])]; } catch { return T`в этой выборке ${show(now, 4)}`; }
 }
 
 export const subject = {
@@ -72,6 +72,7 @@ export const subject = {
   guide: GUIDE,
   sample: 'D = classes(20, (0, 1, 1))',
   reservedColors: 2,
+  hasten,
   keys: [['( , )', '(1, 1)'], ['( , , )', '(0, 1, 1)'], ['D', (texts) => { const k = [1, 2, 3, 4, 5, 6, 7, 8, 9].find((n) => !texts.some((t) => t.trim().startsWith(`D${n} `))) ?? 10; return [`D${k} = classes(20, (0, 1, 1))`]; }, 'Новая выборка: двадцать случайных точек']],
   options: [{ key: 'seed', label: 'Другая выборка', title: 'Бросить точки заново: мир тот же, примеры другие', value: 1, next: true, when: (items) => items.some((it) => isHidden(it.value) || it.shape?.random || Object.values(it.shape ?? {}).some(isHidden)) }],
 

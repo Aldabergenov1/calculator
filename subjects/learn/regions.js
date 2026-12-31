@@ -34,11 +34,12 @@ function fill(plane, { nx, ny, step, at }, level, color, alpha) {
   }
   ctx.fill(); ctx.restore();
 }
-/** The side where score(x, y) > 0 and its boundary. */
-export function drawScore(plane, score, { color, tint = 0.13, width = 3, dash, alpha = 1 }) {
+/** The side where score(x, y) > 0 and its boundary; sides: other levels to be shown by thin lines. */
+export function drawScore(plane, score, { color, tint = 0.13, width = 3, dash, alpha = 1, sides = [] }) {
   const grid = gridOf(plane, score, plane.rough ? 12 : STEP);
   if (tint) fill(plane, grid, 0, color, tint);
   plane.line(contour(grid, plane, 0), { color, width, dash, alpha });
+  for (const level of sides) plane.line(contour(grid, plane, level), { color, width: 1.6 });
 }
 /** A probability: the more certain the answer +1, the denser the tint; lines where it is 0.1, 0.5 and 0.9. */
 export function drawChance(plane, chance, { color }) {

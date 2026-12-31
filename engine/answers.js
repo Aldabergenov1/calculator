@@ -113,6 +113,18 @@ export function sidesOf(check) {
   return [check.slice(0, Math.max(0, at)), check.slice(at + 1)];
 }
 
+/**
+ * A condition of a task: "a = b"; "a = b ± d" with a tolerance of its own, for a value at its top or bottom, where a small miss of the value
+ * is a large miss of the point; "a > b" and "a < b", which equal sides do not satisfy. Returns { left, right, sign, own }.
+ */
+function condition(check) {
+  const [left, right] = sidesOf(check);
+  if (left) { const [value, own] = right.split('±'); return { left, right: value, sign: '=', own: own === undefined ? null : Number(own) }; }
+  let depth = 0;
+  const at = [...check].findIndex((c) => { if ('(['.includes(c)) depth++; else if (')]'.includes(c)) depth--; return !depth && '<>'.includes(c); });
+  return { left: check.slice(0, at), right: check.slice(at + 1), sign: check[at], own: null };
+}
+
 /** Checker for a subject; language is the one of buildScene. */
 export function createChecker(language) {
   const plain = { ...language, graph: undefined, grapher: undefined, plotter: undefined, equations: undefined, solver: undefined }; // here x + 1 is an answer, right or wrong, and never a graph
@@ -169,27 +181,33 @@ export function createChecker(language) {
       const { status, say, shown } = all.reduce((best, one) => (one.rank < best.rank ? one : best));
       return { status, say, shown };
     },
-    /**
-     * A task "make it happen": checks such as "det(A) = 2" must hold in the scene, and the rows from keep must stay untouched.
-     * Points are moved with a mouse, so the tolerance is 0.02, relative for numbers above 1 and stricter for small ones. A slider is set
-     * to a whole number exactly: "the least n" has no neighbours.
-     */
-    checkScene(rows, checks, keep = []) {
-      if (changedRows(rows, keep).length) return false;
-      return checks.every((check) => {
-        const sides = sidesOf(check).map((text, k) => ({ id: `check${k}`, text }));
-        const { items } = buildScene([...rows.map((text, id) => ({ id, text })), ...sides], language), [a, b] = items.slice(-2);
-        return !a.error && !b.error && a.value !== undefined && b.value !== undefined && reached(a, b, items);
-      });
-    },
+    /** A task "make it happen": the checks, see condition(), must hold in the scene, and the rows from keep must stay untouched. */
+    checkScene: (rows, checks, keep = []) => !changedRows(rows, keep).length && missOf(rows, checks) <= 1,
+    missOf,
   };
+
+  /** How far the scene is from what the checks ask, the worst of them, in units of the tolerance: up to 1 it is accepted. */
+  function missOf(rows, checks) {
+    return Math.max(...checks.map((check) => {
+      const { left, right, sign, own } = condition(check), sides = [left, right].map((text, k) => ({ id: `check${k}`, text }));
+      const { items } = buildScene([...rows.map((text, id) => ({ id, text })), ...sides], language), [a, b] = items.slice(-2);
+      if (a.error || b.error || a.value === undefined || b.value === undefined || shapeOf(a.value) !== shapeOf(b.value)) return Infinity;
+      if (sign !== '=') return (sign === '>' ? a.value > b.value : a.value < b.value) ? 0 : Infinity;
+      const y = flat(b.value), miss = Math.max(...flat(a.value).map((v, i) => Math.abs(v - y[i]))) / (own ?? tolerance(a, b, items));
+      return Number.isNaN(miss) ? Infinity : miss;
+    }));
+  }
 }
 
-function reached(a, b, items) {
-  if (typeof b.value !== 'number' || typeof a.value !== 'number') return same(a.value, b.value, 0.02);
-  const slider = a.ast?.k === 'name' && items.some((it) => it.kind === 'slider' && it.name === a.ast.name), miss = Math.abs(a.value - b.value), size = Math.abs(b.value);
-  if (slider && whole(b.value)) return miss <= 0.02;
-  return miss <= (size && size < 0.2 ? 0.1 * size : 0.02 * Math.max(1, size));
+/**
+ * Points are moved with a mouse, so the tolerance is 0.02, relative for numbers above 1 and stricter for small ones. A slider is set to a whole
+ * number exactly: "the least n" has no neighbours.
+ */
+function tolerance(a, b, items) {
+  if (typeof b.value !== 'number') return 0.02 * Math.max(1, ...flat(b.value).map(Math.abs));
+  const slider = a.ast?.k === 'name' && items.some((it) => it.kind === 'slider' && it.name === a.ast.name), size = Math.abs(b.value);
+  if (slider && whole(b.value)) return 0.02;
+  return size && size < 0.2 ? 0.1 * size : 0.02 * Math.max(1, size);
 }
 
 /** Rows from keep that are no longer in the scene. */

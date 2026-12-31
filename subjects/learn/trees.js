@@ -21,28 +21,40 @@ export function rowsFor(D) {
   if (isGroups(D)) return { rows: D.m.map(([x, y, c]) => ({ x: [x, y], y: c - 1 })), kinds: Math.max(...D.m.map((r) => r[2])), sides: 2 };
   throw new Error(T`Нужны точки с ответами: D = classes(40, (0, 1, 1), 0.1)`);
 }
-/** A greedy tree: at every node the cut with the least sum of squares (numbers) or of N·Gini (classes). choose(sides) names the inputs that may be asked. */
-export function grow({ rows, kinds, sides }, depth, { least = 1, choose } = {}) {
-  const tally = (list) => { const v = Array(kinds).fill(0); for (const r of list) v[r.y]++; return v; };
-  function node(list, left) {
-    const n = list.length, all = kinds ? tally(list) : null, sum = kinds ? 0 : list.reduce((s, r) => s + r.y, 0), squares = kinds ? 0 : list.reduce((s, r) => s + r.y * r.y, 0);
-    const cost = kinds ? n - all.reduce((s, v) => s + v * v, 0) / n : squares - (sum * sum) / n, me = { n, all, mean: sum / n, cost, wrong: kinds ? n - Math.max(...all) : cost };
+/** The inputs of all rows as columns, and the numbers of the rows in the order of every input. */
+export const columnsOf = (rows, sides) => Array.from({ length: sides }, (_, j) => Float64Array.from(rows, (r) => r.x[j]));
+export const ordersOf = (xs) => xs.map((x) => Int32Array.from(Array.from(x, (_, i) => i).sort((a, b) => x[a] - x[b])));
+let spare = new Int32Array(256), pool = []; // the right part of a list while it is divided, and the lists: thousands of small trees are grown for one picture, and new lists would cost more than the trees
+/**
+ * A greedy tree: at every node the cut with the least sum of squares (numbers) or of N·Gini (classes). choose(sides) names the inputs that may be asked.
+ * What stays the same from tree to tree may be given ready: xs from columnsOf(), orders from ordersOf(). list: numbers of the rows, some of them several times; then the orders repeat them too.
+ */
+export function grow({ rows, kinds, sides, xs = columnsOf(rows, sides), y = Float64Array.from(rows, (r) => r.y) }, depth, { least = 1, choose, orders = ordersOf(xs), list = Int32Array.from(rows, (_, i) => i) } = {}) {
+  const every = Array.from({ length: sides }, (_, k) => k), size = list.length, low = Array(kinds).fill(0), high = Array(kinds).fill(0);
+  if (spare.length < size) { spare = new Int32Array(2 * size); pool = []; } for (let j = 0; j <= sides; j++) { const from = j ? orders[j - 1] : list, to = pool[j] ??= new Int32Array(spare.length); for (let i = 0; i < size; i++) to[i] = from[i]; }
+  const lists = pool;
+  function node(from, to, left) { // the rows of a node stand together in every list, in the order of this list
+    const n = to - from, own = lists[0], all = kinds ? Array(kinds).fill(0) : null; let sum = 0, squares = 0, cost;
+    if (kinds) { for (let i = from; i < to; i++) all[y[own[i]]]++; let s = 0; for (const v of all) s += v * v; cost = n - s / n; } else { for (let i = from; i < to; i++) { const v = y[own[i]]; sum += v; squares += v * v; } cost = squares - (sum * sum) / n; }
+    const me = { n, all, mean: sum / n, cost, wrong: kinds ? n - Math.max(...all) : cost, j: 0, t: 0, low: undefined, high: undefined };
     if (!left || cost < 1e-9 || n < 2 * least) return me;
-    let best = null;
-    for (const j of choose ? choose(sides) : Array.from({ length: sides }, (_, k) => k)) {
-      const order = [...list].sort((a, b) => a.x[j] - b.x[j]), low = Array(kinds).fill(0), high = kinds ? [...all] : null; let s = 0, q = 0, ql = 0, qh = kinds ? all.reduce((z, v) => z + v * v, 0) : 0;
+    let best = Infinity, side = -1, t = 0;
+    for (const j of choose ? choose(sides) : every) {
+      const order = lists[j + 1], x = xs[j]; let s = 0, ql = 0, qh = 0; for (let k = 0; k < kinds; k++) { low[k] = 0; high[k] = all[k]; qh += all[k] * all[k]; }
       for (let i = 0; i + 1 < n; i++) {
-        const r = order[i];
-        if (kinds) { ql += 2 * low[r.y] + 1; qh -= 2 * high[r.y] - 1; low[r.y]++; high[r.y]--; } else { s += r.y; q += r.y * r.y; }
-        if (order[i + 1].x[j] === r.x[j] || i + 1 < least || n - i - 1 < least) continue;
-        const both = kinds ? n - ql / (i + 1) - qh / (n - i - 1) : squares - (s * s) / (i + 1) - ((sum - s) ** 2) / (n - i - 1);
-        if (!best || both < best.both - 1e-12) best = { both, j, t: (r.x[j] + order[i + 1].x[j]) / 2 };
+        const r = order[from + i], here = x[r], next = x[order[from + i + 1]];
+        if (kinds) { const c = y[r]; ql += 2 * low[c] + 1; qh -= 2 * high[c] - 1; low[c]++; high[c]--; } else s += y[r];
+        if (next === here || i + 1 < least || n - i - 1 < least) continue;
+        const both = kinds ? n - ql / (i + 1) - qh / (n - i - 1) : squares - (s * s) / (i + 1) - ((sum - s) * (sum - s)) / (n - i - 1);
+        if (side < 0 || both < best - 1e-12) { best = both; side = j; t = (here + next) / 2; }
       }
     }
-    if (!best) return me;
-    const { j, t } = best; return { ...me, j, t, low: node(list.filter((r) => r.x[j] < t), left - 1), high: node(list.filter((r) => r.x[j] >= t), left - 1) };
+    if (side < 0) return me;
+    const x = xs[side]; let middle = from;
+    for (let j = 0; j <= sides; j++) { const o = lists[j]; let a = from, b = 0; for (let i = from; i < to; i++) { const r = o[i]; if (x[r] < t) o[a++] = r; else spare[b++] = r; } middle = a; for (let i = 0; i < b; i++) o[a + i] = spare[i]; }
+    me.j = side; me.t = t; me.low = node(from, middle, left - 1); me.high = node(middle, to, left - 1); return me;
   }
-  return node(rows, depth);
+  return node(0, size, depth);
 }
 export const leafAt = (tree, x) => { let n = tree; while (n.low) n = x[n.j] < n.t ? n.low : n.high; return n; };
 const leaves = (n) => (n.low ? leaves(n.low) + leaves(n.high) : 1), deep = (n) => (n.low ? 1 + Math.max(deep(n.low), deep(n.high)) : 0);
@@ -55,9 +67,14 @@ function treeModel(tree, { kinds }) {
   if (kinds === 2) return model([leaves(tree)], { tree, about, score: (x, y) => lean(leafAt(tree, [x, y]).all) });
   return model([leaves(tree)], { tree, about, classes: kinds, scores: (x, y) => { const { all, n } = leafAt(tree, [x, y]); return all.map((v) => v / n); } });
 }
+const drawnFrom = remember((D) => { const data = rowsFor(D), xs = columnsOf(data.rows, data.sides); return { ...data, xs, y: Float64Array.from(data.rows, (r) => r.y), orders: ordersOf(xs) }; });
 /** Trees on draws with repetition, every node asks about `some` inputs chosen by lot. out: the examples a tree has not seen. */
-const wood = series((D, list, depth, some) => { const data = rowsFor(D), n = data.rows.length, r = dice(list.length), taken = new Set(), rows = Array.from({ length: n }, () => { const i = Math.floor(r() * n); taken.add(i); return data.rows[i]; }); return { tree: grow({ ...data, rows }, depth, { choose: some >= data.sides ? undefined : () => [Math.floor(r() * data.sides)] }), out: data.rows.map((_, i) => i).filter((i) => !taken.has(i)) }; });
-const forestArgs = (D, count, depth, some = 2) => { whole(count, 1, 300); whole(depth, 1, 12); whole(some, 1, 2); return [rowsFor(D), wood(D, count, depth, some)]; };
+const wood = series((D, list, depth, some) => {
+  const data = drawnFrom(D), n = data.rows.length, r = dice(list.length), taken = new Int32Array(n), drawn = new Int32Array(n), out = []; for (let k = 0; k < n; k++) taken[drawn[k] = Math.floor(r() * n)]++;
+  const orders = data.orders.map((o) => { const all = new Int32Array(n); let at = 0; for (const i of o) for (let k = taken[i]; k > 0; k--) all[at++] = i; return all; }); for (let i = 0; i < n; i++) if (!taken[i]) out.push(i);
+  return { tree: grow(data, depth, { orders, list: drawn, choose: some >= data.sides ? undefined : () => [Math.floor(r() * data.sides)] }), out };
+});
+const forestArgs = (D, count, depth, some = 2) => { whole(count, 1, 300); whole(depth, 1, 12); whole(some, 1, 2); return [drawnFrom(D), wood(D, count, depth, some)]; };
 const shareOf = ({ all, n }, c) => all[c] / n;
 export const TREES = {
   tree: { args: [2, 3], f: remember((D, depth, least = 1) => { const data = rowsFor(D); return treeModel(grow(data, whole(depth, 0, 12), { least: whole(least, 1, 1000) }), data); }) },
@@ -65,7 +82,7 @@ export const TREES = {
   forest: { args: [3, 4], f: remember((D, count, depth, some) => {
     const [{ kinds }, all] = forestArgs(D, count, depth, some), about = () => T`деревьев ${count}`;
     if (!kinds) return model([count], { about, line: (x) => all.reduce((s, t) => s + leafAt(t.tree, [x]).mean, 0) / count });
-    if (kinds === 2) return model([count], { about, score: (x, y) => all.reduce((s, t) => s + lean(leafAt(t.tree, [x, y]).all), 0) / count || 1e-9 });
+    if (kinds === 2) return model([count], { about, score: (x, y) => { const p = [x, y]; let s = 0; for (const t of all) s += lean(leafAt(t.tree, p).all); return s / count || 1e-9; } });
     return model([count], { about, classes: kinds, scores: (x, y) => Array.from({ length: kinds }, (_, c) => all.reduce((s, t) => s + shareOf(leafAt(t.tree, [x, y]), c), 0) / count) });
   }) },
   oob: { args: [3, 4], f: remember((D, count, depth, some) => { // every example is judged by the trees that have not seen it

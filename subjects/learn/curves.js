@@ -21,17 +21,18 @@ export function overWorld(f, pieces = 16) {
   for (let k = 0; k < pieces; k++) for (const [t, w] of NODES) s += w * f(-WORLD + h * (2 * k + 1 + t));
   return s / (2 * pieces);
 }
-export const missOn = (c, rows) => rows.reduce((s, [x, y]) => s + (valueAt(c, x) - y) ** 2, 0) / rows.length;
+export const missOn = (c, rows) => { let s = 0; for (let i = 0; i < rows.length; i++) { const d = valueAt(c, rows[i][0]) - rows[i][1]; s += d * d; } return s / rows.length; };
 
 export const CURVES = {
   poly: { args: 2, f: remember((D, k) => { const c = fitted(tableOf(D), order(k)); return c.length > 1 ? c : c[0]; }) },
   value: { args: 2, f: (c, x) => valueAt(coefficients(c), number(x)) },
-  Eworld: { args: [2, 3], bind: 'x', f: (f, c, s = 0) => s ** 2 + overWorld((x) => (f(x) - valueAt(coefficients(c), x)) ** 2) }, // new x, new noise
+  Eworld: { args: [2, 3], bind: 'x', f: (f, c, s = 0) => { const at = coefficients(c); return s ** 2 + overWorld((x) => (f(x) - valueAt(at, x)) ** 2); } }, // new x, new noise
   Eagain: { args: 4, bind: 'x', f: (f, c, D, s) => s ** 2 + tableOf(D).reduce((sum, [x]) => sum + (f(x) - valueAt(coefficients(c), x)) ** 2, 0) / D.m.length }, // the same x, new noise
 };
 
-export function drawCurve(plane, f, style) {
-  const [x0, x1] = plane.bounds, n = Math.max(60, Math.round(plane.w / 3));
+/** pieces: fewer of them for a smooth curve that is dear to compute. */
+export function drawCurve(plane, f, { pieces, ...style }) {
+  const [x0, x1] = plane.bounds, n = pieces ?? Math.max(60, Math.round(plane.w / (plane.rough ? 6 : 3)));
   plane.line(Array.from({ length: n + 1 }, (_, k) => { const x = x0 + ((x1 - x0) * k) / n; return [x, f(x)]; }), style);
 }
 export const CURVE_SHAPES = {

@@ -1,6 +1,8 @@
 // The mean of a function of one continuous source. The source is a number u from 0 to 1, seen through t = ln(u/(1 - u)); the weight of t is u(1 - u).
 // Besides the number the integral tells whether it exists: a program that only adds up finds a mean for everything, for 1/X as well.
 
+import { unless } from './trials.js';
+
 export const END = 34;
 export const left = (t) => 1 / (1 + Math.exp(-t));
 export const right = (t) => 1 / (1 + Math.exp(t));
@@ -75,8 +77,9 @@ function inPieces(read, at, count, state, { jumps, near }) {
   const total = (i) => list.reduce((s, p) => s + p.sums[i], 0), size = Array.from({ length: count }, (_, i) => list.reduce((s, p) => s + Math.abs(p.sums[i]), 0) || 1);
   const wrong = (p) => (p.wrong ??= p.b - p.a > 1e-13 ? Math.max(...p.miss.map((v, i) => (Number.isFinite(v) ? v / size[i] : 1e9))) : 0); // asked for all the parts at every step
   const worst = () => { let best = null, most = 0; for (const p of list) if (wrong(p) > most) { most = p.wrong; best = p; } return [best, most]; };
+  const enough = unless(1e-12, 1e-8);
   let [part, most] = worst();
-  for (let k = 0; k < 1500 && part && most > 1e-12; k++) { const m = (part.a + part.b) / 2; list.splice(list.indexOf(part), 1, rule(part.a, m), rule(m, part.b)); [part, most] = worst(); }
+  for (let k = 0; k < 1500 && part && most > enough; k++) { const m = (part.a + part.b) / 2; list.splice(list.indexOf(part), 1, rule(part.a, m), rule(m, part.b)); [part, most] = worst(); }
   // Where the parts have become very short, the function has a jump or a pole. Near a pole 1/d the product with the distance d stays.
   for (const p of list) if (p.b - p.a < 1e-9) for (const [edge, way] of [[p.a, -1], [p.b, 1]]) {
     const by = [1e-3, 1e-6, 1e-8].map((d) => f(edge + way * d).map((v) => Math.abs(v) * d));

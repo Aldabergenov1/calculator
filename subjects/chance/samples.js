@@ -9,7 +9,7 @@ import { hash, inWorld, known } from './trials.js';
 const whole = (from, to, x) => { if (!Number.isInteger(number(x)) || x < from || x > to) throw new Error(T`Нужно целое число от ${from} до ${to}`); return x; };
 export const average = (xs) => xs.reduce((a, b) => a + b, 0) / xs.length;
 export const variance = (xs) => { const m = average(xs); return xs.reduce((s, x) => s + (x - m) ** 2, 0) / (xs.length - 1); };
-const middle = (xs) => { const s = [...xs].sort((a, b) => a - b), k = s.length >> 1; return s.length % 2 ? s[k] : (s[k - 1] + s[k]) / 2; };
+const middle = (xs) => { const s = Float64Array.from(xs).sort(), k = s.length >> 1; return s.length % 2 ? s[k] : (s[k - 1] + s[k]) / 2; };
 const listOf = (x, least = 1) => { const list = isNumber(x) ? [x] : x; if (!isVector(list) || list.length < least) throw new Error(T`Нужна выборка: sample(X, 20) или числа (3, 5, 4)`); return list; };
 export const dataOf = (x) => { if (isHidden(x)) throw new Error(T`Здесь нужны сами числа, например (3, 5, 4)`); return listOf(x); };
 

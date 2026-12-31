@@ -161,6 +161,7 @@ function drawSquares(plane, { squares: { points: all, miss, a, b } }, { color, t
   });
   plane.line(plane.bounds.slice(0, 2).map((x) => [x, a * x + b]), { color, width: 3 * thick });
 }
+const existing = (area) => { if (!Number.isFinite(area)) throw new Error(T`Площадь не определена`); return area; };
 /** Green over the axis, pink under it. */
 function drawArea(plane, { area }, { color, thick }) {
   for (const [sign, tone] of [[1, colors.series[3]], [-1, colors.series[5]]]) {
@@ -204,14 +205,14 @@ export const FLAT = {
   orbit: { args: 3, draw: drawOrbit, make: ([a, p, n]) => ({ orbit: orbit(a, point(p), n), still: true, fixed: true }) },
   covector: { args: 1, draw: drawCovector, make: ([f]) => ({ fixed: true, covector: V.pair(f) }) },
   picture: { args: [1, 2], bind: ['x', 'y'], draw: drawPicture, make: ([f, k]) => { const it = layers(f, k); return { picture: it.pixels, note: k === undefined ? T`ранг ${it.rank}` : T`ошибка ${V.show(V.round(100 * it.error, 1))}%, чисел ${it.numbers} из ${it.of}` }; } },
-  area: { args: 3, bind: 'x', draw: drawArea, make: ([f, from, to]) => ({ area: samples(f, from, to), note: T`площадь со знаком ${V.show(V.round(integral(f, from, to), 6), 4)}` }) },
+  area: { args: 3, bind: 'x', draw: drawArea, make: ([f, from, to]) => ({ area: samples(f, from, to), note: T`площадь со знаком ${V.show(V.round(existing(integral(f, from, to)), 6), 4)}` }) },
   bars: {
     args: 4, bind: 'x', make: ([f, from, to, n]) => ({ bars: heights(f, from, to, n) }),
     draw(plane, { bars }, { color }) { for (const { x, y, width } of bars) plane.line([[x - width / 2, 0], [x + width / 2, 0], [x + width / 2, y], [x - width / 2, y]], { closed: true, fill: color, color, width: 1, alpha: 0.4 }); },
   },
   sines: { // f and its projection on sin x, …, sin nx
     args: 2, bind: 'x',
-    make: ([f, n]) => { const { sum } = sines(f, n), miss = integral((x) => (f(x) - sum(x)) ** 2, -Math.PI, Math.PI); return { waves: [f, sum].map((g) => samples(g, -Math.PI, Math.PI, 600)), note: T`квадрат ошибки ${V.show(miss, 3)}` }; },
+    make: ([f, n]) => { const { sum } = sines(f, n), miss = existing(integral((x) => (f(x) - sum(x)) ** 2, -Math.PI, Math.PI)); return { waves: [f, sum].map((g) => samples(g, -Math.PI, Math.PI, 600)), note: T`квадрат ошибки ${V.show(miss, 3)}` }; },
     draw(plane, { waves: [whole, sum] }, { color, thick }) { plane.line(whole, { color: colors.label, width: 2.4 }); plane.line(sum, { color, width: 2.8 * thick }); },
   },
 };

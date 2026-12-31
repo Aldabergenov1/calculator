@@ -3,7 +3,7 @@
 import { T } from '../../engine/i18n.js';
 import { colors } from '../../engine/theme.js';
 import { isHidden, number, show } from '../../engine/values.js';
-import { WORLD, across, beyond, current, seen } from './sample.js';
+import { WORLD, across, beyond, current, hurried, seen } from './sample.js';
 import { coefficients, drawCurve, order, overWorld, powers, valueAt } from './curves.js';
 import { cholesky, forward, gram, lsq } from './solve.js';
 
@@ -12,9 +12,10 @@ const SAMPLES = 1000, DRAWN = 60, kept = new WeakMap();
 function study(shape, options) {
   const seed = options.seed ?? 1, had = kept.get(shape);
   if (had?.seed === seed) return had.result;
-  const all = across(shape.c, options, SAMPLES).map(coefficients), size = Math.max(...all.map((c) => c.length)), known = new Map(), average = (x) => { if (!known.has(x)) known.set(x, all.reduce((s, c) => s + valueAt(c, x), 0) / all.length); return known.get(x); };
+  const all = across(shape.c, options, hurried() ? DRAWN : SAMPLES).map(coefficients), size = Math.max(...all.map((c) => c.length)), known = new Map(), average = (x) => { if (!known.has(x)) known.set(x, all.reduce((s, c) => s + valueAt(c, x), 0) / all.length); return known.get(x); };
+  const [bias, variance] = [new Map(), new Map()], at = (x) => { const v = all.map((c) => valueAt(c, x)), m = all[0].line ? v.reduce((s, y) => s + y, 0) / v.length : valueAt(mean, x); known.set(x, m); bias.set(x, (m - shape.f(x)) ** 2); variance.set(x, v.reduce((s, y) => s + (y - m) ** 2, 0) / v.length); return bias.get(x); }; // every curve is asked once at a place
   const mean = all[0].line ? Object.assign([], { line: average }) : Array.from({ length: size }, (_, j) => all.reduce((s, c) => s + (c[j] ?? 0), 0) / all.length);
-  const result = { all, mean, bias: overWorld((x) => (valueAt(mean, x) - shape.f(x)) ** 2), variance: overWorld((x) => { const m = valueAt(mean, x); return all.reduce((s, c) => s + (valueAt(c, x) - m) ** 2, 0) / all.length; }) };
+  const result = { all, mean, bias: overWorld(at), variance: overWorld((x) => variance.get(x)) };
   kept.set(shape, { seed, result });
   return result;
 }
@@ -29,7 +30,7 @@ export const swarm = {
   draw(plane, shape, { options }) {
     let r; try { r = study(shape, options); } catch { return; }
     drawCurve(plane, shape.f, { color: beyond(), width: 3 });
-    drawCurve(plane, (x) => valueAt(r.mean, x), { color: colors.ink, width: 3, dash: [9, 6] });
+    drawCurve(plane, (x) => valueAt(r.mean, x), { color: colors.ink, width: 3, dash: [9, 6], pieces: r.mean.line ? 90 : undefined });
     const mine = current(shape.c, options); if (mine !== null) { const c = coefficients(mine); drawCurve(plane, (x) => valueAt(c, x), { color: seen(), width: 3 }); }
   },
 };

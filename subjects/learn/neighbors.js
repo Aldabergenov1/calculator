@@ -13,6 +13,30 @@ export function nearest(rows, k, far) {
   for (const r of rows) { const d = far(r); if (best.length < k || d < best[best.length - 1][0]) { let i = best.length; while (i && best[i - 1][0] > d) i--; best.splice(i, 0, [d, r]); if (best.length > k) best.pop(); } }
   return best;
 }
+const CLOSE = 64, PLACES = 1500;
+/** What models with different k ask about the same sample and the same places: sums over 1, 2, …, 64 nearest examples, computed once for a place. A place where two examples are equally far is left to polling. */
+const tallies = new WeakMap();
+function tallyOf(m) {
+  let kept = tallies.get(m); if (kept) return kept;
+  const n = m.length, xs = Float64Array.from(m, (r) => r[0]), ys = Float64Array.from(m, (r) => r[1]), answers = Float64Array.from(m, (r) => r[2]), far = new Float64Array(n), order = new Int32Array(n), box = new Int32Array(n), count = new Int32Array(n + 1), places = new Map();
+  const at = (x, y) => {
+    const row = places.get(x)?.get(y); if (row !== undefined) return row;
+    if (places.size >= PLACES) return null;
+    let high = 0; for (let i = 0; i < n; i++) { const a = xs[i] - x, b = ys[i] - y, d = far[i] = a * a + b * b; if (d > high) high = d; }
+    const most = Math.min(CLOSE, n), scale = high ? (n - 1e-6) / high : 0; count.fill(0); // squared distances are spread about evenly: they are put into n boxes, and only neighbors in a box are to be compared
+    for (let i = 0; i < n; i++) { box[i] = far[i] * scale; count[box[i] + 1]++; }
+    for (let i = 0; i < n; i++) count[i + 1] += count[i];
+    for (let i = 0; i < n; i++) order[count[box[i]]++] = i;
+    const last = count[box[order[most - 1]]]; // the end of the box where the place number most is
+    for (let i = 1; i < last; i++) { const t = order[i], d = far[t]; let j = i; while (j && far[order[j - 1]] > d) { order[j] = order[j - 1]; j--; } order[j] = t; }
+    const sums = new Float64Array(most + 1); let even = false;
+    for (let i = 0; i < most; i++) { sums[i + 1] = sums[i] + answers[order[i]]; if (i && far[order[i]] === far[order[i - 1]]) even = true; }
+    if (most < n && last > most && far[order[most]] === far[order[most - 1]]) even = true;
+    if (!places.has(x)) places.set(x, new Map());
+    places.get(x).set(y, even ? null : sums); return even ? null : sums;
+  };
+  tallies.set(m, kept = at); return kept;
+}
 /** The sum of the answers of the k nearest, for pictures and errors that ask thousands of times. xs, ys, answers: columns of the sample. */
 function polling(m, k) {
   const n = m.length, xs = Float64Array.from(m, (r) => r[0]), ys = Float64Array.from(m, (r) => r[1]), answers = Float64Array.from(m, (r) => r[2]), far = new Float64Array(n), order = new Int32Array(n);
@@ -33,15 +57,26 @@ function knn(D, k) {
   if (!D?.m) throw new Error(T`Нужны точки с ответами: D = classes(40, (0, 1, 1), 0.1)`);
   const { m } = D; count(k, m.length); const about = () => T`помнит примеров ${m.length}, спрашивает ${k}`;
   if (isTable(D)) return model([k], { about, line: (x) => nearest(m, k, (r) => Math.abs(r[0] - x)).reduce((s, [, r]) => s + r[1], 0) / k });
-  if (isClasses(D)) return model([k], { about, score: polling(m, k) });
+  if (isClasses(D)) { const poll = polling(m, k), of = tallyOf(m); return model([k], { about, score: k <= CLOSE && m.length <= 1000 ? (x, y) => { const sums = of(x, y); return sums ? sums[k] || sums[1] * 1e-3 : poll(x, y); } : poll }); }
   if (!isGroups(D)) throw new Error(T`Нужны точки с ответами: D = classes(40, (0, 1, 1), 0.1)`);
   const classes = Math.max(...m.map((r) => r[2])); return model([k], { about, classes, scores: (x, y) => { const v = Array(classes).fill(0); near(m, k, x, y).forEach(([, r], i) => { v[r[2] - 1] += 1 - i * 1e-3; }); return v; } });
+}
+/** The points of drowned() in this world and the squared distances from the new ones to the old ones for the first d features. More features are added to what is there. */
+const crowds = new WeakMap();
+function crowd(world, name, N, d) {
+  let c = crowds.get(world);
+  if (c?.N !== N || c.d > d) crowds.set(world, c = { N, d: 0, columns: [], far: new Float64Array(N * NEW), of: (i, j) => c.columns[j][i] });
+  for (; c.d < d; c.d++) {
+    const j = c.d, name_ = name + (j >> 6), column = c.columns[j] ??= Float64Array.from({ length: N + NEW }, (_, i) => 2 * world.u(name_, 64 * i + (j & 63)) - 1);
+    for (let t = 0; t < NEW; t++) { const q = column[N + t]; for (let i = 0; i < N; i++) { const a = column[i] - q; c.far[t * N + i] += a * a; } }
+  }
+  return c;
 }
 /** The error of the k nearest among d features when only the first two decide the answer: 100 new points against N remembered ones. */
 const NEW = 60;
 function drowned(world, name, N, d, k) {
-  const at = (i) => Array.from({ length: d }, (_, j) => 2 * world.u(name + (j >> 6), 64 * i + (j & 63)) - 1), answer = (p) => (p[0] + p[1] > 0 ? 1 : -1), kept = Array.from({ length: N }, (_, i) => at(i)); let miss = 0;
-  for (let t = 0; t < NEW; t++) { const q = at(N + t), all = nearest(kept, k, (p) => { let s = 0; for (let j = 0; j < d; j++) s += (p[j] - q[j]) ** 2; return s; }), vote = all.reduce((s, [, p]) => s + answer(p), 0) || answer(all[0][1]); if (vote * answer(q) < 0) miss++; }
+  const { of, far } = crowd(world, name, N, d), answer = (i) => (of(i, 0) + of(i, 1) > 0 ? 1 : -1), rows = Array.from({ length: N }, (_, i) => i); let miss = 0;
+  for (let t = 0; t < NEW; t++) { const q = N + t, all = nearest(rows, k, (i) => far[t * N + i]), vote = all.reduce((s, [, p]) => s + answer(p), 0) || answer(all[0][1]); if (vote * answer(q) < 0) miss++; }
   return miss / NEW;
 }
 /** The nearest of n points against the farthest one, seen from one more point, in the cube of d dimensions. */

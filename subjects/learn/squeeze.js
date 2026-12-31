@@ -5,8 +5,9 @@ import { ofType } from '../../engine/figures.js';
 import { colors } from '../../engine/theme.js';
 import { Hidden, isHidden, matrix, number, show } from '../../engine/values.js';
 import { hash, uniform } from '../chance/trials.js';
-import { bell, beyond, current, examplesOf, isTable, known, mark, mistake, remember, scoreAt, seen, size, spread } from './sample.js';
+import { bell, beyond, current, examplesOf, isTable, known, mark, mistake, remember, seen, size, spread } from './sample.js';
 import { drawScore } from './regions.js';
+import { drawSide } from './lines.js';
 import { model } from './wide.js';
 import { dot } from './solve.js';
 
@@ -27,14 +28,17 @@ function principal(a) {
 /** The mean of the sample and its directions with the spreads along them (divided by N). */
 const learned = remember((D) => { const m = table(D), n = m.length, d = m[0].length, mean = Array.from({ length: d }, (_, j) => m.reduce((s, r) => s + r[j], 0) / n), c = Array.from({ length: d }, (_, i) => Array.from({ length: d }, (__, j) => m.reduce((s, r) => s + (r[i] - mean[i]) * (r[j] - mean[j]), 0) / n)); return { mean, all: principal(c) }; });
 const many = (k, d) => { if (!Number.isInteger(number(k)) || k < 0 || k > d) throw new Error(T`Нужно целое число от ${0} до ${d}`); return k; };
-const shadow = ({ mean, all }, k, x) => all.slice(0, k).reduce((s, { way }) => { const t = way.reduce((a, w, j) => a + w * (x[j] - mean[j]), 0); return s.map((v, j) => v + t * way[j]); }, mean);
+function shadow({ mean, all }, k, x) {
+  const s = [...mean], d = s.length; for (let i = 0; i < k; i++) { const { way } = all[i]; let t = 0; for (let j = 0; j < d; j++) t += way[j] * (x[j] - mean[j]); for (let j = 0; j < d; j++) s[j] += t * way[j]; }
+  return s;
+}
 const STRENGTH = [2, 1.4, 1, 0.7, 0.5, 0.35, 0.25, 0.18]; // spreads of the hidden causes, the first is the strongest
 const put = (map, key, value) => { map.set(key, value); return value; };
 export const SQUEEZE = {
   pca: { args: 1, f: (D) => { const { way } = learned(D).all[0], s = Math.sign(way.find((x) => Math.abs(x) > 1e-9)); return way.map((x) => s * x); } }, // the first direction, of the length 1
   spreads: { args: 1, f: (D) => learned(D).all.map((r) => r.value) },
   kept: { args: 2, f: (D, k) => { const s = learned(D).all.map((r) => r.value); many(k, s.length); return s.slice(0, k).reduce((a, b) => a + b, 0) / s.reduce((a, b) => a + b, 0); } },
-  lost: { args: [2, 3], f: (D, k, V = D) => { const l = learned(D), d = l.mean.length; many(k, d); return table(V).reduce((s, x) => s + shadow(l, k, x).reduce((a, v, j) => a + (v - x[j]) ** 2, 0), 0) / V.m.length; } },
+  lost: { args: [2, 3], f: (D, k, V = D) => { const l = learned(D), d = l.mean.length; many(k, d); let all = 0; for (const x of table(V)) { const back = shadow(l, k, x); let s = 0; for (let j = 0; j < d; j++) { const u = back[j] - x[j]; s += u * u; } all += s; } return all / V.m.length; } },
   signals: { // n rows of d numbers made of q hidden causes and a noise s
     args: 4, source: true,
     f([n, d, q, s], label) {
@@ -62,7 +66,7 @@ const train = remember((D, h) => {
     let at = 0; const r = () => 2 * uniform(5, hash('net'), 100 * start + at++) - 1, w = Float64Array.from({ length: 4 * h + 1 }, () => 1.2 * r()), g = new Float64Array(w.length), a = new Float64Array(w.length), b = new Float64Array(w.length), z = new Float64Array(h); let loss = 0; // three weights of every unit, then its outer weight, then the outer bias
     for (let t = 1; t <= TURNS; t++) {
       g.fill(0); loss = 0;
-      for (const [x, y, c] of m) { let s = w[4 * h]; for (let k = 0; k < h; k++) { z[k] = Math.tanh(w[4 * k] + w[4 * k + 1] * x + w[4 * k + 2] * y); s += w[4 * k + 3] * z[k]; } const e = -c / (1 + Math.exp(c * s)) / n; loss += Math.log1p(Math.exp(-c * s)) / n; g[4 * h] += e; for (let k = 0; k < h; k++) { const back = e * w[4 * k + 3] * (1 - z[k] * z[k]); g[4 * k] += back; g[4 * k + 1] += back * x; g[4 * k + 2] += back * y; g[4 * k + 3] += e * z[k]; } }
+      for (const [x, y, c] of m) { let s = w[4 * h]; for (let k = 0; k < h; k++) { z[k] = Math.tanh(w[4 * k] + w[4 * k + 1] * x + w[4 * k + 2] * y); s += w[4 * k + 3] * z[k]; } const e = -c / (1 + Math.exp(c * s)) / n; if (t === TURNS) loss += Math.log1p(Math.exp(-c * s)) / n; g[4 * h] += e; for (let k = 0; k < h; k++) { const back = e * w[4 * k + 3] * (1 - z[k] * z[k]); g[4 * k] += back; g[4 * k + 1] += back * x; g[4 * k + 2] += back * y; g[4 * k + 3] += e * z[k]; } }
       const rate = 0.12 * Math.min(1, (1.25 * (TURNS - t)) / TURNS); for (let j = 0; j < w.length; j++) { const d = g[j] + 1e-3 * w[j]; a[j] = 0.9 * a[j] + 0.1 * d; b[j] = 0.99 * b[j] + 0.01 * d * d; w[j] -= (rate * a[j] / (1 - 0.9 ** t)) / (Math.sqrt(b[j] / (1 - 0.99 ** t)) + 1e-8); }
     }
     if (!best || loss < best.loss) best = { loss, w: [...w] };
@@ -72,14 +76,14 @@ const train = remember((D, h) => {
 export const NET = {
   net: { args: 2, f: remember((D, h) => {
     size(h, 12); const { w, loss } = train(D, h), inner = (x, y) => Array.from({ length: h }, (_, k) => Math.tanh(w[4 * k] + w[4 * k + 1] * x + w[4 * k + 2] * y)), out = Array.from({ length: h }, (_, k) => w[4 * k + 3]);
-    return model(w, { units: h, inner, out: [w[4 * h], ...out], lines: Array.from({ length: h }, (_, k) => w.slice(4 * k, 4 * k + 3)), about: () => T`скрытых признаков ${h}, весов ${w.length}, потеря ${show(loss, 3)}`, score: (x, y) => w[4 * h] + dot(inner(x, y), out) });
+    return model(w, { units: h, inner, out: [w[4 * h], ...out], lines: Array.from({ length: h }, (_, k) => w.slice(4 * k, 4 * k + 3)), about: () => T`скрытых признаков ${h}, весов ${w.length}, потеря ${show(loss, 3)}`, score: (x, y) => { let s = 0; for (let k = 0; k < h; k++) s += Math.tanh(w[4 * k] + w[4 * k + 1] * x + w[4 * k + 2] * y) * out[k]; return w[4 * h] + s; } });
   }) },
 };
 /** The lines where the hidden units of a network change their sign; on the panel the plane bent by two of them. */
 export const layer = {
   args: 2, fixed: true, make([w, D]) { if (!isHidden(w) && !w?.units) throw new Error(T`Нужна сеть: net(D, 2)`); return { w, D }; },
   describe({ w, D }, item, scene, options) { const [a, b] = [current(w, options), current(D, options)]; return a && b ? [T`ошибок на выборке ${examplesOf(b).filter(([x, y, c]) => a.score(x, y) * c <= 0).length} из ${b.m.length}`] : []; },
-  draw(plane, { w }, { options }) { const at = current(w, options); at?.lines?.forEach((l) => drawScore(plane, (x, y) => scoreAt(l, x, y), { color: colors.ink, tint: 0, width: 1.5 })); },
+  draw(plane, { w }, { options }) { const at = current(w, options); at?.lines?.forEach((l) => drawSide(plane, l, { color: colors.ink, tint: 0, width: 1.5 })); },
 };
 export const layerPanel = {
   label: 'Слой', title: 'Те же точки в признаках сети: первый скрытый признак по горизонтали, второй по вертикали', when: (items) => ofType(items, 'layer').length > 0,

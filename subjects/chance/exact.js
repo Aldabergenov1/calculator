@@ -7,7 +7,7 @@ import { isHidden, isNumber } from '../../engine/values.js';
 import { DOUBT, END, FINE, INFINITE, left, right, wholeLine } from './integral.js';
 import { cauchyLaw, cellLaw, convolve, discrete, normalLaw, phi, place, scaled } from './laws.js';
 import { aboutOne, asSource, formOf, groupsOf, isEvent, orderOf, rootOf, sourcesOf } from './terms.js';
-import { inWorld, lawIn, outcomes, roughOf } from './trials.js';
+import { inWorld, lawIn, outcomes, roughOf, unless } from './trials.js';
 
 const MOST = 3e5;    // outcomes; more would be felt while a slider moves
 /** Length of the segment of u between two places of t, without losing digits near one; the ends stand for 0 and 1 themselves. */
@@ -65,11 +65,11 @@ const TOO_LONG = new Error('too long'); // the function is so uneven that the in
 /** Adaptive Simpson rule for a function with several values, from the first of the places to the last. */
 function simpson(g, places, size) {
   let calls = 0;
-  const f = (t) => { if (++calls > 4000) throw TOO_LONG; return g(t); };
+  const precision = unless(1e-7, 1e-4), f = (t) => { if (++calls > 4000) throw TOO_LONG; return g(t); };
   const add = (x, y, k) => x.map((v, i) => v + k * y[i]), rule = (h, x, y, z) => x.map((v, i) => (h / 6) * (v + 4 * y[i] + z[i]));
   const go = (l, r, fl, fm, fr, whole, depth) => {
     const m = (l + r) / 2, x = f((l + m) / 2), y = f((m + r) / 2), one = rule(m - l, fl, x, fm), two = rule(r - m, fm, y, fr), both = add(one, two, 1), gap = Math.max(...both.map((v, i) => Math.abs(v - whole[i]) / size));
-    if (depth <= 0 || gap < 1e-7) return both.map((v, i) => v + (v - whole[i]) / 15);
+    if (depth <= 0 || gap < precision) return both.map((v, i) => v + (v - whole[i]) / 15);
     return add(go(l, m, fl, x, fm, one, depth - 1), go(m, r, fm, y, fr, two, depth - 1), 1);
   };
   const ends = places.map(f), middles = places.slice(1).map((r, k) => f((places[k] + r) / 2)), rough = middles.map((y, k) => rule(places[k + 1] - places[k], ends[k], y, ends[k + 1]));
@@ -79,18 +79,18 @@ function simpson(g, places, size) {
 
 /**
  * The integral over all outcomes. point(usual values) is a list of numbers for one outcome; line(at, fine) is the same for a whole segment of the scanned
- * source, at(t) are the usual values there. size: how large the answer is, for the precision; smooth: try the quick rule for two continuous sources;
+ * source, at(t, k) are the usual values there, k is the number of the place if it belongs to a grid, always the same one. size: how large the answer is, for the precision; smooth: try the quick rule for two continuous sources;
  * long: name of a source -> its law with a longer tail. Returns the list of sums, null if there are too many outcomes.
  */
 function integrate(values, { point, line, size = 1, fixed, smooth = false, long = new Map() }) {
   const road = plan(values, fixed);
   if (!road) return null;
-  const { steps, scan, wide, places } = road, known = new Map(fixed), world = { known }, all = () => values.map((v) => inWorld(v, world));
+  const { steps, scan, wide, places } = road, known = new Map(fixed), world = { known }, all = () => values.map((v) => inWorld(v, world)), spot = scan && spots(scan);
   const go = (k) => {
     if (k === steps.length) {
       if (!scan) return point(all());
       const law = lawIn(scan, world);
-      return line((t) => { known.set(scan.label, place(law, left(t), right(t))); return all(); }, wide === 1, places);
+      return line((t, k) => { known.set(scan.label, spot(law, t, k)); return all(); }, wide === 1, places);
     }
     const s = steps[k], law = long.get(s.label) ?? lawIn(s, world);
     if (law.values) {
@@ -129,18 +129,27 @@ function leaps() {
   return (d) => { const usual = Math.max(before, last); before = last; last = d; return d > 1e-9 && d > 40 * usual + 1e-3; };
 }
 
-/** Cuts the segment of t into pieces where the state does not jump: calls visit(from, to, values at from, values at to). near(x, a, b): is x of the kind of a? */
+/**
+ * Cuts the segment of t into pieces where the state does not jump: calls visit(from, to, values at from, values at to, k). near(x, a, b): is x of the kind of a?
+ * k is the number of the place in the grid, for at(t, k) and for the piece that ends there; a place found by halving and a piece cut by a jump have none.
+ */
 function pieces(at, n, jumps, near, visit, places = grid(n)) {
-  let a = places[0], x = at(a);
+  let a = places[0], x = at(a, 0);
   for (let k = 1; k < places.length; k++) {
-    const b = places[k], y = at(b);
-    if (!jumps(x, y)) visit(a, b, x, y); else {
+    const b = places[k], y = at(b, k);
+    if (!jumps(x, y)) visit(a, b, x, y, k); else {
       let l = a, r = b, xl = x, xr = y;
       for (let j = 0; j < 46; j++) { const m = (l + r) / 2, z = at(m); if (near(z, xl, xr)) { l = m; xl = z; } else { r = m; xr = z; } }
       visit(a, l, x, xl); visit(r, b, xr, y);
     }
     a = b; x = y;
   }
+}
+
+/** Values of a source at the places of one grid. If its law does not change, they are found once for all the values of the outer source. */
+function spots(source) {
+  const list = [];
+  return (law, t, k) => (k === undefined || law !== source.law ? place(law, left(t), right(t)) : (list[k] ??= place(law, left(t), right(t))));
 }
 
 const isTrue = (x) => { if (x !== 0 && x !== 1) throw new Error(T`Вероятность бывает у события, например P(X > 2)`); return x === 1; };
@@ -183,7 +192,7 @@ function together(events, given) {
   }
   let sums = integrate(values, {
     point: (all) => pair(state(all)),
-    line(at, fine, places) { const out = [0, 0]; pieces((t) => state(at(t)), fine ? 2400 : 400, (a, b) => a !== b, (x, a) => x === a, (a, b, s) => { const w = length(a, b); if (s === 2) out[0] += w; if (s) out[1] += w; }, places ?? undefined); return out; },
+    line(at, fine, places) { const out = [0, 0]; pieces((t, k) => state(at(t, k)), fine ? 2400 : 400, (a, b) => a !== b, (x, a) => x === a, (a, b, s) => { const w = length(a, b); if (s === 2) out[0] += w; if (s) out[1] += w; }, places ?? undefined); return out; },
   });
   if (sums) return ready(sums, true);
   sums = [0, 0];
@@ -210,7 +219,7 @@ function means(values, given, f, size = 1, fixed = undefined) {
     size: Math.max(1, size), fixed, smooth: true, long,
     point: (xs) => take(xs) ?? zero(),
     line(at, fine, places) {
-      const read = (t) => take(at(t));
+      const read = (t, k) => take(at(t, k));
       if (fine) { const { sums: got, state } = whole(read); state.forEach((s, i) => { worst[i] = Math.max(worst[i], s); }); return got; }
       const cuts = zero(), add = (x, w) => { if (x) x.forEach((v, i) => { cuts[i] += v * w; }); }, u = (t) => left(t) * right(t), { jumps, near } = alike();
       pieces(read, 200, jumps, near, (a, b, x, y) => { const c = (a + b) / 2, h = (b - a) / 6; add(x, h * u(a)); add(b - a > 1e-12 ? read(c) : x, 4 * h * u(c)); add(y, h * u(b)); }, places ?? undefined);
@@ -349,6 +358,7 @@ function anyLaw(value, given) {
     const law = sumOf(split.constants[0], mine.map(({ parts: [part], given: here }) => { const one = single(part), own = one ? lawOf(one[0], here) : anyLaw(part, here); return own && (one ? shifted(own, one[1], 0) : own); }));
     if (law) return law;
   }
+  if (split && !formOf(value).terms.size) { split.groups.forEach((g) => possible(g.given)); return pointsOf([[split.constants[0], 1]]); } // X - X
   const without = split && !split.groups.some((g) => isHidden(g.parts[0]) && g.given.length); // the conditions concern other sources
   if (given.length && without) { split.groups.forEach((g) => possible(g.given)); return lawOf(value); }
   if (!given.length) {
@@ -373,7 +383,7 @@ function sumOf(c, list) {
   for (const law of separate) {
     if (points.size * law.points.length > 2e6) return null;
     const next = new Map(), exact = new Map();
-    for (const [key, p] of points) { const x = values.get(key); for (const q of law.points) { const s = plus(x, q.x), to = +s.toPrecision(12); if (!exact.has(to)) exact.set(to, s); next.set(to, (next.get(to) || 0) + p * q.p); } }
+    for (const [key, p] of points) { const x = values.get(key); for (const q of law.points) { const s = plus(x, q.x), to = Number.isInteger(s) && Math.abs(s) < 1e11 ? s : +s.toPrecision(12); if (!exact.has(to)) exact.set(to, s); next.set(to, (next.get(to) || 0) + p * q.p); } }
     points = next; values = exact;
     if (points.size > 2e5) return null;
   }
@@ -446,25 +456,32 @@ function anyLawBySources(value, given) {
   if (!road) return null;
   if (value.law && !value.law.values && road.wide) { const law = weighed(value, given); if (law) return law; }
   const { steps, scan } = road, known = new Map(), world = { known }, seen = []; // pieces of the law: [from, to, probability]
-  const inner = steps.some((s) => !lawIn2(s, known).values), n = inner ? 200 : steps.length ? 800 : 3000;
+  const inner = steps.some((s) => !lawIn2(s, known).values), n = inner ? unless(200, 60) : steps.length ? 800 : 3000;
   const read = () => { const x = inWorld(value, world); if (!isNumber(x)) throw new Error(T`Здесь нужно число`); return given.every((g) => isTrue(inWorld(g, world))) ? x : null; };
+  const spot = scan && spots(scan), between = scan && spots(scan);
   let sides = null; // the ends of the cell in which the outer continuous source stands now
+  let edge = []; // values at its right end in the middles of the cells of the scan: the next cell begins there
   (function go(k, w) {
     if (k === steps.length) {
       if (!scan) { const x = read(); if (x !== null) seen.push([x, x, w]); return; }
-      const law = lawIn(scan, world), at = (t) => { known.set(scan.label, place(law, left(t), right(t))); return read(); };
+      const law = lawIn(scan, world), at = (t, k) => { known.set(scan.label, spot(law, t, k)); return read(); };
+      const before = edge; edge = [];
       const leap = leaps(), jumps = (x, y) => ((x === null) !== (y === null) ? true : x === null ? false : leap(Math.abs(x - y)));
-      pieces(at, n, jumps, (z, a, b) => (a === null || b === null ? (z === null) === (a === null) : Math.abs(z - a) < Math.abs(z - b)), (a, b, x, y) => {
+      pieces(at, n, jumps, (z, a, b) => (a === null || b === null ? (z === null) === (a === null) : Math.abs(z - a) < Math.abs(z - b)), (a, b, x, y, k) => {
         if (x === null || y === null) return;
         let blur = 0; // min(X, Y) with X fixed stands still for many Y: its mass must be spread over the cell of X
-        if (sides) { const { label, from, to, middle } = sides, [p, q] = [from, to].map((z) => { known.set(label, z); return at((a + b) / 2); }); known.set(label, middle); if (p !== null && q !== null) blur = Math.abs(p - q) / 2; }
+        if (sides) {
+          const { label, from, to, middle } = sides, c = (a + b) / 2, there = (z) => { known.set(label, z); known.set(scan.label, between(law, c, k)); return read(); }, p = scan.law && before[k] !== undefined ? before[k] : there(from), q = there(to);
+          if (k !== undefined) edge[k] = q;
+          known.set(label, middle); if (p !== null && q !== null) blur = Math.abs(p - q) / 2;
+        }
         seen.push([Math.min(x, y) - blur, Math.max(x, y) + blur, w * length(a, b)]);
       });
       return;
     }
     const s = steps[k], law = lawIn(s, world);
     if (law.values) law.values.forEach((x, j) => { if (law.probs[j] > 0) { known.set(s.label, x); go(k + 1, w * law.probs[j]); } });
-    else { const N = scan ? 300 : 3000; for (let j = 0; j < N; j++) { const a = -END + (2 * END * j) / N, b = a + (2 * END) / N, m = (a + b) / 2, [from, middle, to] = [a, m, b].map((t) => place(law, left(t), right(t))); known.set(s.label, middle); if (scan) sides = { label: s.label, from, to, middle }; go(k + 1, w * length(a, b)); } sides = null; }
+    else { edge = []; const N = scan ? unless(300, 90) : 3000; for (let j = 0; j < N; j++) { const a = -END + (2 * END * j) / N, b = a + (2 * END) / N, m = (a + b) / 2, [from, middle, to] = [a, m, b].map((t) => place(law, left(t), right(t))); known.set(s.label, middle); if (scan) sides = { label: s.label, from, to, middle }; go(k + 1, w * length(a, b)); } sides = null; }
   })(0, 1);
   const whole = seen.reduce((s, [, , p]) => s + p, 0);
   if (!(whole > 1e-13)) never();
@@ -475,7 +492,7 @@ function anyLawBySources(value, given) {
   // Separate cells: the pieces are spread evenly between their ends.
   seen.sort((p, q) => p[0] - q[0]);
   const end = (share) => { let s = 0; for (const [a, , p] of seen) { s += p; if (s >= share * whole) return a; } return seen.at(-1)[1]; };
-  const [from, to] = [end(2e-4), end(1 - 2e-4)], N = road.wide > 1 ? 240 : 1600, pad = N / 4, h = (to - from) / N, cells = new Float64Array(N + 2 * pad), x0 = from - pad * h;
+  const [from, to] = [end(2e-4), end(1 - 2e-4)], N = road.wide > 1 ? unless(240, 80) : 1600, pad = N / 4, h = (to - from) / N, cells = new Float64Array(N + 2 * pad), x0 = from - pad * h;
   for (const [a, b, p] of seen) {
     const l = Math.max(0, Math.min(cells.length - 1e-9, (a - x0) / h)), r = Math.max(0, Math.min(cells.length - 1e-9, (b - x0) / h));
     if (r - l < 1e-9) { cells[Math.floor(l)] += p; continue; }
@@ -486,10 +503,10 @@ function anyLawBySources(value, given) {
 }
 /** Bayes for a continuous source under conditions: its density times the probability of the conditions for each of its values. Cutting its segment into pieces would leave a comb. */
 function weighed(value, given) {
-  const { pdf, range: [a, b] } = value.law, N = 500, h = (b - a) / N, masses = [];
+  const { pdf, range: [a, b] } = value.law, N = unless(500, 150), h = (b - a) / N, masses = [];
   for (let k = 0; k < N; k++) {
     const x = a + (k + 0.5) * h, yes = (all) => +all.map(isTrue).every(Boolean);
-    const sums = integrate(given, { fixed: new Map([[value.label, x]]), point: (all) => [yes(all)], line(at, fine, places) { let sum = 0; pieces((t) => yes(at(t)), 240, (p, q) => p !== q, (p, q) => p === q, (p, q, s) => { if (s) sum += length(p, q); }, places ?? undefined); return [sum]; } });
+    const sums = integrate(given, { fixed: new Map([[value.label, x]]), point: (all) => [yes(all)], line(at, fine, places) { let sum = 0; pieces((t, k) => yes(at(t, k)), 240, (p, q) => p !== q, (p, q) => p === q, (p, q, s) => { if (s) sum += length(p, q); }, places ?? undefined); return [sum]; } });
     if (!sums) return null;
     masses.push(pdf(x) * h * sums[0]);
   }

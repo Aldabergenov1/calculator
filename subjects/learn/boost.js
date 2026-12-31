@@ -7,7 +7,7 @@ import { current, examplesOf, isClasses, isTable, mistake, remember, scoreAt, se
 import { sigma } from './linear.js';
 import { drawSide } from './lines.js';
 import { model } from './wide.js';
-import { grow, leafAt, rowsFor } from './trees.js';
+import { columnsOf, grow, leafAt, ordersOf, rowsFor } from './trees.js';
 
 const rounds = (n) => { if (!Number.isInteger(number(n)) || n < 0 || n > 500) throw new Error(T`Нужно целое число от ${0} до ${500}`); return n; };
 /** The best single cut for the weights p: { w: (w₀, w₁, w₂), miss }. */
@@ -32,19 +32,23 @@ const round = series((D, list) => {
 const course = (D, n) => { const stumps = round(D, n); return { stumps, p: stumps.at(-1)?.after ?? examplesOf(D).map(() => 1 / D.m.length) }; };
 const summed = (stumps) => (x, y) => stumps.reduce((s, h) => s + h.power * (h.w[0] + h.w[1] * x + h.w[2] * y > 0 ? 1 : -1), 0) || 1e-9;
 const wide = (h) => { if (!(number(h) > 0 && h <= 1)) throw new Error(T`Шаг лежит между 0 и 1`); return h; };
+/** What stays the same from tree to tree: the rows, their answers, their order by every input, and the first constant. */
+const rest = remember((D) => { const { rows, sides } = rowsFor(D), two = isClasses(D), xs = columnsOf(rows, sides); return { rows, sides, two, xs, y: rows.map((r) => (two ? +!r.y : r.y)), orders: ordersOf(xs), list: Int32Array.from(rows, (_, i) => i), start: startOf(D) }; });
 /** One more small tree on what the sum has not explained: numbers with the squared loss, two classes with the logarithmic one. */
 const step = series((D, list, h, depth) => {
-  const { rows, sides } = rowsFor(D), two = isClasses(D), y = rows.map((r) => (two ? +!r.y : r.y)), sum = list.at(-1)?.sum ?? y.map(() => startOf(D));
-  const left = rows.map((r, i) => ({ x: r.x, y: y[i] - (two ? sigma(sum[i]) : sum[i]) })), tree = grow({ rows: left, kinds: 0, sides }, depth);
-  if (two) { const parts = new Map(); left.forEach((r, i) => { const leaf = leafAt(tree, r.x), a = parts.get(leaf) ?? [0, 0], q = sigma(sum[i]); a[0] += r.y; a[1] += q * (1 - q); parts.set(leaf, a); }); for (const [leaf, [a, b]] of parts) leaf.mean = Math.max(-4, Math.min(4, a / Math.max(b, 1e-6))); } // one Newton step in every leaf
-  return { tree, sum: sum.map((v, i) => v + h * leafAt(tree, rows[i].x).mean) };
+  const { rows, sides, two, xs, y, orders, list: every, start } = rest(D), sum = list.at(-1)?.sum ?? y.map(() => start);
+  const n = y.length, left = new Float64Array(n); for (let i = 0; i < n; i++) left[i] = y[i] - (two ? sigma(sum[i]) : sum[i]); const tree = grow({ rows, kinds: 0, sides, xs, y: left }, depth, { orders, list: every }), leaves = rows.map((r) => leafAt(tree, r.x));
+  if (two) { const parts = new Map(); leaves.forEach((leaf, i) => { const a = parts.get(leaf) ?? [0, 0], q = sigma(sum[i]); a[0] += left[i]; a[1] += q * (1 - q); parts.set(leaf, a); }); for (const [leaf, [a, b]] of parts) leaf.mean = Math.max(-4, Math.min(4, a / Math.max(b, 1e-6))); } // one Newton step in every leaf
+  return { tree, sum: sum.map((v, i) => v + h * leaves[i].mean) };
 });
 const startOf = (D) => { const n = D.m.length; if (isTable(D)) return D.m.reduce((s, r) => s + r[1], 0) / n; const q = D.m.filter((r) => r[2] > 0).length / n; return Math.log(Math.max(q, 1e-3) / Math.max(1 - q, 1e-3)); };
+const sumsOf = remember(() => new Map());
 function gradient(D, n, h, depth = 1) {
   rounds(n); wide(h); if (!Number.isInteger(number(depth)) || depth < 1 || depth > 6) throw new Error(T`Нужно целое число от ${1} до ${6}`);
   if (!isTable(D) && !isClasses(D)) throw new Error(T`Нужны точки с ответами: D = classes(40, (0, 1, 1), 0.1)`);
-  const trees = step(D, n, h, depth), start = startOf(D), at = (x) => { let s = start; for (const t of trees) s += h * leafAt(t.tree, x).mean; return s; }, about = () => T`деревьев ${n}, шаг ${show(h, 3)}`;
-  return isClasses(D) ? model([n], { about, score: (a, b) => at([a, b]) || 1e-9 }) : model([n], { about, line: (x) => at([x]) });
+  const trees = step(D, n, h, depth), { start } = rest(D), at = (x) => { let s = start; for (const t of trees) s += h * leafAt(t.tree, x).mean; return s; }, sums = sumsOf(D, h, depth), line = (x) => { // a longer sum goes on from the shorter one asked about at the same place
+    let was = sums.get(x); if (!was || was[0] > n) sums.set(x, was = [0, start]); let s = was[1]; for (let t = was[0]; t < trees.length; t++) s += h * leafAt(trees[t].tree, [x]).mean; was[0] = trees.length; was[1] = s; return s; }, about = () => T`деревьев ${n}, шаг ${show(h, 3)}`;
+  return isClasses(D) ? model([n], { about, score: (a, b) => at([a, b]) || 1e-9 }) : model([n], { about, line });
 }
 export const BOOST = {
   adaboost: { args: 2, f: remember((D, n) => { const { stumps } = course(D, rounds(n)); return model([stumps.length], { about: () => T`пней ${stumps.length}`, score: summed(stumps) }); }) },

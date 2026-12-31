@@ -7,20 +7,23 @@ import { lsq } from './solve.js';
 import { hash } from '../chance/trials.js';
 
 const LEARN = 'D', PARTS = 5;
-/** The error of a rule that chooses m features of p by their link with the answer; there is no link in the world, so the truth is a half. */
-function screened(world, name, N, p, m, honest) {
-  const u = (i, j) => world.u(name, i * (p + 1) + j), y = Array.from({ length: N }, (_, i) => (i % 2 ? 1 : -1)), x = y.map((_, i) => Array.from({ length: p }, (__, j) => bell(u(i, j), world.u(name + 1, i * (p + 1) + j))));
-  const means = (rows, j) => { let a = 0, b = 0, n = 0; for (const i of rows) if (y[i] > 0) { a += x[i][j]; n++; } else b += x[i][j]; return [a / n, b / (rows.length - n)]; };
-  const best = (rows) => Array.from({ length: p }, (_, j) => { const [a, b] = means(rows, j); return [Math.abs(a - b), j]; }).sort((a, b) => b[0] - a[0]).slice(0, m).map((r) => r[1]);
-  const all = y.map((_, i) => i), once = honest ? null : best(all); let miss = 0;
+const seen = new WeakMap(); // world -> the errors already computed: both ways look at the same data, and most of the work is to throw them
+/** The errors of a rule that chooses m features of p by their link with the answer, [by all examples, honestly]; there is no link in the world, so the truth is a half. */
+function screened(world, name, N, p, m) {
+  const key = [name, N, p, m].join(), of = seen.get(world) ?? new Map(); seen.set(world, of); if (of.has(key)) return of.get(key);
+  const y = Array.from({ length: N }, (_, i) => (i % 2 ? 1 : -1)), x = Array.from({ length: p }, () => new Float64Array(N)); // by features
+  for (let i = 0; i < N; i++) for (let j = 0, at = i * (p + 1); j < p; j++, at++) x[j][i] = bell(world.u(name, at), world.u(name + 1, at));
+  const means = (rows, j) => { const column = x[j]; let a = 0, b = 0, n = 0; for (let k = 0; k < rows.length; k++) { const i = rows[k]; if (y[i] > 0) { a += column[i]; n++; } else b += column[i]; } return [a / n, b / (rows.length - n)]; };
+  const best = (rows) => { const top = [], links = []; for (let j = 0; j < p; j++) { const [a, b] = means(rows, j), link = Math.abs(a - b); if (top.length === m && !(link > links[m - 1])) continue; let i = top.length; while (i && link > links[i - 1]) i--; top.splice(i, 0, j); links.splice(i, 0, link); if (top.length > m) { top.pop(); links.pop(); } } return top; };
+  const all = y.map((_, i) => i), once = best(all), miss = [0, 0];
   for (let v = 0; v < PARTS; v++) {
-    const inPart = (i) => Math.floor(i / 2) % PARTS === v, rest = all.filter((i) => !inPart(i)), chosen = (once ?? best(rest)).map((j) => [j, ...means(rest, j)]);
-    for (const i of all.filter(inPart)) if (y[i] * chosen.reduce((s, [j, a, b]) => s + (a - b) * (x[i][j] - (a + b) / 2), 0) <= 0) miss++;
+    const inPart = (i) => Math.floor(i / 2) % PARTS === v, rest = all.filter((i) => !inPart(i)), held = all.filter(inPart);
+    [once, best(rest)].forEach((list, way) => { const chosen = list.map((j) => [j, ...means(rest, j)]); for (const i of held) if (y[i] * chosen.reduce((s, [j, a, b]) => s + (a - b) * (x[j][i] - (a + b) / 2), 0) <= 0) miss[way]++; });
   }
-  return miss / N;
+  const out = miss.map((n) => n / N); of.set(key, out); return out;
 }
 const count = (n, a, b) => { if (!Number.isInteger(number(n)) || n < a || n > b) throw new Error(T`Нужно целое число от ${a} до ${b}`); return n; };
-const screen = (honest) => ({ args: 3, source: true, f([N, p, m], label) { count(known(N), 10, 100); count(known(p), 1, 500); count(known(m), 1, p); return new Hidden((world) => screened(world, hash(LEARN), N, p, m, honest)); } }); // the same data for both ways
+const screen = (honest) => ({ args: 3, source: true, f([N, p, m], label) { count(known(N), 10, 100); count(known(p), 1, 500); count(known(m), 1, p); return new Hidden((world) => screened(world, hash(LEARN), N, p, m)[+honest]); } }); // the same data for both ways
 export const DRIFT = {
   near: { // y = f(x) with noise, but the inputs crowd around the place m with the deviation d
     args: 5, bind: 'x', source: true,

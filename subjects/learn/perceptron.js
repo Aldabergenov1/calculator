@@ -4,19 +4,30 @@ import { ofType } from '../../engine/figures.js';
 import { colors } from '../../engine/theme.js';
 import { isHidden, number, show } from '../../engine/values.js';
 import { beyond, current, degree, examplesOf, featuresOf, remember, scoreAt, seen, weights } from './sample.js';
-import { drawSide, isWrong, ringWrong } from './lines.js';
+import { drawSide, ringWrong } from './lines.js';
 
 const MOST = 3000; // corrections; two classes that no line divides never let the algorithm stop
 
+/** Features of all examples times their answers, one after another: an example is answered wrong where the sum with the weights is not above zero. */
+const lined = remember((D, q) => { const rows = examplesOf(D).map(([x, y, answer]) => featuresOf(x, y, q).map((v) => answer * v)); return { signed: Float64Array.from(rows.flat()), n: rows.length, d: rows[0].length }; });
+const scoreOf = (signed, at, d, w) => { let s = 0; for (let j = 0; j < d; j++) s += w[j] * signed[at + j]; return s; };
+function firstWrong(signed, n, d, w) { for (let i = 0; i < n; i++) if (scoreOf(signed, i * d, d, w) <= 0) return i; return -1; }
+/** The place of the best weights of a path; the counting of errors stops where there are already more of them than there have been. */
+const bestOf = remember((D, most, q) => {
+  const { path } = train(D, most, q), { signed, n, d } = lined(D, q); let best = path[0], least = n + 1;
+  for (const w of path) { let errors = 0; for (let i = 0; i < n && errors < least; i++) if (scoreOf(signed, i * d, d, w) <= 0) errors++; if (errors < least) [best, least] = [w, errors]; }
+  return best;
+});
 /** { path: weights after 0, 1, … corrections, used: examples they were made by, done }. */
 export const train = remember((D, most = MOST, q = 1) => {
-  const examples = examplesOf(D), features = examples.map(([x, y]) => featuresOf(x, y, q)), path = [features[0].map(() => 0)], used = [];
+  const { signed, n, d } = lined(D, q), path = [Array(d).fill(0)], used = [];
   while (path.length <= most) {
-    const w = path.at(-1), k = examples.findIndex((e) => isWrong(w, e));
+    const w = path[path.length - 1], k = firstWrong(signed, n, d, w);
     if (k < 0) return { path, used, done: true };
-    path.push(w.map((v, j) => v + examples[k][2] * features[k][j])); used.push(k);
+    const next = Array(d); for (let j = 0; j < d; j++) next[j] = w[j] + signed[k * d + j];
+    path.push(next); used.push(k);
   }
-  return { path, used, done: !examples.some((e) => isWrong(path.at(-1), e)) };
+  return { path, used, done: firstWrong(signed, n, d, path.at(-1)) < 0 };
 });
 const whole = (n) => { if (!Number.isInteger(number(n)) || n < 0 || n > MOST) throw new Error(T`Нужно целое число от ${0} до ${MOST}`); return n; };
 /** The numbers of the proof: every correction adds at least ρ to w·f, and |w|² grows by at most R². */
@@ -31,9 +42,7 @@ export const PERCEPTRON = {
   pocket: { // the best weights met on the way
     args: [2, 3],
     f(D, n, q = 1) {
-      const examples = examplesOf(D); let best = null, least = Infinity;
-      for (const w of train(D, whole(n), degree(q)).path) { const errors = examples.filter((e) => isWrong(w, e)).length; if (errors < least) [best, least] = [w, errors]; }
-      return best;
+      return bestOf(D, whole(n), degree(q));
     },
   },
   corrections: { args: 1, f(D) { const { path, done } = train(D); if (!done) throw new Error(T`За ${MOST} исправлений не закончил: прямой без ошибок нет или зазор очень узкий`); return path.length - 1; } },

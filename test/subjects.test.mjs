@@ -137,6 +137,12 @@ test('integrals with a narrow peak, a wall and a pole', () => {
   for (const row of ['tan(x), 0, pi', '1/x, 0, 1', '1/x, -1, 2', '1/x^1.1, 0, 1', '1/(x - 1), 0, 3']) assert.ok(!Number.isFinite(said(`integral(${row})`).value), row);
 });
 
+test('matrices count integrals as honestly as functions do', () => {
+  const matrices = SUBJECTS.find((s) => s.id === 'matrices'), at = (row) => buildScene([{ id: 0, text: row }], matrices.language).items[0];
+  for (const [row, right] of [['integral(tan(x), 0, 1)', -Math.log(Math.cos(1))], ['integral(1/sqrt(x), 0, 1)', 2], ['integral(sign(x) sin(x), -π, π)', 4], ['integral(x^2, 3, 0)', -9]]) assert.ok(Math.abs(at(row).value - right) < 1e-8, `${row}: ${at(row).value}`);
+  for (const row of ['integral(tan(x), 0, 2)', 'integral(1/x, -1, 2)', 'area(tan(x), 0, 2)', 'sines(1/x, 5)']) assert.match(at(row).error || '', /не определен/, row);
+});
+
 test('a slope next to the edge of the domain', () => {
   assert.ok(Math.abs(said('tangent(sqrt(x), 0.0001)').shape.slope - 50) < 1e-3);
   assert.match(said('tangent(sqrt(x), 0)').error, /нет/);

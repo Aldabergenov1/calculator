@@ -6,7 +6,7 @@ import { colors } from '../../engine/theme.js';
 import { isHidden, matrix, number, pair, show } from '../../engine/values.js';
 import { hash, uniform } from '../chance/trials.js';
 import { current, mistake, remember, seen } from './sample.js';
-import { largest, shares } from './groups.js';
+import { largest } from './groups.js';
 import { tintOf } from './regions.js';
 import { model } from './wide.js';
 
@@ -14,32 +14,63 @@ const spotsOf = (D) => { if (!D?.m || D.m[0].length > 3 || D.m[0].length < 2) th
 const steps = (n) => { if (!Number.isInteger(number(n)) || n < 0 || n > 500) throw new Error(T`Нужно целое число от ${0} до ${500}`); return n; };
 const whole = (k, most) => { if (!Number.isInteger(number(k)) || k < 1 || k > most) throw new Error(T`Нужно целое число от ${1} до ${most}`); return k; };
 const far = (p, q) => (p[0] - q[0]) ** 2 + (p[1] - q[1]) ** 2;
-const nearestOf = (c, p) => c.reduce((b, q, k) => (far(p, q) < far(p, c[b]) ? k : b), 0);
 
-/** n rounds of "points to the nearest center, centers to the means"; a center without points stays where it is. */
-function rounds(m, start, n) {
-  const way = [start]; for (let t = 0; t < n; t++) {
-    const old = way.at(-1), sums = old.map(() => [0, 0, 0]); for (const p of m) { const s = sums[nearestOf(old, p)]; s[0] += p[0]; s[1] += p[1]; s[2]++; }
-    const next = sums.map((s, k) => (s[2] ? [s[0] / s[2], s[1] / s[2]] : old[k])); if (next.every((c, k) => far(c, old[k]) < 1e-18)) break; way.push(next);
+const split = new WeakMap();
+/** The points as two columns. */
+function columns(m) {
+  let c = split.get(m); if (c) return c; const n = m.length; split.set(m, c = { xs: new Float64Array(n), ys: new Float64Array(n) });
+  for (let i = 0; i < n; i++) { c.xs[i] = m[i][0]; c.ys[i] = m[i][1]; } return c;
+}
+/** A number that is the same for the same centers in any order. */
+function trace(at) {
+  const bits = new Uint32Array(at.buffer); let a = 0, b = 0; // sums over the centers of their mixed bits
+  for (let j = 0; j < bits.length; j += 4) { let h = 0; for (let i = 0; i < 4; i++) h = Math.imul(h ^ bits[j + i], 0x5bd1e995) ^ (h >>> 15); a = (a + h) | 0; b = (b + Math.imul(h ^ (h >>> 13), 0x85ebca6b)) | 0; }
+  return (a >>> 0) * 2 ** 21 + (b >>> 11);
+}
+/** n rounds of "points to the nearest center, centers to the means"; a center without points stays where it is. Centers after every round, each list as x, y, x, y, … met: traces of the centers of the other starts; null if this way has come to a place where one of them has already been, for from there on they go together. */
+function walk(m, start, n, met) {
+  const size = m.length, k = start.length, { xs, ys } = columns(m), sums = new Float64Array(3 * k); let at = Float64Array.of(...start.flat()); const way = [at];
+  for (let t = 0; t < n; t++) {
+    sums.fill(0);
+    for (let i = 0; i < size; i++) {
+      const x = xs[i], y = ys[i]; let least = Infinity, b = 0; for (let j = 0; j < k; j++) { const u = x - at[2 * j], v = y - at[2 * j + 1], d = u * u + v * v; if (d < least) { least = d; b = j; } }
+      sums[3 * b] += x; sums[3 * b + 1] += y; sums[3 * b + 2]++;
+    }
+    const next = new Float64Array(2 * k); let still = true;
+    for (let j = 0; j < k; j++) { const c = sums[3 * j + 2], x = next[2 * j] = c ? sums[3 * j] / c : at[2 * j], y = next[2 * j + 1] = c ? sums[3 * j + 1] / c : at[2 * j + 1], u = x - at[2 * j], v = y - at[2 * j + 1]; if (!(u * u + v * v < 1e-18)) still = false; }
+    if (still) break; way.push(at = next);
+    if (met) { const key = trace(at); if (met.has(key)) return null; met.add(key); }
   } return way;
 }
-const costOf = (m, c) => m.reduce((s, p) => s + far(p, c[nearestOf(c, p)]), 0);
+const pairs = (way) => way.map((c) => Array.from({ length: c.length / 2 }, (_, j) => [c[2 * j], c[2 * j + 1]]));
+const rounds = (m, start, n) => pairs(walk(m, start, n));
+/** The sum of squared distances to the nearest centers, given as x, y, x, y, … */
+function costBy(m, at) { const { xs, ys } = columns(m); let s = 0; for (let i = 0; i < m.length; i++) { let least = Infinity; for (let j = 0; j < at.length; j += 2) { const u = xs[i] - at[j], v = ys[i] - at[j + 1]; least = Math.min(least, u * u + v * v); } s += least; } return s; }
+const costOf = (m, c) => costBy(m, Float64Array.of(...c.flat()));
 const means = (way) => { const c = way.at(-1); return model(c.flat(), { classes: c.length, centers: c, way, about: () => T`центров ${c.length}, шагов до остановки ${way.length - 1}`, scores: (x, y) => c.map((q) => -far([x, y], q)) }); };
 /** Starts of k centers: every next one is a point taken with a probability that grows as the square of its distance to the centers there are. */
+const MEANS = hash('means');
 function scattered(m, k, turn) {
-  let at = 0; const u = () => uniform(7, hash('means'), 1000 * turn + at++), c = [m[Math.floor(u() * m.length)].slice(0, 2)];
-  while (c.length < k) { const d = m.map((p) => far(p, c[nearestOf(c, p)])), all = d.reduce((a, b) => a + b, 0); let r = u() * all, j = 0; while (j < m.length - 1 && r > d[j]) r -= d[j++]; c.push(m[j].slice(0, 2)); } return c;
+  const { xs, ys } = columns(m); let at = 0; const u = () => uniform(7, MEANS, 1000 * turn + at++), c = [m[Math.floor(u() * m.length)].slice(0, 2)];
+  const d = Array(m.length).fill(Infinity); while (c.length < k) { const last = c[c.length - 1]; let all = 0; for (let i = 0; i < m.length; i++) { const a = xs[i] - last[0], b = ys[i] - last[1], v = a * a + b * b; if (v < d[i]) d[i] = v; all += d[i]; } let r = u() * all, j = 0; while (j < m.length - 1 && r > d[j]) r -= d[j++]; c.push(m[j].slice(0, 2)); } return c;
 }
-const bestMeans = remember((D, k) => { const m = spotsOf(D); whole(k, Math.min(12, m.length)); let best = null; for (let turn = 0; turn < 12; turn++) { const way = rounds(m, scattered(m, k, turn), 100), cost = costOf(m, way.at(-1)); if (!best || cost < best.cost - 1e-12) best = { way, cost }; } return means(best.way); });
+const bestMeans = remember((D, k) => { const m = spotsOf(D); whole(k, Math.min(12, m.length)); const met = new Set(); let best = null; for (let turn = 0; turn < (k > 1 ? 12 : 1); turn++) { const way = walk(m, scattered(m, k, turn), 100, met); if (!way) continue; const cost = costBy(m, way[way.length - 1]); if (!best || cost < best.cost - 1e-12) best = { way, cost }; } return means(pairs(best.way)); });
 
 /** Expectation and maximization, n rounds or fewer if nothing moves any more: shares of every point in every cloud, then weights, means and covariances by these shares. */
 const LEAST = 1e-3; // on the diagonal of a covariance, or a cloud would fall into one point
-const logs = (g) => { const [a, b, c] = g.s, det = a * c - b * b; return (x, y) => { const [u, v] = [x - g.c[0], y - g.c[1]]; return Math.log(g.q) - Math.log(2 * Math.PI) - Math.log(det) / 2 - (c * u * u - 2 * b * u * v + a * v * v) / (2 * det); }; };
+const logs = (g) => { const [a, b, c] = g.s, det = a * c - b * b; const [m, n] = g.c, top = Math.log(g.q) - Math.log(2 * Math.PI) - Math.log(det) / 2; return (x, y) => { const u = x - m, v = y - n; return top - (c * u * u - 2 * b * u * v + a * v * v) / (2 * det); }; };
 const together = (z) => { const top = Math.max(...z); return top + Math.log(z.reduce((s, v) => s + Math.exp(v - top), 0)); };
 function expect(m, start, n) {
+  const size = m.length, count = start.length, r = new Float64Array(size * count), z = new Float64Array(count);
   let all = start; for (let t = 0; t < n; t++) {
-    const of = all.map(logs), r = m.map(([x, y]) => shares(of.map((f) => f(x, y))));
-    const old = all; all = all.map((g, k) => { let [w, x, y] = [0, 0, 0]; m.forEach((p, i) => { w += r[i][k]; x += r[i][k] * p[0]; y += r[i][k] * p[1]; }); if (w < 1e-9) return g; x /= w; y /= w; let [a, b, c] = [0, 0, 0]; m.forEach((p, i) => { a += r[i][k] * (p[0] - x) ** 2; b += r[i][k] * (p[0] - x) * (p[1] - y); c += r[i][k] * (p[1] - y) ** 2; }); return { q: w / m.length, c: [x, y], s: [a / w + LEAST, b / w, c / w + LEAST] }; });
+    const of = all.map(logs); for (let i = 0; i < size; i++) { // shares of the clouds in the point number i
+      let top = -Infinity, sum = 0; for (let k = 0; k < count; k++) { z[k] = of[k](m[i][0], m[i][1]); if (z[k] > top) top = z[k]; }
+      for (let k = 0; k < count; k++) sum += z[k] = Math.exp(z[k] - top); for (let k = 0; k < count; k++) r[i * count + k] = z[k] / sum;
+    }
+    const old = all; all = all.map((g, k) => {
+      let w = 0, x = 0, y = 0, a = 0, b = 0, c = 0; for (let i = 0; i < size; i++) { const q = r[i * count + k]; w += q; x += q * m[i][0]; y += q * m[i][1]; } if (w < 1e-9) return g; x /= w; y /= w;
+      for (let i = 0; i < size; i++) { const q = r[i * count + k], u = m[i][0] - x, v = m[i][1] - y; a += q * (u * u); b += q * u * v; c += q * (v * v); } return { q: w / size, c: [x, y], s: [a / w + LEAST, b / w, c / w + LEAST] };
+    });
     if (all.every((g, k) => far(g.c, old[k].c) < 1e-8 && Math.abs(g.q - old[k].q) < 1e-4)) break;
   } return all;
 }
@@ -47,11 +78,21 @@ const round = (centers) => centers.map((c) => ({ q: 1 / centers.length, c, s: [1
 const mixed = (all) => { const of = all.map(logs); return model(all.flatMap((g) => [g.q, ...g.c, ...g.s]), { classes: all.length, clouds: all, centers: all.map((g) => g.c), about: () => T`облаков ${all.length}, их доли ${show(all.map((g) => g.q), 3)}`, scores: (x, y) => of.map((f) => f(x, y)) }); };
 const grouped = (m) => { if (!m?.scores) throw new Error(T`Нужны группы: kmeans(D, 10, a, b) или mixture(D, 2)`); return m; };
 /** The number of the group of every point: of a model, or the last column. */
-const numbersOf = (g, m) => m.map(([x, y]) => largest(grouped(g).scores(x, y)));
+const numbersOf = (g, m) => { if (g?.centers && !g.clouds) return m.map((p) => { let least = Infinity, b = 0; g.centers.forEach((c, k) => { const d = far(p, c); if (d < least) { least = d; b = k; } }); return b + 1; }); return m.map(([x, y]) => largest(grouped(g).scores(x, y))); };
+/** Distances between all points, once for a list. */
+const measured = new WeakMap();
+function spans(m) {
+  let d = measured.get(m); if (d) return d; const n = m.length; measured.set(m, d = new Float64Array(n * n));
+  for (let i = 0; i < n; i++) for (let j = 0; j < i; j++) d[i * n + j] = d[j * n + i] = Math.sqrt(far(m[i], m[j])); return d;
+}
 /** For every point (b − a) / max(a, b): a is the mean distance to its own group, b to the nearest other one; 0 for a point that is alone. */
 function silhouettes(m, id) {
   const names = [...new Set(id)]; if (names.length < 2) throw new Error(T`Нужны хотя бы две группы`);
-  return m.map((p, i) => { const s = Object.fromEntries(names.map((k) => [k, [0, 0]])); m.forEach((q, j) => { if (i !== j) { s[id[j]][0] += Math.sqrt(far(p, q)); s[id[j]][1]++; } }); if (!s[id[i]][1]) return 0; const a = s[id[i]][0] / s[id[i]][1], b = Math.min(...names.filter((k) => k !== id[i]).map((k) => s[k][0] / s[k][1])); return (b - a) / Math.max(a, b); });
+  const n = m.length, place = id.map((k) => names.indexOf(k)), apart = spans(m), s = new Float64Array(names.length), c = new Int32Array(names.length);
+  return m.map((_, i) => {
+    s.fill(0); c.fill(0); for (let j = 0; j < n; j++) if (i !== j) { s[place[j]] += apart[i * n + j]; c[place[j]]++; } const own = place[i]; if (!c[own]) return 0;
+    const a = s[own] / c[own]; let b = Infinity; for (let k = 0; k < names.length; k++) if (k !== own) b = Math.min(b, s[k] / c[k]); return (b - a) / Math.max(a, b);
+  });
 }
 
 const SINGLE = 1, COMPLETE = 2, MEAN = 3;

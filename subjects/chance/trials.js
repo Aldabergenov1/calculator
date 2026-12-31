@@ -71,6 +71,8 @@ export function sizeOf(...values) {
 }
 let quick = false; // a hand is moving something, and an answer in time is worth more than its last digit
 export const hasten = (on) => { quick = on; };
+/** The exact value usually, the rough one while a hand is moving something. */
+export const unless = (exact, rough) => (quick ? rough : exact);
 /** Experiments for an answer that has no exact form, and experiments that a figure can afford: all of them together need no more numbers than this. */
 export const roughOf = (values) => Math.max(200, Math.min(quick ? 2000 : 20000, 100 * Math.floor(1e4 / sizeOf(...values))));
 export const affordable = (options, ...values) => Math.max(100, Math.min(manyOf(options), 100 * Math.floor(1e4 / sizeOf(...values))));

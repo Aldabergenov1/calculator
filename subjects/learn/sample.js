@@ -36,8 +36,23 @@ export function series(next) {
 }
 /** The value in the sample that is on the screen, or null if there is none, for instance when learning does not end. */
 export function current(value, options) { try { return inWorld(value, worldOf(seedOf(options), 1)); } catch { return null; } }
-/** The values in the samples 1, 2, …, n of this seed. */
-export const across = (value, options, n) => Array.from({ length: n }, (_, k) => inWorld(value, worldOf(seedOf(options), k + 1)));
+let until = Infinity; // when the time for a rough answer is over
+const ROUGH = 12, SLICE = 3, LEAST = 3; // ms for a frame, ms that every mean has all the same, and samples that it takes in any case
+/** A hand is moving something: means are taken over as many samples as there is time for. */
+export const hasten = (on) => { until = on ? performance.now() + ROUGH : Infinity; };
+export const hurried = () => until !== Infinity;
+/** The values of all the list in the samples 1, 2, …, n of this seed, or in fewer of them while a hand is moving something: the same number for each. null in place of a value that cannot be computed somewhere. */
+export function acrossAll(values, options, n) {
+  const seed = seedOf(options), end = Math.max(until, performance.now() + SLICE), out = values.map(() => []);
+  for (let k = 0; k < n && (k < LEAST || until === Infinity || performance.now() < end); k++) values.forEach((v, j) => { if (out[j]) try { out[j].push(inWorld(v, worldOf(seed, k + 1))); } catch { out[j] = null; } });
+  return out;
+}
+/** The same for one value; what goes wrong is thrown. */
+export function across(value, options, n) {
+  const seed = seedOf(options), end = Math.max(until, performance.now() + SLICE), out = [];
+  for (let k = 0; k < n && (k < LEAST || until === Infinity || performance.now() < end); k++) out.push(inWorld(value, worldOf(seed, k + 1)));
+  return out;
+}
 
 /** The middle one of the numbers. Errors have heavy tails: a few samples may decide the mean. */
 export const median = (list) => { const s = [...list].sort((a, b) => a - b), k = s.length >> 1; return s.length % 2 ? s[k] : (s[k - 1] + s[k]) / 2; };
@@ -63,8 +78,10 @@ export function thrown(label, n, row) {
   return new Hidden((world) => kept.get(world) ?? keep(kept, world, matrix(Array.from({ length: n }, (_, k) => row((j) => world.u(name, 4 * k + j), k)))));
 }
 
+const TOP = 6, xs = new Float64Array(TOP + 1).fill(1), ys = new Float64Array(TOP + 1).fill(1); // powers of the point that is asked about
+const raise = (x, y, q) => { for (let d = 1; d <= q; d++) { xs[d] = xs[d - 1] * x; ys[d] = ys[d - 1] * y; } };
 /** Features of a point up to the degree q: 1, x, y, x², xy, y², x³, … */
-export function featuresOf(x, y, q) { const out = []; for (let d = 0; d <= q; d++) for (let k = 0; k <= d; k++) out.push(x ** (d - k) * y ** k); return out; }
+export function featuresOf(x, y, q) { const out = []; raise(x, y, q); for (let d = 0; d <= q; d++) for (let k = 0; k <= d; k++) out.push(xs[d - k] * ys[k]); return out; }
 const DEGREE = { 3: 1, 6: 2, 10: 3, 15: 4, 21: 5, 28: 6 }; // by the number of weights
 export const weights = (w) => { if (w?.score) return w; if (!isVector(w) || !(w.length in DEGREE)) throw new Error(T`Нужны три веса: (w₀, w₁, w₂)`); return w; };
 export const degreeOf = (w) => DEGREE[w.length];
@@ -73,7 +90,7 @@ export const degree = (q) => { if (!Number.isInteger(number(q)) || q < 1 || q > 
 export function scoreAt(w, x, y) {
   if (w.score) return w.score(x, y); // a model with a rule of its own, see model() in wide.js
   let s = w[0] + w[1] * x + w[2] * y;
-  for (let d = 2, at = 3; at < w.length; d++) for (let k = 0; k <= d; k++) s += w[at++] * x ** (d - k) * y ** k;
+  if (w.length > 3) { const q = DEGREE[w.length]; raise(x, y, q); for (let d = 2, at = 3; d <= q; d++) for (let k = 0; k <= d; k++) s += w[at++] * (xs[d - k] * ys[k]); }
   return s;
 }
 

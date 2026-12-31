@@ -19,7 +19,12 @@ export const isHidden = (v) => v instanceof Hidden;
 export function lift(f, args) {
   if (!args.some(isHidden)) return f(...args);
   if (args.length === 1) { const [a] = args; return new Hidden((w) => f(a.at(w)), args); }
-  return new Hidden((w) => f(...args.map((a) => (isHidden(a) ? a.at(w) : a))), args.filter(isHidden));
+  const of = args.filter(isHidden);
+  if (args.length === 2) { // the inside of long loops: a list for the arguments would cost more than f itself
+    const [a, b] = args;
+    return new Hidden(!isHidden(a) ? (w) => f(a, b.at(w)) : !isHidden(b) ? (w) => f(a.at(w), b) : (w) => f(a.at(w), b.at(w)), of);
+  }
+  return new Hidden((w) => f(...args.map((a) => (isHidden(a) ? a.at(w) : a))), of);
 }
 /** 1 if the comparison is true, otherwise 0: an event is a number too. */
 export function compare(op, a, b) {
