@@ -5,10 +5,12 @@
 //   pole.js   a pole on a cart, networks trained beforehand (data-pole.js)
 //   slope.js  the policy itself is learned: gradients, the shelf of PPO, a continuous action
 //   games.js  noughts and crosses, a search tree     zero.js  the same tree with a network (data-zero.js)
+//   toil.js   how much work a row may take
+//   pull.js   buttons that pull a lever on the picture
 //   net.js    how the saved networks are read       trust.js  how far a mean over a few runs can be trusted
 //   trip.js   ways and episodes, the sum of rewards   arms.js  levers, rules of choice, an estimate of a moving level
 import { T } from '../../engine/i18n.js';
-import { paint } from '../../engine/figures.js';
+import { ofType, paint } from '../../engine/figures.js';
 import { show } from '../../engine/values.js';
 import { WORLD } from './world.js';
 import { GRID_SHAPES, cellPanel } from './grid.js';
@@ -22,6 +24,8 @@ import { POLE, POLE_SHAPES, polePanel } from './pole.js';
 import { SLOPE, SLOPE_SHAPES, blindPanel } from './slope.js';
 import { ZERO } from './zero.js';
 import { TRUST, TRUST_SHAPES } from './trust.js';
+import { noButtons } from './pull.js';
+import { hasten } from './toil.js';
 import { EXAMPLES } from './examples.js';
 import { GUIDE } from './guide.js';
 import './i18n.js';
@@ -37,6 +41,7 @@ export const subject = {
   reservedColors: 2,
   keys: [['W', () => ['W = world(6, 4, end((6, 4), 10))', 'grid(W)'], 'Новый мир: шесть клеток на четыре и цель'], ['end( )', 'end(('], ['trip( )', 'trip(W, 0.9, ('], ['values( )', 'values(W, ']],
   options: [],
+  hasten,
   draws: (it) => Boolean(it.shape),
   describe(it) {
     if (it.shape) return shapes[it.shape.type].describe?.(it.shape, it) ?? [];
@@ -45,10 +50,11 @@ export const subject = {
   draw(plane, now) {
     const has = (...types) => now.items.some((it) => types.includes(it.shape?.type));
     if (has('follow', 'evidence', 'shadow', 'path', 'fan', 'cloud', 'credits', 'shelf', 'bellcurve', 'steering', 'interval')) plane.axes(); else if (has('arms', 'margins', 'peak', 'bars')) leverAxes(plane); else if (!now.items.length) plane.axes({ grid: false });
+    noButtons(plane);
     paint(plane, shapes, now, 'under');
     paint(plane, shapes, now);
     paint(plane, shapes, now, 'over');
-    return { runs: has('trip', 'walk', 'study') ? T`Пройти дорогу` : has('pole') ? T`Пустить шест` : has('arms') ? T`Нажимать` : '' };
+    return { runs: has('trip', 'walk', 'study') ? T`Пройти дорогу` : has('pole') ? T`Пустить шест` : ofType(now.items, 'arms').some((it) => it.R.kind === 'mine') ? '' : has('arms') ? T`Нажимать` : '' };
   },
   panels: { sum: sumPanel, patience: patiencePanel, cell: cellPanel, wins: winsPanel, loss: lossPanel, weights: weightsPanel, learn: learnPanel, peaks: peakPanel, tree: treePanel, pole: polePanel, blind: blindPanel },
   readout: (z) => `(${z.map((v) => show(v, 3)).join(', ')})`,

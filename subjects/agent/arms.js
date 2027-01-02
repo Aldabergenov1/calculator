@@ -6,10 +6,12 @@ import { niceStep } from '../../engine/plane.js';
 import { colors } from '../../engine/theme.js';
 import { isNumber, isVector, number, show } from '../../engine/values.js';
 import { blue, brief, centered, orange } from './grid.js';
+import { pullButtons } from './pull.js';
+import { hurried } from './toil.js';
 import { dice, fit } from './trip.js';
-import { whole } from './world.js';
+import { timesOf, whole } from './world.js';
 
-const RUNS = 200, LONG = 1000;
+const RUNS = 200, FEW = 25, LONG = 1000; // runs under a curve, the same while a hand moves, pulls
 const bell = (u) => Math.sqrt(-2 * Math.log(1 - u())) * Math.cos(2 * Math.PI * u());
 
 /** Which lever next. Q: averages, N: pulls, t: number of this pull. They answer with an index; a lever that was never pulled goes first in the second one. */
@@ -50,12 +52,12 @@ export const runOf = (R) => { if (!R?.run) throw new Error(T`Нужна игра
 const kept = new Map();
 /** Mean win of every pull over many runs of the same rule, smoothed by blocks: [the middle of a block, the mean win in it, the pulls in it]. */
 function average({ means, kind, way, n }) {
-  const key = JSON.stringify([means, kind, way, n]);
+  const key = JSON.stringify([means, kind, way, n, hurried()]), runs = hurried() ? FEW : RUNS;
   if (!kept.has(key)) {
     if (kept.size > 30) kept.clear();
     const sum = new Float64Array(n), block = Math.max(1, Math.round(n / 80)), line = [];
-    for (let r = 1; r <= RUNS; r++) pulls(means, kind, way, n, r).log.forEach(([a], t) => { sum[t] += means[a]; }); // the mean of the lever and not the win: the same average with less noise
-    for (let t = 0; t < n; t += block) { const part = sum.slice(t, t + block); line.push([t + part.length / 2, part.reduce((a, b) => a + b) / part.length / RUNS, part.length]); }
+    for (let r = 1; r <= runs; r++) pulls(means, kind, way, n, r).log.forEach(([a], t) => { sum[t] += means[a]; }); // the mean of the lever and not the win: the same average with less noise
+    for (let t = 0; t < n; t += block) { const part = sum.slice(t, t + block); line.push([t + part.length / 2, part.reduce((a, b) => a + b) / part.length / runs, part.length]); }
     kept.set(key, line);
   }
   return kept.get(key);
@@ -119,7 +121,7 @@ export const ARM_SHAPES = {
         const [a, b] = plane.px([i + 1, score[i]]), [, floor] = plane.px([0, Math.min(0, q)]);
         centered(plane, `${score[i] > best - 1e-9 ? '★ ' : ''}${brief(score[i])}`, a, b - 16, score[i] > best - 1e-9 ? blue() : colors.label, 17);
         centered(plane, String(i + 1), a, floor + 16, colors.ink, 17);
-        centered(plane, T`${N[i]} раз`, a, floor + 35, colors.label, 14);
+        centered(plane, timesOf(N[i]), a, floor + 35, colors.label, 14);
       });
     },
   },
@@ -137,9 +139,10 @@ export const ARM_SHAPES = {
         const x = i + 1, spare = kind === 'hope' ? (N[i] ? way * Math.sqrt(Math.log(Math.max(1, seen.length)) / N[i]) : 0) : 0;
         leverLines(plane, i, Q[i], spare);
         if (open) plane.line([[x - 0.42, m], [x + 0.42, m]], { color: colors.ink, width: 2, dash: [5, 4] });
-        const [a] = plane.px([x, 0]); centered(plane, String(i + 1), a, 15, colors.ink, 17); centered(plane, T`${N[i]} раз`, a, 34, colors.label, 14);
+        const [a] = plane.px([x, 0]); centered(plane, String(i + 1), a, 15, colors.ink, 17); centered(plane, timesOf(N[i]), a, 34, colors.label, 14);
       });
       if (seen.length && s < 1) { const [a, x] = seen.at(-1); plane.dot([a + 1, x], 6.5, orange()); }
+      if (kind === 'mine') pullButtons(plane, means.length, log);
     },
   },
   follow: { // an estimate that runs after the wins

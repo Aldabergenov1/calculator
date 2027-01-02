@@ -1,6 +1,6 @@
 # Sketch (Чертёж)
 
-A calculator that draws what you type: functions, matrices, surfaces, differential equations, probability, information theory, qubits and machine learning. In English and Russian, on a computer and on a phone.
+A calculator that draws what you type: functions, matrices, surfaces, differential equations, probability, information theory, qubits, machine learning, neural networks and reinforcement learning. In English and Russian, on a computer and on a phone.
 
 **[Open Sketch](https://aldabergenov1.github.io/calculator/)**
 
@@ -23,12 +23,14 @@ Type `x' = 10(y - x)` and its neighbours, and the trajectory is there. Points ca
 </tr>
 </table>
 
-Four more modes:
+Six more modes:
 
 - **Descent**: gradient methods walking down a landscape, step by step.
 - **Bits**: `p = (0.5, 0.25, 0.25)`, `bits(p)`, `H(p)`: entropy as an area and the tree of the best questions.
 - **Channel**: `send(f)`, `hamming(f)`, `cliff(f, 100)`: a picture through noise and the codes that mend it.
 - **Qubit**: `a = ket(60deg)`, `measure(a, ket(0))`, `pair(45deg)`: the Bloch ball, measurements, entangled pairs.
+- **Layers**: a small neural network: values going forward through its wires, derivatives coming back, convolutions and attention.
+- **World**: `W = world(7, 3, end((7, 1), 10))`, `grid(W)`: levers to pull, a world of cells with rewards, values and policies that are learned before your eyes.
 
 ## Run it
 

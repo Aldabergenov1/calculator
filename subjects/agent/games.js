@@ -6,7 +6,7 @@ import { colors } from '../../engine/theme.js';
 import { isNumber, isVector, number, show } from '../../engine/values.js';
 import { blue, centered, orange, square } from './grid.js';
 import { dice } from './trip.js';
-import { whole } from './world.js';
+import { timesOf, whole } from './world.js';
 
 const LINES = [[0, 1, 2], [3, 4, 5], [6, 7, 8], [0, 3, 6], [1, 4, 7], [2, 5, 8], [0, 4, 8], [2, 4, 6]];
 export const winner = (b) => { for (const [x, y, z] of LINES) if (b[x] && b[x] === b[y] && b[x] === b[z]) return b[x]; return 0; };
@@ -46,6 +46,8 @@ export function grow(cells, mover, n, c, seed) {
     const won = winner(b);
     path.forEach((p, d) => { p.n++; const side = d % 2 ? mover : -mover; p.w += won === side ? 1 : won ? 0 : 0.5; });
   }
+  const most = Math.max(...(root.kids ?? []).map((x) => x.n)), top = (root.kids ?? []).filter((x) => x.n === most);
+  root.pick = top.length ? top[Math.floor(u() * top.length)].move : undefined; // equal numbers of tries: a lot decides, not the order of the cells
   return root;
 }
 const size = (t) => 1 + (t.kids ?? []).reduce((s, k) => s + (k.n ? size(k) : 0), 0);
@@ -58,7 +60,7 @@ function think(B, n, c, k = 1) {
   return Object.assign([...first], { board: { cells, mover }, tree: root, about: () => [T`узлов в дереве ${size(root)}, глубина ${deep(root) - 1}`] });
 }
 const treeOf = (X) => { if (!X?.tree) throw new Error(T`Нужно дерево: think(B, 200, 1.4)`); return X.tree; };
-export const choice = (root) => root.kids.reduce((a, b) => (b.n > a.n ? b : a)).move;
+export const choice = (root) => root.pick ?? root.kids.reduce((a, b) => (b.n > a.n ? b : a)).move;
 
 export const GAMES = {
   board: { args: 1, f: board },
@@ -84,7 +86,7 @@ export const GAME_SHAPES = {
         else if (cells[i] < 0) plane.line(Array.from({ length: 41 }, (_, t) => [z[0] + 0.3 * Math.cos((t * Math.PI) / 20), z[1] + 0.3 * Math.sin((t * Math.PI) / 20)]), { color: colors.ink, width: 4 });
         else {
           centered(plane, String(i + 1), a - side * 0.38, b - side * 0.37, colors.label, 13);
-          if (kid?.n) { centered(plane, show(kid.w / kid.n, 2), a, b - (side > 50 ? 6 : 0), colors.ink, Math.min(20, side * 0.26)); if (side > 50) centered(plane, T`${kid.n} раз`, a, b + 15, colors.label, 13); }
+          if (kid?.n) { centered(plane, show(kid.w / kid.n, 2), a, b - (side > 50 ? 6 : 0), colors.ink, Math.min(20, side * 0.26)); if (side > 50) centered(plane, timesOf(kid.n), a, b + 15, colors.label, 13); }
           if (side > 50 && kid?.p !== undefined) centered(plane, percent(kid.p), a, b + 32, orange(), 13); // the hint of a network, see zero.js
           if (likes) centered(plane, percent(likes[i]), a, b, colors.ink, Math.min(20, side * 0.26));
         }
@@ -111,6 +113,6 @@ export const treePanel = {
       for (const k of kids) { const to = from + ((right - left) * wide(k)) / sum; if (to - from > 1.6) place(k, from, to, d + 1, here); from = to; }
     })(root, -plane.w / 2 + 12, plane.w / 2 - 12, 0, null);
     for (const [z, r, t, d] of dots) { plane.dot(z, r, d % 2 ? blue() : orange(), colors.paper, 1.4); if (d === 1 && r > 7) { const [a, b] = plane.px(z); centered(plane, String(t.move + 1), a, b - r - 9, colors.ink, 14); } }
-    return { title: T`Партий ${root.n}, узлов ${size(root)}. Синие узлы: ход того, кто думает` };
+    return { title: root.kids[0]?.p === undefined ? T`Партий ${root.n}, узлов ${size(root)}. Синие узлы: ход того, кто думает` : T`Проб ${root.n}, узлов ${size(root)}. Синие узлы: ход того, кто думает` };
   },
 };

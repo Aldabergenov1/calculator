@@ -15,7 +15,8 @@ export const square = ([x, y], h = 0.5) => [[x - h, y - h], [x + h, y - h], [x +
 export const centered = (plane, text, x, y, color, size, style = '') => { plane.ctx.textAlign = 'center'; plane.ctx.textBaseline = 'middle'; plane.write(text, x, y, color, `${style} ${size}px ${FONT}`.trim()); };
 
 /** Handles of the points of a figure: the arguments from the number `from` on are cells, and the hand moves them from cell to cell. */
-export const cellHandles = (w, points, from) => points.map((z, k) => ({ arg: from + k, parts: [0, 1], at: near(z), value: (to) => { const [x, y] = near(to); return [Math.max(1, Math.min(w.w, x)), Math.max(1, Math.min(w.h, y))]; } }));
+/** corner: the point stands in the corner of its cell, so that the number in the middle can be read. */
+export const cellHandles = (w, points, from, corner = false) => points.map((z, k) => ({ arg: from + k, parts: [0, 1], at: corner ? [near(z)[0] - 0.34, near(z)[1] + 0.34] : near(z), value: (to) => { const [x, y] = near(to); return [Math.max(1, Math.min(w.w, x)), Math.max(1, Math.min(w.h, y))]; } }));
 
 /** Cells with walls and rewards. numbers: false where the values are written into the cells. */
 function drawLand(plane, w, side) {
@@ -43,7 +44,7 @@ const sideOf = (plane) => 1 / plane.view.scale;
 export const GRID_SHAPES = {
   grid: { // the world; the points after it can be dragged from cell to cell
     args: [1, 9], fixed: true, color: () => colors.ink,
-    make([W, ...points]) { const w = worldOf(W); return { w, handles: cellHandles(w, points, 1) }; },
+    make([W, ...points]) { const w = worldOf(W); return { w, handles: cellHandles(w, points, 1, true) }; },
     describe: ({ w }) => [[T`шаг стоит ${show(w.step)}`, w.slip ? T`мимо уводит с вероятностью ${show(w.slip)}` : ''].filter(Boolean).join(', ')],
     under(plane, { w }) { drawLand(plane, w, sideOf(plane)); },
     over(plane, { w }) { drawRewards(plane, w, sideOf(plane)); },
@@ -76,7 +77,7 @@ export const GRID_SHAPES = {
   },
   look: { // one cell for the tab "Cell"
     args: 2, fixed: true, color: blue,
-    make([V, z]) { const t = tableOf(V); if (!isVector(z)) throw new Error(T`Нужна клетка: (2, 1)`); return { t, k: placeIn(t.world, z), handles: cellHandles(t.world, [z], 1) }; },
+    make([V, z]) { const t = tableOf(V); if (!isVector(z)) throw new Error(T`Нужна клетка: (2, 1)`); return { t, k: placeIn(t.world, z), handles: cellHandles(t.world, [z], 1, true) }; },
     describe: ({ t, k }) => [isEnd(t.world, k) ? T`здесь эпизод кончается` : T`ценность ${show(t.v[k], 4)}`],
     over(plane, { t, k }) { plane.line(square(cellOf(t.world, k), 0.47), { color: blue(), width: 3.4, closed: true }); },
   },

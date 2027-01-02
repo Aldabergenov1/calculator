@@ -1,5 +1,6 @@
 // Learning from experience: no equations, only episodes. Values of a policy by Monte Carlo, TD and everything between them; control by
 // Monte Carlo, Sarsa, expected Sarsa and Q-learning; steps replayed from memory; episodes of another policy with weights.
+import { hurried, limited, repeat, spend } from './toil.js';
 import { T } from '../../engine/i18n.js';
 import { ofType } from '../../engine/figures.js';
 import { colors } from '../../engine/theme.js';
@@ -8,7 +9,7 @@ import { blue, brief, orange } from './grid.js';
 import { cellOf, isEnd, outcomes, placeIn, policyOf, share, tableOf, whole, worldOf } from './world.js';
 import { dice, fit } from './trip.js';
 
-const CAP = 400, MANY = 40, KEEP = 60; // steps of one episode, runs under a curve, curves in memory
+const CAP = 400, MANY = 40, FEW = 6, KEEP = 60; // steps of one episode, runs under a curve, the same while a hand moves, curves in memory
 const part = (v, name) => { if (!(number(v) >= 0 && v <= 1)) throw new Error(T`${name} стоит между 0 и 1`); return v; };
 /** α, ε and γ in one vector. */
 function settings(v) { if (!isVector(v) || v.length !== 3) throw new Error(T`Нужны три числа (α, ε, γ): (0.5, 0.1, 0.9)`); return { alpha: part(v[0], 'α'), eps: part(v[1], 'ε'), gamma: share(v[2]) }; }
@@ -42,7 +43,7 @@ function predict(P, from, alpha, gamma, way, n, seed, watch) {
       k = to;
     }
     if (way.steps) for (let i = Math.max(0, t - way.steps + 1); i < t; i++) correct(i, t, over);
-    watch?.(v, e);
+    spend(60 * t + (way.lambda !== undefined ? 3 * size * t : 2 * t * Math.min(t, way.steps))); watch?.(v, e);
   }
   /** Moves the value of the cell number i of the episode to the rewards up to the moment t and what is expected after it. */
   function correct(i, t, over) { let G = over && t === rewards.length ? 0 : v[cells[t]]; for (let j = t - 1; j >= i; j--) G = rewards[j] + gamma * G; v[cells[i]] += alpha * (G - v[cells[i]]); }
@@ -51,7 +52,7 @@ function predict(P, from, alpha, gamma, way, n, seed, watch) {
 function predicted(P, z, alpha, gamma, way, n, seed = 1) {
   const { world: w, p } = policyOf(P), from = placeIn(w, z);
   part(alpha, 'α'); share(gamma); whole(n, 0, 2000); whole(seed, 1, 100000);
-  const { v } = predict(P, from, alpha, gamma, way, n, seed), list = [...v];
+  const [{ v }] = limited(() => predict(P, from, alpha, gamma, way, n, seed)), list = [...v];
   return Object.assign([...list], { table: { world: w, gamma, p, v: list, before: list, sweeps: 0 }, study: { P, from, alpha, gamma, way, n }, about: () => [T`после ${n} эпизодов`] });
 }
 
@@ -71,7 +72,7 @@ function control(w, from, kind, { alpha, eps, gamma }, n, seed, replay = 0, afte
     if (keep) last.push(k);
     while (!over && t < CAP) {
       sim.next(k, a); const { to, reward } = sim; over = sim.over; t++; returns[e] += reward;
-      const next = over ? 0 : pick(to), i = 4 * k + a;
+      const i = 4 * k + a; let next = over || kind === 'q' ? 0 : pick(to);
       if (kind === 'mc') trip.push(i, reward);
       else {
         const later = over ? 0 : kind === 'sarsa' ? Q[4 * to + next] : kind === 'q' ? highest(Q, to) : (1 - eps) * highest(Q, to) + (eps / 4) * (Q[4 * to] + Q[4 * to + 1] + Q[4 * to + 2] + Q[4 * to + 3]);
@@ -82,10 +83,11 @@ function control(w, from, kind, { alpha, eps, gamma }, n, seed, replay = 0, afte
         known.set(i, [to, reward, over]);
         for (let r = 0; r < replay; r++) { const j = memory[Math.floor(u() * memory.length)], [t2, r2, o2] = known.get(j); Q[j] += alpha * (r2 + (o2 ? 0 : gamma * highest(Q, t2)) - Q[j]); }
       }
+      if (!over && kind === 'q') next = pick(to); // Q-learning looks at its corrected estimates; Sarsa needs the next move for the correction itself
       if (keep) last.push(to);
       k = to; a = next;
     }
-    lengths[e] = t;
+    lengths[e] = t; spend(t * (60 + 45 * replay));
     if (kind === 'mc') { // first visits of the episode, averages of returns; α = 0 means the usual average
       const first = new Map(); for (let j = 0; j < trip.length; j += 2) if (!first.has(trip[j])) first.set(trip[j], j);
       let G = 0; for (let j = trip.length - 2; j >= 0; j -= 2) { G = trip[j + 1] + gamma * G; const i = trip[j]; if (first.get(i) === j) { N[i]++; Q[i] += (alpha || 1 / N[i]) * (G - Q[i]); } }
@@ -108,24 +110,24 @@ function actorCritic(w, from, { alpha, eps: critic, gamma, lambda }, n, seed) {
       for (let i = 0; i < 4 * size; i++) if (zt[i]) th[i] += alpha * miss * zt[i];
       if (keep) last.push(to); k = to;
     }
-    lengths[e] = t;
+    lengths[e] = t; spend(t * (80 + 10 * size));
   }
   return { p: Array.from({ length: size }, (_, k) => [...chances(k)]), V, Q: th, returns, lengths, last };
 }
 function acted(W, z, set, lambda, n, seed = 1) {
-  const w = worldOf(W), from = placeIn(w, z), way = { ...settings(set), lambda: part(lambda, 'λ') }, run = actorCritic(w, from, way, whole(n, 0, 2000), whole(seed, 1, 100000));
+  const w = worldOf(W), from = placeIn(w, z), way = { ...settings(set), lambda: part(lambda, 'λ') }, [run] = limited(() => actorCritic(w, from, way, whole(n, 0, 2000), whole(seed, 1, 100000)));
   return Object.assign([...run.V], { school: { w, from, kind: 'actor', way, n, ...run }, about: () => [T`эпизодов ${n}`, n ? T`последний: шагов ${run.lengths[n - 1]}, сумма наград ${show(run.returns[n - 1], 4)}` : ''].filter(Boolean) });
 }
 function learned(kind, W, z, set, n, seed = 1, replay = 0) {
   const w = worldOf(W), from = placeIn(w, z), way = settings(set);
   whole(n, 0, 2000); whole(seed, 1, 100000); whole(replay, 0, 100);
-  const run = control(w, from, kind, way, n, seed, replay);
+  const [run] = limited(() => control(w, from, kind, way, n, seed, replay));
   return Object.assign([...run.Q], { school: { w, from, kind, way, n, replay, ...run }, about: () => [T`эпизодов ${n}`, n ? T`последний: шагов ${run.lengths[n - 1]}, сумма наград ${show(run.returns[n - 1], 4)}` : ''].filter(Boolean) });
 }
 function rebuilt(W1, W2, z, set, replay, n1, n2, seed = 1) {
   const w = worldOf(W1), next = worldOf(W2), from = placeIn(w, z), way = settings(set), n = whole(n1, 1, 1000) + whole(n2, 0, 1000), after = { w: next, n: n2 };
   if (w.w !== next.w || w.h !== next.h) throw new Error(T`Оба мира должны быть одного размера`);
-  const run = control(w, from, 'q', way, n, whole(seed, 1, 100000), whole(replay, 0, 100), after);
+  const [run] = limited(() => control(w, from, 'q', way, n, whole(seed, 1, 100000), whole(replay, 0, 100), after));
   return Object.assign([...run.Q], { school: { w: n2 ? next : w, first: w, after, from, kind: 'q', way, n, replay, ...run }, about: () => [T`эпизодов ${n1} и ещё ${n2} после перестройки`] });
 }
 export const schoolOf = (S) => { if (!S?.school) throw new Error(T`Нужно обучение: S = qlearn(W, (1, 1), (0.5, 0.1, 0.9), 100)`); return S.school; };
@@ -144,14 +146,13 @@ function records(P, B, z, gamma, n, seed) {
 const kept = new Map();
 const remember = (key, make) => { if (!kept.has(key)) { if (kept.size > KEEP) kept.clear(); kept.set(key, make()); } return kept.get(key); };
 const nameOf = (w) => JSON.stringify([w.w, w.h, [...w.walls], [...w.cells], w.step, w.slip, w.plus, w.lure]);
-/** The curve of a figure `study`: mean sum of rewards by episodes, or the error of the values of a policy. */
+/** The curve of a figure `study`: mean sum of rewards by episodes, or the error of the values of a policy. curve.runs: over how many runs. */
 function curveOf({ S, V }) {
-  if (S) { const { first, w = first, from, kind, way, n, replay, after } = { ...S, ...(S.first && { w: S.first }) }; return remember(`c${nameOf(w)}${from}${kind}${JSON.stringify(way)}${n}/${replay}${after ? nameOf(after.w) + after.n : ''}`, () => { const sum = new Float64Array(n); for (let s = 1; s <= MANY; s++) (kind === 'actor' ? actorCritic(w, from, way, n, s) : control(w, from, kind, way, n, s, replay, after)).returns.forEach((x, e) => { sum[e] += x / MANY; }); return smooth(sum); }); }
+  if (S) { const { first, w = first, from, kind, way, n, replay, after } = { ...S, ...(S.first && { w: S.first }) }; return remember(`c${hurried()}${nameOf(w)}${from}${kind}${JSON.stringify(way)}${n}/${replay}${after ? nameOf(after.w) + after.n : ''}`, () => { const sum = new Float64Array(n); return smooth(sum, repeat(MANY, FEW, (s) => (kind === 'actor' ? actorCritic(w, from, way, n, s) : control(w, from, kind, way, n, s, replay, after)).returns.forEach((x, e) => { sum[e] += x; }))); }); }
   const { P, from, alpha, gamma, way, n } = V.study, { world: w, p } = policyOf(P);
-  return remember(`p${nameOf(w)}${JSON.stringify([p, from, alpha, gamma, way.lambda ?? String(way.steps), n])}`, () => {
+  return remember(`p${hurried()}${nameOf(w)}${JSON.stringify([p, from, alpha, gamma, way.lambda ?? String(way.steps), n])}`, () => {
     const right = exact(w, p, gamma), list = right.flatMap((_, k) => (w.walls.has(k) || isEnd(w, k) ? [] : [k])), sum = new Float64Array(n);
-    for (let s = 1; s <= MANY; s++) predict(P, from, alpha, gamma, way, n, s, (v, e) => { let q = 0; for (const k of list) q += (v[k] - right[k]) ** 2; sum[e - 1] += Math.sqrt(q / list.length) / MANY; });
-    return smooth(sum);
+    return smooth(sum, repeat(MANY, FEW, (s) => predict(P, from, alpha, gamma, way, n, s, (v, e) => { let q = 0; for (const k of list) q += (v[k] - right[k]) ** 2; sum[e - 1] += Math.sqrt(q / list.length); })));
   });
 }
 function exact(w, p, gamma) { // plain sweeps: worth() without its wrapping
@@ -160,7 +161,7 @@ function exact(w, p, gamma) { // plain sweeps: worth() without its wrapping
   for (let i = 0, gap = 1; i < 5000 && gap > 1e-9; i++) { gap = 0; const next = v.slice(); for (const [k, moves] of list) { let x = 0; for (const [chance, all] of moves) for (const o of all) x += chance * o.p * (o.r + (o.end ? 0 : gamma * v[o.to])); gap = Math.max(gap, Math.abs(x - v[k])); next[k] = x; } v = next; }
   return v;
 }
-const smooth = (sum) => { const n = sum.length, block = Math.max(1, Math.round(n / 80)), line = []; for (let t = 0; t < n; t += block) { const some = sum.slice(t, t + block); line.push([t + (some.length + 1) / 2, some.reduce((a, b) => a + b) / some.length]); } return line; };
+const smooth = (sum, runs) => { const n = sum.length, block = Math.max(1, Math.round(n / 80)), line = []; for (let t = 0; t < n; t += block) { const some = sum.slice(t, t + block); line.push([t + (some.length + 1) / 2, some.reduce((a, b) => a + b) / some.length / runs]); } return Object.assign(line, { runs }); };
 
 export const SCHOOL = {
   mix: { args: 2, f: (W, chances) => { const w = worldOf(W); if (!isVector(chances) || chances.length !== 4 || chances.some((x) => !(x >= 0)) || Math.abs(chances.reduce((a, b) => a + b) - 1) > 1e-9) throw new Error(T`Нужны вероятности четырёх ходов с суммой 1: (0.5, 0, 0.5, 0)`); return Object.assign(new Array(w.w * w.h).fill(chances.indexOf(Math.max(...chances))), { policy: { world: w, p: Array.from({ length: w.w * w.h }, () => [...chances]) }, about: () => [T`одни и те же вероятности во всех клетках`] }); } },
@@ -177,6 +178,7 @@ export const SCHOOL = {
   dyna: { args: [5, 6], f: (W, z, set, m, n, k) => learned('q', W, z, set, n, k, m) },
   rebuilt: { args: [7, 8], f: rebuilt },
   actor: { args: [5, 6], f: acted },
+  either: { args: 3, f: (k, A, B) => { schoolOf(A); schoolOf(B); return whole(k, 1, 2) === 1 ? A : B; } },
   best: { args: 1, f: (S) => tableBy(schoolOf(S)) },
   moves: { args: 1, f: (S) => policyBy(schoolOf(S)) },
   action: { args: 3, f: (S, z, a) => { const { w, Q } = schoolOf(S); return Q[4 * placeIn(w, z) + whole(a, 0, 3)]; } },
@@ -186,7 +188,7 @@ export const SCHOOL_SHAPES = {
   study: { // the trail of the last episode, and a curve on the tab "Learning"
     args: 1, color: orange, fixed: true,
     make([X]) { if (X?.study) return { V: { ...tableOf(X), study: X.study } }; return { S: schoolOf(X) }; },
-    describe: ({ S, V }) => (S ? [T`сумма наград за последние эпизоды, среднее по 40 запускам ${show(curveOf({ S }).at(-1)?.[1] ?? 0, 4)}`] : [T`средняя ошибка по 40 запускам ${show(curveOf({ V }).at(-1)?.[1] ?? 0, 3)}`]),
+    describe: ({ S, V }) => { const line = curveOf({ S, V }), end = line.at(-1)?.[1] ?? 0; return [S ? T`сумма наград за последние эпизоды ${show(end, 4)}, среднее, запусков ${line.runs}` : T`средняя ошибка ${show(end, 3)}, запусков ${line.runs}`]; },
     over(plane, { S }, { s, nth }) {
       if (!S?.last.length || nth) return;
       const line = S.last.slice(0, 1 + Math.round(s * (S.last.length - 1))).map((k) => { const [x, y] = cellOf(S.w, k); return [x, y - 0.3]; });
@@ -208,7 +210,7 @@ export const SCHOOL_SHAPES = {
 };
 
 export const learnPanel = {
-  label: 'Обучение', title: 'Что получалось от эпизода к эпизоду, среднее по 40 запускам', when: (items) => ofType(items, 'study').length > 0,
+  label: 'Обучение', title: 'Что получалось от эпизода к эпизоду, среднее по многим запускам', when: (items) => ofType(items, 'study').length > 0,
   draw(plane, { items }) {
     const all = ofType(items, 'study');
     if (!all.length) return { empty: T`Напиши study(qlearn(W, (1, 1), (0.5, 0.1, 0.9), 100)), и здесь появится кривая.` };
@@ -220,6 +222,6 @@ export const learnPanel = {
     plane.axes();
     lines.forEach((l, k) => plane.line(l, { color: orange(), width: 2.6, dash: [[], [9, 6], [2, 6]][k % 3] }));
     const ends = lines.map((l) => brief(l.at(-1)[1])).join(T` и `);
-    return { title: errors ? T`Ошибка ценностей к концу: ${ends}` : T`Сумма наград за эпизод к концу: ${ends}` };
+    return { title: errors ? T`Ошибка ценностей к концу: ${ends}, запусков ${lines[0].runs}` : T`Сумма наград за эпизод к концу: ${ends}, запусков ${lines[0].runs}` };
   },
 };

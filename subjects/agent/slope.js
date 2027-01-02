@@ -37,12 +37,12 @@ function reinforce(alpha, b, n, seed = 1, start = 0.5) {
 // ---------- estimates of a gradient ----------
 
 const softmax = (t) => { const m = Math.max(...t), e = t.map((x) => Math.exp(x - m)), s = e.reduce((a, b) => a + b, 0); return e.map((x) => x / s); };
-/** n estimates (r - b)(1[a = i] - π_i) for levers with means q and noise 1, and their exact mean. */
+/** n estimates (r - b)(1[a = i] - π_i) for levers with means q and noise 1, their exact mean and the exact sum of their variances. */
 function estimates(q, t, b, n, seed) {
   if (![q, t].every((v) => isVector(v) && v.every(isNumber)) || q.length !== t.length || q.length < 2 || q.length > 6) throw new Error(T`Нужны средние рычагов и столько же предпочтений: (1, 0.5, 0), (0, 0, 0)`);
   const u = dice(seed), p = softmax(t), mean = p.map((x, i) => x * (q[i] - q.reduce((s, y, j) => s + y * p[j], 0)));
   const list = Array.from({ length: n }, () => { let x = u(), a = 0; while (a < p.length - 1 && (x -= p[a]) >= 0) a++; const r = q[a] + bell(u) - b; return p.map((y, i) => r * (+(i === a) - y)); });
-  const spread = list.reduce((s, g) => s + g.reduce((z, x, i) => z + (x - mean[i]) ** 2, 0), 0) / n;
+  const spread = q.reduce((s, x, a) => s + p[a] * ((x - b) ** 2 + 1) * p.reduce((z, y, i) => z + (+(i === a) - y) ** 2, 0), 0) - mean.reduce((s, x) => s + x * x, 0); // exact, not of the list
   return { p, mean, list, spread };
 }
 
@@ -54,7 +54,7 @@ function steer(goal, start, alpha, n, seed) {
   for (let k = 0; k < n; k++) {
     const s = Math.exp(l), a = Array.from({ length: 16 }, () => m + s * bell(u)), r = a.map((x) => -((x - goal) ** 2)), base = r.reduce((x, y) => x + y, 0) / 16; let gm = 0, gl = 0;
     a.forEach((x, i) => { gm += ((r[i] - base) * (x - m)) / (s * s) / 15; gl += ((r[i] - base) * (((x - m) / s) ** 2 - 1)) / 15; });
-    m += alpha * gm; l = Math.max(-5, Math.min(2, l + alpha * gl)); way.push([m, Math.exp(l)]);
+    m += alpha * gm; if (!(Math.abs(m) < 1e9)) throw new Error(T`Среднее ушло в бесконечность, уменьши шаг`); l = Math.max(-5, Math.min(2, l + alpha * gl)); way.push([m, Math.exp(l)]);
   }
   return way;
 }
@@ -71,7 +71,7 @@ export const SLOPE = {
   corridor: { args: 1, f: (p) => blindValues(chance(p))[0] },
   reinforce: { args: [3, 5], f: reinforce },
   softmax: { args: 1, f: (t) => { if (!isVector(t)) throw new Error(T`Нужны предпочтения: (1, 0, 0)`); return softmax(t); } },
-  spread: { args: [3, 4], f: (q, t, b, k = 1) => estimates(q, t, number(b), 2000, whole(k, 1, 100000)).spread },
+  spread: { args: 3, f: (q, t, b) => estimates(q, t, number(b), 1, 1).spread },
   credit: { args: 2, f: credit },
   clip: { args: 3, f: (r, A, e) => clipped(number(r), number(A), chance(e, 'ε')) },
   steer: { args: [4, 5], f: (g, s, a, n, k) => steered(g, s, a, n, k).at(-1) },
@@ -116,7 +116,7 @@ export const SLOPE_SHAPES = {
   shelf: { // the goal of PPO against the ratio of probabilities, for the advantage A
     args: 3, fixed: true, color: blue,
     make([r, A, e]) { return { r: number(r), A: number(A), e: chance(e, 'ε') }; },
-    describe: ({ r, A, e }) => { const h = 1e-5, slope = (clipped(r + h, A, e) - clipped(r - h, A, e)) / (2 * h); return [T`цель ${show(clipped(r, A, e), 4)}, наклон ${show(Math.abs(slope) < 1e-6 ? 0 : slope, 3)}`]; },
+    describe: ({ r, A, e }) => { const h = 1e-6, y = clipped(r, A, e), [a, b] = [(y - clipped(r - h, A, e)) / h, (clipped(r + h, A, e) - y) / h].map((x) => (Math.abs(x) < 1e-4 ? 0 : x)); return [Math.abs(a - b) > 1e-3 ? T`цель ${show(y, 4)}, здесь излом: слева наклон ${show(a, 3)}, справа ${show(b, 3)}` : T`цель ${show(y, 4)}, наклон ${show(a, 3)}`]; },
     draw(plane, { r, A, e }) {
       const xs = Array.from({ length: 251 }, (_, i) => i / 100), far = 50;
       for (const x of [1 - e, 1 + e]) plane.line([[x, -far], [x, far]], { color: colors.axis, width: 1.2, dash: [4, 5] });
@@ -133,7 +133,7 @@ export const SLOPE_SHAPES = {
       const f = (x) => Math.exp(-((x - m) ** 2) / (2 * s * s)) / (s * Math.sqrt(2 * Math.PI)), xs = Array.from({ length: 241 }, (_, i) => m + s * (i / 30 - 4));
       plane.line([...xs.map((x) => [x, f(x)]), [xs.at(-1), 0], [xs[0], 0]], { width: 0, closed: true, fill: blue(), alpha: 0.22 }); plane.line(xs.map((x) => [x, f(x)]), { color: blue(), width: 3 });
       plane.line([[m, 0], [m, f(m)]], { color: blue(), width: 1.4, dash: [4, 4] }); plane.line([[a, 0], [a, f(a)]], { color: colors.ink, width: 1.4 }); plane.dot([a, 0], 6.5, colors.ink);
-      const pull = Math.max(-2, Math.min(2, (R * (a - m)) / (s * s) / 4)); if (Math.abs(pull) > 0.01) plane.arrow([m, f(m) + 0.06], [m + pull, f(m) + 0.06], { color: orange(), width: 3.4 });
+      const pull = Math.max(-2, Math.min(2, (R * (a - m)) / (s * s) / 4)); const y = Math.min(f(m) + 0.06, plane.at(0, 22)[1]); if (Math.abs(pull) > 0.01) plane.arrow([m, y], [m + pull, y], { color: orange(), width: 3.4 });
     },
   },
   steering: { // the way of μ, and the strip of one σ on both sides, over the steps of learning

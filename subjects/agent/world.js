@@ -8,6 +8,8 @@ export const MOVES = [[1, 0], [0, 1], [-1, 0], [0, -1]]; // right, up, left, dow
 const MOST = 14, SWEEPS = 20000, TIE = 1e-9;
 
 export const whole = (v, from, to) => { if (!Number.isInteger(number(v)) || v < from || v > to) throw new Error(T`Нужно целое число от ${from} до ${to}`); return v; };
+/** «3 раза», «5 раз». */
+export const timesOf = (n) => (n % 10 > 1 && n % 10 < 5 && (n % 100 < 10 || n % 100 > 20) ? T`${n} раза` : T`${n} раз`);
 export const share = (v) => { if (!(number(v) >= 0 && v <= 1)) throw new Error(T`γ стоит между 0 и 1`); return v; };
 /** The nearest cell of a point that is dragged. */
 export const near = (z) => pair(z).map(Math.round);
